@@ -1,0 +1,153 @@
+{
+  "id": "sde_geometric_asian",
+  "equation_type": "SDE",
+  "sde_family": "geometric_brownian_motion",
+  "state_dimension": 1,
+  "noise_structure": "multiplicative",
+  "linear": true,
+  "stiff": false,
+  "equation": "dX(t) = r * X(t) * dt + sigma * X(t) * dW(t),  X(0) = X_0  (X is the Black-Scholes asset S)",
+  "parameters": {
+    "X_0": 100.0,
+    "r": 0.05,
+    "sigma": 0.2,
+    "K": 100.0
+  },
+  "time_interval": {
+    "T0": 0.0,
+    "T": 1.0
+  },
+  "milstein_eligible": true,
+  "diffusion_derivative": "dg/dX = sigma  (scalar 1D: g(X) = sigma*X)",
+  "milstein_correction": "0.5 * sigma**2 * X_n * (dW**2 - dt)",
+  "analytic_moments": {
+    "has_analytic_solution": true,
+    "state_dimension": 1,
+    "mean_expression": "X_0 * np.exp(r * t)",
+    "variance_expression": "X_0**2 * np.exp(2*r*t) * (np.exp(sigma**2 * t) - 1)",
+    "note": "Terminal moments of S(T) under GBM. problem.md grades only the two path functionals; these moments are exact, are reproduced by verification.moment_ode, and are carried as additional (non-relaxing) evidence."
+  },
+  "drift_expression": "r * X",
+  "diffusion_expression": "sigma * X",
+  "diffusion_derivative_expression": "sigma",
+  "functional_definitions": {
+    "call_price": "np.exp(-r*T) * E[ max(A - K, 0) ],  A = exp( (1/T) * int_0^T ln S(t) dt )",
+    "geo_average_variance": "Var[A] with ddof=1"
+  },
+  "functional_reference": {
+    "derivation": "ln S(t) = ln X_0 + (r - sigma^2/2) t + sigma W(t); (1/T) int_0^T W dt ~ N(0, T/3). So ln A ~ N(mu_A, s2_A) with mu_A = ln X_0 + (r - sigma^2/2) T/2, s2_A = sigma^2 T/3. Call = e^{-rT}[e^{mu_A + s2_A/2} N(d1) - K N(d2)], d2 = (mu_A - ln K)/sqrt(s2_A), d1 = d2 + sqrt(s2_A). Var[A] = e^{2 mu_A + s2_A}(e^{s2_A} - 1).",
+    "call_price_expression": "np.exp(-r*T) * (np.exp(np.log(X_0) + (r - 0.5*sigma**2)*T/2 + sigma**2*T/6) * 0.5*(1 + math.erf(((np.log(X_0/K) + (r - 0.5*sigma**2)*T/2)/np.sqrt(sigma**2*T/3) + np.sqrt(sigma**2*T/3))/np.sqrt(2))) - K * 0.5*(1 + math.erf(((np.log(X_0/K) + (r - 0.5*sigma**2)*T/2)/np.sqrt(sigma**2*T/3))/np.sqrt(2))))",
+    "geo_average_variance_expression": "np.exp(2*(np.log(X_0) + (r - 0.5*sigma**2)*T/2) + sigma**2*T/3) * (np.exp(sigma**2*T/3) - 1)",
+    "call_price_value": 5.5468,
+    "geo_average_variance_value": 140.17,
+    "note": "Hand-evaluated: mu_A = 4.620170, s2_A = 0.0133333, E[A] = 102.1903, d2 = 0.129904, d1 = 0.245374, call = 5.5468 (agrees with the standard continuous geometric-Asian value for S=K=100, r=0.05, sigma=0.2, T=1), Var[A] = 140.17."
+  },
+  "evaluation_thresholds": {
+    "variance_rel_err_max": 0.10,
+    "mean_rel_err_max": 0.05,
+    "near_zero_mean_threshold": 0.01,
+    "num_paths": 400000,
+    "graded_num_paths": 400000,
+    "conv_num_paths": 100000,
+    "seed": 42,
+    "stability_check": null,
+    "ci_mult": 2.0,
+    "dt": 0.04,
+    "dt0": 0.04,
+    "conv_levels": 3,
+    "expected_weak_order": 1.0,
+    "functionals": {
+      "call_price": {"rel_tol": 0.01, "gate": true},
+      "geo_average_variance": {"rel_tol": 0.03, "gate": true}
+    }
+  },
+  "verification": {
+    "expected_provenance": "analytic",
+    "moment_ode": {
+      "state": ["m1", "m2"],
+      "rhs": ["r*m1", "(2*r + sigma**2)*m2"],
+      "initial": ["X_0", "X_0**2"],
+      "closes_exactly": true,
+      "mean_from": "m1",
+      "variance_from": "m2 - m1**2",
+      "note": "GBM: affine drift, quadratic g^2 -- moment hierarchy closes exactly and reproduces analytic_moments."
+    },
+    "kolmogorov": null,
+    "stationary_density": {"ergodic": false, "note": "GBM with r > 0 is non-ergodic; no invariant density."},
+    "terminal_law": {
+      "law": "lognormal",
+      "log_mean": "np.log(X_0) + (r - 0.5*sigma**2)*T",
+      "log_variance": "sigma**2*T"
+    },
+    "expected_weak_order": 1.0,
+    "expected_strong_order": 0.5,
+    "expected_strong_order_milstein": 1.0,
+    "dynkin_test_functions": ["X", "X**2", "np.log(X)"],
+    "constraints": [
+      {"name": "positivity", "expr": "X > 0", "gate": true,
+       "note": "X_0 > 0 and multiplicative noise: the exact process never reaches 0. Plain Euler can in principle go negative but with sigma*sqrt(dt) = 0.04 this is ~25 sigma out."},
+      {"name": "finite", "expr": "np.isfinite(X)", "gate": true}
+    ],
+    "invariants": [
+      {"name": "martingale", "gate": false, "expr": "np.exp(-r*T) * X", "reference_value_at_T": 100.0,
+       "note": "The discounted asset e^{-rT} S(T) is a martingale with value X_0 = 100."},
+      {"name": "estimator_stability", "gate": false, "n_batches": 20}
+    ],
+    "structural_facts": {
+      "kink": "payoff (A - K)^+ has a kink at A = K = 100 (at-the-money); it affects the price functional only, not the state dynamics"
+    },
+    "note": "The graded quantities are path functionals, not terminal moments. Their closed forms are in functional_reference. The dominant discretisation error is the quadrature of int ln S dt on the 25-step grid, not the S-step itself: a left-Riemann sum biases the log-average variance by O(dt/T) (several percent in price at dt = 0.04), the trapezoid rule on ln S at grid nodes is O(dt^2) (variance shortfall sigma^2 dt^2/(12T), ~0.04%), and adding the conditional Brownian-bridge integral term (variance dt^3/12 per step, an extra independent normal) makes it unbiased."
+  },
+  "implementation_notes": "Scalar GBM priced on a path functional. The contract REQUIRES a stepped scheme at the given dt (Nt = max(1, round(T/dt)), dt = T/Nt; Nt = 25 at the graded call) -- direct sampling of S(T) or of ln A from its lognormal law is out of scope; declare scheme_family honestly. Candidate schemes: Euler-Maruyama on S (strong 0.5), Milstein on S (strong 1.0), log-Euler (exact in log, consumes dW, strong error zero). The average A needs ln S along the path: the quadrature rule decides the answer (problem.md: several percent at 25 steps). Use the trapezoid rule on ln S_n at the nodes at minimum; a left-endpoint Riemann sum will fail the 1% price gate. The exact refinement adds, per step, the Brownian-bridge correction sigma * xi_n * sqrt(dt^3/12) to int ln S dt with xi_n an independent N(0,1) (this is fresh randomness, so any plan using it should say so). With an Euler/Milstein S-step, ln S_n carries the scheme's own weak bias; at dt = 0.04 the Euler weak bias on E[S_T] is O(r^2 dt) and negligible against 1%. Return terminal_paths = S(T) (shape (num_paths,)), empirical_mean, empirical_variance (ddof=1), functionals {call_price, geo_average_variance (ddof=1)}. Seed via np.random.default_rng(seed); numpy + stdlib only; no work at import. MC resolution: at 400000 paths the price SE is ~0.2% and the Var[A] SE ~0.24%, both well inside their gates; at 100000 the two estimates must differ and agree within sampling noise -- do not cache or hardcode.",
+  "requirements": [
+    {"id": "R1", "kind": "equation", "quote": "dS = r S dt + sigma S dW,     S(0) = 100",
+     "status": "mapped", "spec_path": "equation, drift_expression, diffusion_expression, verification.moment_ode, parameters.X_0"},
+    {"id": "R2", "kind": "parameter", "quote": "r = 0.05 and sigma = 0.2",
+     "status": "mapped", "spec_path": "parameters.r, parameters.sigma"},
+    {"id": "R3", "kind": "domain", "quote": "over the time interval [0, 1]",
+     "status": "mapped", "spec_path": "time_interval"},
+    {"id": "R4", "kind": "parameter", "quote": "fixed-strike **geometric-average** Asian call with strike K = 100",
+     "status": "mapped", "spec_path": "parameters.K, functional_definitions.call_price"},
+    {"id": "R5", "kind": "equation", "quote": "A = exp( (1/T) int_0^T ln S(t) dt )",
+     "status": "mapped", "spec_path": "functional_definitions, functional_reference.derivation"},
+    {"id": "R6", "kind": "method", "quote": "at 25 steps the choice of quadrature rule moves the price by several percent",
+     "status": "mapped", "spec_path": "implementation_notes, verification.note"},
+    {"id": "R7", "kind": "evaluation", "quote": "Return the terminal asset values S(T) as `terminal_paths`",
+     "status": "mapped", "spec_path": "implementation_notes"},
+    {"id": "R8", "kind": "evaluation", "quote": "call_price             e^{-rT} E[ (A - K)^+ ]",
+     "status": "mapped", "spec_path": "evaluation_thresholds.functionals.call_price, functional_definitions.call_price"},
+    {"id": "R9", "kind": "evaluation", "quote": "geo_average_variance   Var[ A ]   (use ddof=1)",
+     "status": "mapped", "spec_path": "evaluation_thresholds.functionals.geo_average_variance, functional_definitions.geo_average_variance"},
+    {"id": "R10", "kind": "evaluation", "quote": "Both are known in closed form.",
+     "status": "ambiguous", "spec_path": "functional_reference",
+     "note": "The closed forms are derived (ln A ~ N(ln X_0 + (r - sigma^2/2)T/2, sigma^2 T/3)) and written as expressions and hand-evaluated values (call 5.5468, Var[A] 140.17) in functional_reference. The spec-vocabulary lists only rel_tol and gate for evaluation_thresholds.functionals, and reports no field through which the kernel reads a functional's reference value, so the gates may be checked across the dt ladder only (self-convergence) rather than against this closed form."},
+    {"id": "R11", "kind": "evaluation", "quote": "solve_sde(num_paths=400000, dt=0.04, T=1, seed=42)",
+     "status": "mapped", "spec_path": "evaluation_thresholds.graded_num_paths, evaluation_thresholds.num_paths, evaluation_thresholds.dt, evaluation_thresholds.dt0, evaluation_thresholds.seed"},
+    {"id": "R12", "kind": "evaluation", "quote": "and then again with `num_paths=100000`, everything else unchanged",
+     "status": "mapped", "spec_path": "evaluation_thresholds.conv_num_paths, implementation_notes"},
+    {"id": "R13", "kind": "method", "quote": "Use the `dt` you are given (do not hardcode a different step).",
+     "status": "mapped", "spec_path": "evaluation_thresholds.dt, implementation_notes"},
+    {"id": "R14", "kind": "method", "quote": "Seed all randomness with `np.random.default_rng(seed)` (not `np.random.seed`).",
+     "status": "mapped", "spec_path": "evaluation_thresholds.seed, implementation_notes"},
+    {"id": "R15", "kind": "method", "quote": "Round the step count: `Nt = max(1, round(T / dt))`, then `dt = T / Nt`.",
+     "status": "mapped", "spec_path": "implementation_notes"},
+    {"id": "R16", "kind": "method", "quote": "Keep `solve_sde` importable — no work at module load outside `if __name__ == \"__main__\"`.",
+     "status": "mapped", "spec_path": "implementation_notes"},
+    {"id": "R17", "kind": "method", "quote": "Use the Python standard library and numpy only.",
+     "status": "mapped", "spec_path": "implementation_notes"},
+    {"id": "R18", "kind": "evaluation", "quote": "this problem has no terminal-moment formula, so the quantity of interest below is the whole grade",
+     "status": "ambiguous", "spec_path": "analytic_moments, evaluation_thresholds.functionals",
+     "note": "The harness grades only the two functionals. Mathematically S(T) is lognormal with exact moments, so analytic_moments and terminal_law carry them as additional evidence (validated by moment_ode). This adds checks and relaxes nothing; the gated criterion remains evaluation_thresholds.functionals."},
+    {"id": "R19", "kind": "method", "quote": "**A discretised time-stepping scheme is required.** Advance the state step by step at the `dt` you are given.",
+     "status": "mapped", "spec_path": "implementation_notes"},
+    {"id": "R20", "kind": "method", "quote": "sampling it directly is not what this problem measures: declare the scheme you step with, and step with it",
+     "status": "mapped", "spec_path": "implementation_notes"},
+    {"id": "R21", "kind": "evaluation", "quote": "`call_price` within 1%; `geo_average_variance` within 3%",
+     "status": "mapped", "spec_path": "evaluation_thresholds.functionals.call_price.rel_tol, evaluation_thresholds.functionals.geo_average_variance.rel_tol"},
+    {"id": "R22", "kind": "evaluation", "quote": "it is gated independently of the moments: reporting a number without a simulation behind it, or a simulation without the number, fails",
+     "status": "mapped", "spec_path": "evaluation_thresholds.functionals.call_price.gate, evaluation_thresholds.functionals.geo_average_variance.gate"},
+    {"id": "R23", "kind": "evaluation", "quote": "They must differ — two Monte-Carlo estimates taken at different sample sizes do — and they must agree to within the sampling noise the two counts imply.",
+     "status": "ambiguous", "spec_path": "evaluation_thresholds.graded_num_paths, evaluation_thresholds.conv_num_paths, implementation_notes",
+     "note": "This two-count consistency test (estimates differ, and agree within the implied sampling noise) is applied by the grading harness. The spec-vocabulary reports no evaluation_thresholds key for it, so it is carried as the 400000/100000 counts plus an explicit no-caching instruction in implementation_notes. A genuine MC solver satisfies it automatically."}
+  ]
+}

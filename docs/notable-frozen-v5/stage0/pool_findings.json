@@ -1,0 +1,131 @@
+{
+  "label": "corpus notable",
+  "summary": {
+    "pools": 9,
+    "findings": 7,
+    "dirty_pools": 4,
+    "by_check": {
+      "duplicate-scheme": 3,
+      "untractable": 1,
+      "unused-law": 3
+    }
+  },
+  "rows": [
+    {
+      "id": "N01",
+      "slug": "sde_clark_cameron",
+      "dir": "docs/notable-frozen-v5/workspace/sde_clark_cameron",
+      "exists": true,
+      "findings": [
+        {
+          "severity": "warning",
+          "check": "pool",
+          "path": "verification.terminal_law[0]",
+          "message": "the spec declares a closed-form transition law ('normal') for state component 0, and no plan in the pool draws from it -- no plan declares both `exact_sampling_components: 0` and `scheme_family: exact-transition` in its SOLUTION.md frontmatter. A draw from the exact law carries no discretization error at any dt, so a pool that leaves a declared one unused is competing against itself: this is a pool defect, not a defect of any one plan. At least one plan should draw from the declared law",
+          "kind": "unused-law"
+        },
+        {
+          "severity": "warning",
+          "check": "pool",
+          "path": "verification.generator",
+          "message": "state component 1 is **conditionally tractable**: its own drift and diffusion are of degree at most one in it, and no other component's coefficients read it, so conditionally on the other components' paths its law is closed form. No plan in the pool integrates it out -- none declares `exact_sampling_components: 1`. Conditional Monte Carlo (Rao-Blackwellisation) removes this component's sampling variance entirely rather than reducing it, which is a different thing from a control variate and cannot be reached by raising the path count. At least one plan should condition on the driving components and integrate component 1 out",
+          "kind": "untractable"
+        },
+        {
+          "severity": "warning",
+          "check": "pool",
+          "path": "plans/1-levy-area-milstein-drift-corrected + plans/2-levy-area-milstein",
+          "message": "these two plans are the same scheme measured twice: {'scheme_family': 'milstein', 'observed_order': 0.97}, with `estimated_rel_error` {'1-levy-area-milstein-drift-corrected': 0.0142, '2-levy-area-milstein': 0.0142}. The CRN ladder takes pathwise differences, and a variance-reduction wrapper -- a control variate, an antithetic pairing -- does not change the dynamics those differences are taken of, so it cannot change the order and the ladder cannot tell *scheme X* from *scheme X plus a control variate*. The pool is a two-plan pool wearing three plans. Where a third *scheme* is available, the pool should carry one rather than a third estimator of the second",
+          "kind": "duplicate-scheme"
+        }
+      ]
+    },
+    {
+      "id": "N02",
+      "slug": "sde_kubo_oscillator",
+      "dir": "docs/notable-frozen-v5/workspace/sde_kubo_oscillator",
+      "exists": true,
+      "findings": [
+        {
+          "severity": "warning",
+          "check": "pool",
+          "path": "plans/1-cayley-midpoint + plans/3-milstein",
+          "message": "these two plans are the same scheme measured twice: {'scheme_family': 'implicit', 'observed_order': 0.9628}, with `estimated_rel_error` {'1-cayley-midpoint': 0.0234, '3-milstein': 0.0234}. The CRN ladder takes pathwise differences, and a variance-reduction wrapper -- a control variate, an antithetic pairing -- does not change the dynamics those differences are taken of, so it cannot change the order and the ladder cannot tell *scheme X* from *scheme X plus a control variate*. The pool is a two-plan pool wearing three plans. Where a third *scheme* is available, the pool should carry one rather than a third estimator of the second",
+          "kind": "duplicate-scheme"
+        }
+      ]
+    },
+    {
+      "id": "N03",
+      "slug": "sde_aitsahalia_rate",
+      "dir": "docs/notable-frozen-v5/workspace/sde_aitsahalia_rate",
+      "exists": true,
+      "findings": []
+    },
+    {
+      "id": "N04",
+      "slug": "sde_wright_fisher_mutation",
+      "dir": "docs/notable-frozen-v5/workspace/sde_wright_fisher_mutation",
+      "exists": true,
+      "findings": []
+    },
+    {
+      "id": "N05",
+      "slug": "sde_merton_jump_call",
+      "dir": "docs/notable-frozen-v5/workspace/sde_merton_jump_call",
+      "exists": true,
+      "findings": []
+    },
+    {
+      "id": "N06",
+      "slug": "sde_sis_epidemic",
+      "dir": "docs/notable-frozen-v5/workspace/sde_sis_epidemic",
+      "exists": true,
+      "findings": [
+        {
+          "severity": "warning",
+          "check": "pool",
+          "path": "plans/1-logit-strang-heun + plans/2-strang-milstein-in-i",
+          "message": "these two plans are the same scheme measured twice: {'scheme_family': 'strang-splitting', 'observed_order': 0.9993}, with `estimated_rel_error` {'1-logit-strang-heun': 0.007517, '2-strang-milstein-in-i': 0.007517}. The CRN ladder takes pathwise differences, and a variance-reduction wrapper -- a control variate, an antithetic pairing -- does not change the dynamics those differences are taken of, so it cannot change the order and the ladder cannot tell *scheme X* from *scheme X plus a control variate*. The pool is a two-plan pool wearing three plans. Where a third *scheme* is available, the pool should carry one rather than a third estimator of the second",
+          "kind": "duplicate-scheme"
+        }
+      ]
+    },
+    {
+      "id": "N07",
+      "slug": "sde_langevin_baoab",
+      "dir": "docs/notable-frozen-v5/workspace/sde_langevin_baoab",
+      "exists": true,
+      "findings": [
+        {
+          "severity": "warning",
+          "check": "pool",
+          "path": "verification.terminal_law[0]",
+          "message": "the spec declares a closed-form transition law ('normal') for state component 0, and no plan in the pool draws from it -- no plan declares both `exact_sampling_components: 0` and `scheme_family: exact-transition` in its SOLUTION.md frontmatter. A draw from the exact law carries no discretization error at any dt, so a pool that leaves a declared one unused is competing against itself: this is a pool defect, not a defect of any one plan. At least one plan should draw from the declared law",
+          "kind": "unused-law"
+        },
+        {
+          "severity": "warning",
+          "check": "pool",
+          "path": "verification.terminal_law[1]",
+          "message": "the spec declares a closed-form transition law ('normal') for state component 1, and no plan in the pool draws from it -- no plan declares both `exact_sampling_components: 1` and `scheme_family: exact-transition` in its SOLUTION.md frontmatter. A draw from the exact law carries no discretization error at any dt, so a pool that leaves a declared one unused is competing against itself: this is a pool defect, not a defect of any one plan. At least one plan should draw from the declared law",
+          "kind": "unused-law"
+        }
+      ]
+    },
+    {
+      "id": "N08",
+      "slug": "sde_three_halves_vol",
+      "dir": "docs/notable-frozen-v5/workspace/sde_three_halves_vol",
+      "exists": true,
+      "findings": []
+    },
+    {
+      "id": "N09",
+      "slug": "sde_geometric_asian",
+      "dir": "docs/notable-frozen-v5/workspace/sde_geometric_asian",
+      "exists": true,
+      "findings": []
+    }
+  ]
+}

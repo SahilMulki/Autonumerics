@@ -585,12 +585,28 @@ def _compare_sde(spec, thresholds, cfg, plan_a, plan_b, *, no_record=False, as_j
         agree, verdict, code = None, "AGREE AT THE GATE, DISAGREE AT THE SAMPLING ERROR", \
             INCONCLUSIVE
 
+    # Two plans whose shared-seed difference is at roundoff are one map, and an
+    # agreement between them confirms nothing. This is the signal `compare_functionals`
+    # above already names ("fourteen digits of moment agreement is two schemes getting
+    # for free what the problem does not score") promoted from an observation about one
+    # problem into a check. The gate verdict stands -- the plans do agree within the
+    # tolerance, which is a true statement -- and the break does not.
+    shared_diff = (worst_shared or {}).get("rel_diff")
+    duplicate = agreement.is_duplicate_pair({"rel_diff_shared_seed": shared_diff})
+    if duplicate and agree is not False:
+        agree, verdict, code = None, "AGREE, BUT THE TWO PLANS ARE ONE MAP", INCONCLUSIVE
+
     meta_a, meta_b = plan_meta.read(plan_a), plan_meta.read(plan_b)
     fam_a, fam_b = meta_a.get("scheme_family"), meta_b.get("scheme_family")
     entry = {"a": os.path.basename(plan_a), "b": os.path.basename(plan_b), "N": None,
              "t_final": T, "rel_diff": rel, "tol": worst_tol, "metric": "moments",
              "functional_z": fn_z, "functional_z_bar": FUNCTIONAL_Z_BAR,
              "functional_disagreement": bool(fn_disagree),
+             # The measurement, and the verdict read off it. Recorded even when
+             # false, so `agreement.is_duplicate_pair` prefers this to re-deriving
+             # the bar from `rel_diff_shared_seed` on a later read.
+             "duplicate_pair": bool(duplicate),
+             "duplicate_rel_diff_bar": agreement.DUPLICATE_REL_DIFF_BAR,
              "per_functional": fn_rows,
              "agree": agree, "family_a": fam_a, "family_b": fam_b,
              "different_family": bool(fam_a and fam_b and fam_a != fam_b),
@@ -618,7 +634,12 @@ def _compare_sde(spec, thresholds, cfg, plan_a, plan_b, *, no_record=False, as_j
               f"seed (worst tol {worst_tol:g}) at num_paths={num_paths}, dt={dt:g}, "
               f"seeds {seed} / {seed_b}; families {fam_a} / {fam_b}"
               f"{' -- different, counts as a circularity break' if entry['different_family'] and agree else ''}"
-              f"{' -- the Monte-Carlo interval straddles the tolerance, so this is neither a break nor a cap' if agree is None else ''}")
+              f"{' -- but the shared-seed difference is at roundoff, so these are two implementations of one map and the agreement is not evidence' if duplicate else ''}"
+              # `agree is None` has three causes now and only one of them is a
+              # straddled interval. The other two say so in the verdict already, and
+              # printing the straddle beside them states a reason that is not the
+              # reason.
+              f"{' -- the Monte-Carlo interval straddles the tolerance, so this is neither a break nor a cap' if (agree is None and not duplicate and not fn_disagree) else ''}")
         if fn_z is not None:
             worst_fn = max((r for r in fn_rows if r.get("z") is not None),
                            key=lambda r: r["z"])

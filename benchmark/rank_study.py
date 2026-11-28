@@ -149,6 +149,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from benchmark.run import RECORDED_METRICS  # noqa: E402
+from benchmark.verify import SDE_MEAN_TOL, SDE_VAR_TOL  # noqa: E402
 from verifylib import ranking  # noqa: E402
 from verifylib.kernel.sde.crn import STRONG_BAND  # noqa: E402
 
@@ -165,25 +166,71 @@ SCIML = ("benchmark/results/pipeline/sciml_probe.json",
 #: SS10f). Only the scheme-matched arm: the unrestricted arm transcribes.
 C0 = "benchmark/results/baselines/oneshot_sciml_scheme_matched.json"
 
+#: The nine notable pools, in one file: the frozen run, copied into `docs/` because
+#: `benchmark/results/*` is gitignored and the repo would otherwise keep no record of
+#: it (`docs/notable-frozen-v5/README.md`). One logical invocation, one revision, so
+#: unlike :data:`SCIML` there is nothing to supersede.
+NOTABLE = ("docs/notable-frozen-v5/notable_frozen_v5.json",)
 
-def c0_errors():
-    """``{id: harness error as a fraction of its own gate}`` for the baseline."""
-    path = ROOT / C0
+#: The notable one-shot baseline. **Three reps per problem**, unlike the sciml
+#: baseline's one, so :func:`c0_errors` reduces by median -- which is what
+#: `docs/notable-frozen-v5/README.md`'s comparison table quotes, and matters on N03,
+#: the one entry where the three reps disagree (1.236e-3, 1.236e-3, 8.163e-3).
+#:
+#: Read from the `docs/` copy, not from `benchmark/results/baselines/`, for the same
+#: reason the pipeline side is: `benchmark/results/*` is gitignored, so the control
+#: half of a pre-registered comparison would otherwise live only on one machine.
+NOTABLE_C0 = "docs/notable-frozen-v5/oneshot_notable_scheme_matched.json"
+
+#: `--corpus` -> (results files, one-shot baseline).
+CORPORA = {"sciml": (SCIML, C0), "notable": (NOTABLE, NOTABLE_C0)}
+
+
+def _c0_error(verify):
+    """One baseline unit's harness error as a fraction of its own gate, or None."""
+    v = verify or {}
+    if v.get("status") != "ok":
+        return None
+    if v.get("pathwise_rel_err") is not None and v.get("pathwise_tol_used"):
+        return v["pathwise_rel_err"] / v["pathwise_tol_used"]
+    errs, tols = v.get("functional_errs") or {}, v.get("functional_tol_used") or {}
+    if errs:
+        return max(e / (tols.get(k) or v["functional_tol"]) for k, e in errs.items())
+    # The moment route. Unlike the other two it records no tolerance alongside the
+    # error, so the gate comes from the module that applied it -- which is why these
+    # are imported rather than restated. Four of the nine notable entries are graded
+    # here (N03, N04, N06, N07), and before this they simply had no baseline column.
+    scaled = []
+    for c in v.get("components") or []:
+        for moment, tol in (("variance", SDE_VAR_TOL), ("mean", SDE_MEAN_TOL)):
+            # `near_zero_mean` is read per component rather than off the top-level
+            # `worst_*`, for the same reason `run.plan_harness_error` does: the
+            # rubric skips a near-zero mean, so a component's mean error must not
+            # decide a number that the gate would not have decided on.
+            if moment == "mean" and c.get("near_zero_mean"):
+                continue
+            err = c.get(f"{moment}_rel_err")
+            if isinstance(err, (int, float)) and err == err:
+                scaled.append(float(err) / tol)
+    return max(scaled) if scaled else None
+
+
+def c0_errors(rel=C0):
+    """``{id: harness error as a fraction of its own gate}`` for the baseline.
+
+    Several reps of the same problem reduce by **median**, not by last-wins. The
+    sciml baseline has one rep each so the two agree there; the notable baseline has
+    three, and last-wins would have quoted N03's outlier rep as Opus's answer.
+    """
+    path = ROOT / rel
     if not path.exists():
         return {}
-    out = {}
+    reps = {}
     for r in json.loads(path.read_text())["results"]:
-        v = r.get("verify") or {}
-        if v.get("status") != "ok":
-            continue
-        if v.get("pathwise_rel_err") is not None and v.get("pathwise_tol_used"):
-            out[r["id"]] = v["pathwise_rel_err"] / v["pathwise_tol_used"]
-            continue
-        errs, tols = v.get("functional_errs") or {}, v.get("functional_tol_used") or {}
-        if errs:
-            out[r["id"]] = max(e / (tols.get(k) or v["functional_tol"])
-                               for k, e in errs.items())
-    return out
+        err = _c0_error(r.get("verify"))
+        if err is not None:
+            reps.setdefault(r["id"], []).append(err)
+    return {pid: statistics.median(v) for pid, v in reps.items()}
 
 
 #: Which workspace tree holds each results file's plan directories.
@@ -210,6 +257,13 @@ WORKSPACES = {
         "benchmark/results/pipeline/workspace-pre-probe",
     "benchmark/results/pipeline/sciml_probe2/sciml_probe2.json":
         "benchmark/results/pipeline/workspace-probe2",
+    # The frozen notable pools, snapshotted out of `workspace/` -- all 27 plan
+    # directories, not just the nine winners the sibling `N0*/` folders hold. The
+    # live tree still matched the record plan-for-plan when this was taken (record
+    # `solver_sha256` == the metrics block's == the file on disk, 27/27), and the
+    # next `--fresh` run would have ended that.
+    "docs/notable-frozen-v5/notable_frozen_v5.json":
+        "docs/notable-frozen-v5/workspace",
 }
 
 #: Where a results file's plans live when :data:`WORKSPACES` does not say.
@@ -613,9 +667,30 @@ def study(pool_list, variant, floor, baseline=None, breadth=0,
             "shipped": next((p["name"] for p in pool["plans"] if p["shipped"]), None),
             "err": error, "best_err": best["error"], "regret": regret,
             "picks_best": top["name"] == best["name"],
+            # `picks_best` is an exact name match, so it scores a pool where the top
+            # two differ in the twelfth significant figure as a miss -- and on this
+            # corpus one does. `sde_sis_epidemic`'s plans 1 and 2 are the same map to
+            # roundoff (`agreement.DUPLICATE_REL_DIFF_BAR`), their harness errors
+            # differ by 8e-14, and `picks_best` flips 6/9 -> 5/9 on which of the two a
+            # tie-break happens to order first. That is not a ranking quality
+            # difference and must not be reported as one. This is the same discipline
+            # `outside_margin` applies, read the other way round: a pick the harness
+            # cannot distinguish from the best is not a wrong pick.
+            "picks_best_within_margin": bool(
+                top["name"] == best["name"]
+                or (error is not None and best["error"] is not None
+                    and (error - best["error"]) <= (pool["margin"] or 0.0))),
             "c0": baseline.get(pool["id"]),
             "vs_c0": ((error / baseline[pool["id"]])
                       if (error and baseline.get(pool["id"])) else None),
+            # The **pool ceiling** against the same baseline: what the comparison
+            # would read if the ranker were an oracle. It is a property of the pool
+            # alone, so it separates a generation change from a ranking one --
+            # `docs/plan-harden-notable.md` §12a makes it the primary endpoint for
+            # exactly that reason.
+            "ceiling_vs_c0": ((best["error"] / baseline[pool["id"]])
+                              if (best["error"] and baseline.get(pool["id"]))
+                              else None),
             "outside_margin": bool(outside),
             "decided_by": decided(ordered, variant, floor, breadth, ci, z),
         })
@@ -643,12 +718,17 @@ def decided(ordered, variant, floor, breadth=0, ci=REL_ORDER_CI,
 def summarise(rows):
     regrets = [r["regret"] for r in rows if r["regret"]]
     vs = [r["vs_c0"] for r in rows if r.get("vs_c0")]
+    ceil = [r["ceiling_vs_c0"] for r in rows if r.get("ceiling_vs_c0")]
     return {
         "n": len(rows),
         "picks_best": sum(1 for r in rows if r["picks_best"]),
+        "picks_best_within_margin": sum(1 for r in rows
+                                        if r["picks_best_within_margin"]),
         "outside_margin": sum(1 for r in rows if r["outside_margin"]),
         "beats_c0": sum(1 for v in vs if v < 0.999),
         "vs_c0": statistics.geometric_mean(vs) if vs else None,
+        "ceiling_beats_c0": sum(1 for v in ceil if v < 0.999),
+        "ceiling_vs_c0": statistics.geometric_mean(ceil) if ceil else None,
         "geomean": statistics.geometric_mean(regrets) if regrets else None,
         "p90": (sorted(regrets)[min(len(regrets) - 1, int(0.9 * len(regrets)))]
                 if regrets else None),
@@ -667,7 +747,9 @@ def show(label, rows):
               f"{'-' if r.get('vs_c0') is None else format(r['vs_c0'], '8.3f')} "
               f"{r['decided_by']:<12} {'YES' if r['outside_margin'] else '':>7}")
     s = summarise(rows)
-    print(f"      picks the best plan on {s['picks_best']}/{s['n']}; "
+    print(f"      picks the best plan on {s['picks_best']}/{s['n']} "
+          f"({s['picks_best_within_margin']}/{s['n']} counting a pick the harness "
+          f"cannot separate from the best); "
           f"outside the harness margin on {s['outside_margin']}/{s['n']}; "
           f"regret geomean {s['geomean']:.3f}, P90 {s['p90']:.3f}, "
           f"max {s['max']:.1f}")
@@ -675,6 +757,11 @@ def show(label, rows):
         print(f"      against the C0 one-shot: beats it on {s['beats_c0']}/{s['n']}, "
               f"geomean {s['vs_c0']:.3f} "
               f"({'better' if s['vs_c0'] < 1 else 'worse'} than Opus cold)")
+    if s["ceiling_vs_c0"]:
+        print(f"      pool ceiling (oracle ranker): beats it on "
+              f"{s['ceiling_beats_c0']}/{s['n']}, geomean "
+              f"{s['ceiling_vs_c0']:.3f} -- the headroom a ranking fix can reach "
+              f"without writing a better plan")
     return s
 
 
@@ -692,6 +779,12 @@ def main(argv=None):
                          "a key-restriction variant can be priced against the "
                          "*re-graded* scorer rather than the one that shipped "
                          "(SS10h). Default: the variant's own source.")
+    ap.add_argument("--corpus", choices=sorted(CORPORA), default="sciml",
+                    help="which recorded pools to re-rank, with their own one-shot "
+                         "baseline: `sciml` (the nine sciml pools, the default) or "
+                         "`notable` (the frozen nine-problem notable run). The "
+                         "variants were fitted on sciml, so `notable` is a holdout "
+                         "for every one of them.")
     ap.add_argument("--holdout", action="store_true",
                     help="also score the held-out BENCHOP / no-closed-form pools")
     ap.add_argument("--pre10o", action="store_true",
@@ -732,7 +825,8 @@ def main(argv=None):
             ci = float(variant.split(":", 1)[1])
             variant = name
 
-    base = c0_errors()
+    corpus_files, corpus_c0 = CORPORA[args.corpus]
+    base = c0_errors(corpus_c0)
     # SS10l's three routes are candidate *ranking* rules measured against the scorer
     # that ships today, so they read `evaluation.json` like `regraded` does. Pricing
     # them against the pre-SS10g/SS10k blocks would conflate two changes.
@@ -742,8 +836,9 @@ def main(argv=None):
     cut = _restrict_to_record if args.variant == "whitelisted" else (lambda x: x)
     if args.variant == "whitelisted":
         src = args.source or "evaluation"
-    sciml = cut(pools(SCIML, truncated=(args.variant == "truncated"), source=src))
-    sets = [("sciml, 9 pools", sciml)]
+    main_pools = cut(pools(corpus_files, truncated=(args.variant == "truncated"),
+                           source=src))
+    sets = [(f"{args.corpus}, {len(main_pools)} pools", main_pools)]
     if args.holdout:
         sets.append(("holdout", cut(pools(
             HOLDOUT, truncated=(args.variant == "truncated"), source=src))))
@@ -760,7 +855,7 @@ def main(argv=None):
             continue
         with era():
             rows = study(pool_list, variant, floor,
-                         base if label.startswith("sciml") else None,
+                         base if label != "holdout" else None,
                          breadth, ci, z)
         default_src = ("evaluation" if variant in (
             "regraded", "relorder", "structadm", "routes", "both",
@@ -779,7 +874,7 @@ def main(argv=None):
             for eps in (0.0, 0.005, 0.01, 0.02, 0.03, 0.05, 0.08, 0.1, 0.15,
                         0.2, 0.3):
                 rows = study(pool_list, "floor" if eps else "abstain", eps,
-                             base if label.startswith("sciml") else None)
+                             base if label != "holdout" else None)
                 s = summarise(rows)
                 ties = sum(1 for r in rows if r["decided_by"] in ("iter", "tie"))
                 print(f"{eps:8.3f} {s['picks_best']:>6}/{s['n']:<4} "

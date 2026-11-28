@@ -138,7 +138,26 @@ def kolmogorov(spec, *, widen=1.5):
         got[label] = [_solve_backward(spec, params, T, span, Nx, Nt, phi, float(x0))
                       for phi in payoffs]
         if any(v is None for v in got[label]):
-            return None, {"reason": "the backward Kolmogorov solve failed"}
+            # Which span failed decides what the formulator should do, so the two are
+            # not one message. The base span failing means the reference itself is out
+            # of reach. The **widened** span failing means the reference is fine and
+            # the mandatory guard cannot be run on it -- almost always because the
+            # 1.5x widening crossed a singularity the declared domain excluded, which
+            # is `sde_aitsahalia_rate` (`X**-1` drift, `[0.05, 10]` widened through
+            # `X = 0`). That one is fixable in the spec, and the message says how.
+            if label == "wide":
+                return None, {
+                    "reason": f"the truncation guard could not be run: the base span "
+                              f"{list(bounds)} solved, but the {widen:g}x widened span "
+                              f"{list(wide)} gave a non-finite answer, so the widened "
+                              f"domain is not the same problem. Declare the state "
+                              f"space in `verification.declared_support` so the "
+                              f"widening is pinned at the real boundary.",
+                    "bounds": list(bounds), "widened": wide, "pinned": pinned,
+                    "declared_support": list(support)}
+            return None, {"reason": f"the backward Kolmogorov solve failed on the "
+                                    f"base span {list(bounds)}",
+                          "bounds": list(bounds)}
 
     shifts = [abs(a - b) / (abs(a) + 1e-14) for a, b in zip(got["base"], got["wide"],
                                                             strict=True)]
@@ -254,6 +273,14 @@ def _solve_backward(spec, params, T, bounds, Nx, Nt, phi, x0):
         u = np.asarray(evaluate(phi, {**params, "x": x, "X": x}), dtype=float) * np.ones_like(x)
     except Exception:  # noqa: BLE001 -- a matrix-valued coefficient is prose, not a formula
         return None
+    # A singular coefficient does not raise: it evaluates to inf or nan on the grid
+    # node that hits the singularity, and the solve then returns nan. A drift of
+    # `a_m1/X + ...` on a span that includes `X = 0` is the case -- which is exactly
+    # what the mandatory 1.5x widening *creates* on a one-sided domain, so the guard
+    # was the thing producing the nan it then failed to notice (see `best`).
+    if not (np.all(np.isfinite(f)) and np.all(np.isfinite(g2))
+            and np.all(np.isfinite(u))):
+        return None
 
     lo = 0.5 * g2 / dx ** 2 - f / (2 * dx)
     di = -g2 / dx ** 2
@@ -268,7 +295,11 @@ def _solve_backward(spec, params, T, bounds, Nx, Nt, phi, x0):
         u = lu.solve(B @ u)
         u[0] = 2 * u[1] - u[2]      # u_xx = 0 at the truncation boundary
         u[-1] = 2 * u[-2] - u[-3]
-    return float(np.interp(x0, x, u))
+    value = float(np.interp(x0, x, u))
+    # And the march itself can diverge on coefficients that were finite to begin
+    # with. `None` is the module's "this route produced nothing", which is the honest
+    # reading of a non-finite answer and is already handled by every caller.
+    return value if np.isfinite(value) else None
 
 
 def stationary(spec):
@@ -380,6 +411,28 @@ def best(spec, *, trust_tol=None):
             continue
         if name == "kolmogorov" and trust_tol is not None:
             shifts = detail.get("truncation_shift") or [0.0]
+            # **Fail closed on a shift that is not a number.** `nan >= x` is False,
+            # so a guard spelled "fail if the shift exceeds the tolerance" passed
+            # *everything* the moment a shift came back nan -- and the widening
+            # itself is what produced the nan, by crossing a singularity the base
+            # domain excluded. Measured on `sde_aitsahalia_rate`, whose drift carries
+            # `X**-1` terms and whose `[0.05, 10]` becomes a span through `X = 0` at
+            # 1.5x. Its own formulator wrote the finding into the spec's ambiguity
+            # ledger -- "the guard is effectively not run and surrogate trust rests
+            # on the formulator's study" -- and two of the frozen notable run's five
+            # verified passes are certified through it.
+            #
+            # A guard that could not be evaluated is not evidence of insensitivity.
+            # The two cases are kept apart in the message because they need different
+            # fixes: a large shift means the domain is too small, while a non-finite
+            # one means the widened domain is not the same problem.
+            if not all(np.isfinite(s) for s in shifts):
+                tried[name] = ("the truncation guard could not be evaluated: widening "
+                               "the domain gave a non-finite answer, so the widened "
+                               "span is not the same problem -- declare the state "
+                               "space in `verification.declared_support` so the "
+                               "widening is pinned at the real boundary")
+                continue
             if max(shifts) >= 0.1 * float(trust_tol):
                 tried[name] = (f"the truncation guard failed: widening the domain moved "
                                f"the answer by {max(shifts):.2e}")

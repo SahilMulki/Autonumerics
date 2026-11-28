@@ -1,0 +1,322 @@
+[
+  {
+    "a": "2-drift-implicit-milstein",
+    "b": "1-lamperti-implicit-euler",
+    "N": null,
+    "t_final": 0.1,
+    "rel_diff": 0.10271764772431187,
+    "tol": 0.1,
+    "metric": "moments",
+    "functional_z": null,
+    "functional_z_bar": 3.0,
+    "functional_disagreement": false,
+    "per_functional": [],
+    "agree": null,
+    "family_a": "milstein",
+    "family_b": "implicit",
+    "different_family": true,
+    "sha_a": "f29dab32ad8c4b50980ac44e5874678e52ade321633c6309db0b91c166eba872",
+    "sha_b": "e4d9ccc0376c2a35c5d119a72495dae21e64cbf0967a9448e3996b817d894637",
+    "interpolated": false,
+    "config": {
+      "num_paths": 50000,
+      "dt": 0.02,
+      "T": 0.1,
+      "seed": 42,
+      "seed_b_independent": 3444837047,
+      "ci_mult": 2.0
+    },
+    "agree_shared_seed": null,
+    "rel_diff_shared_seed": 0.08593788533005302,
+    "seeding": "both (D6): shared seed detects, independent seed earns the break",
+    "per_moment": [
+      {
+        "moment": "mean",
+        "component": 0,
+        "a": 0.7627628906900564,
+        "b": 0.7562268242422943,
+        "rel_diff": 0.008605807377771819,
+        "rel_se": 0.0018089924993381216,
+        "tol": 0.05,
+        "agree": true,
+        "disagree": false
+      },
+      {
+        "moment": "variance",
+        "component": 0,
+        "a": 0.04921920475521862,
+        "b": 0.04516367232154684,
+        "rel_diff": 0.08593788533005302,
+        "rel_se": 0.01766886448933972,
+        "tol": 0.1,
+        "agree": false,
+        "disagree": false
+      }
+    ],
+    "per_moment_independent": [
+      {
+        "moment": "mean",
+        "component": 0,
+        "a": 0.7627628906900564,
+        "b": 0.7546573086736005,
+        "rel_diff": 0.010683371711876635,
+        "rel_se": 0.0018036237465424558,
+        "tol": 0.05,
+        "agree": true,
+        "disagree": false
+      },
+      {
+        "moment": "variance",
+        "component": 0,
+        "a": 0.04921920475521862,
+        "b": 0.04441049357063434,
+        "rel_diff": 0.10271764772431187,
+        "rel_se": 0.01800129987882188,
+        "tol": 0.1,
+        "agree": false,
+        "disagree": false
+      }
+    ],
+    "recorded_at": 1794800715.297
+  },
+  {
+    "a": "1-lamperti-trapezoidal",
+    "b": "2-drift-implicit-milstein",
+    "N": null,
+    "t_final": 0.1,
+    "rel_diff": 0.01812240737178571,
+    "tol": 0.05,
+    "metric": "moments",
+    "functional_z": null,
+    "functional_z_bar": 3.0,
+    "functional_disagreement": false,
+    "per_functional": [],
+    "agree": true,
+    "family_a": "implicit",
+    "family_b": "milstein",
+    "different_family": true,
+    "sha_a": "9c110e34e86136b825281f6f1de755bf3afe295fa90f76fb2024239d5ca7d16a",
+    "sha_b": "9b2bd50bb3f88cb491b72a75b9ec59a8fbecd07a85736f76acef442f5cad5024",
+    "interpolated": false,
+    "config": {
+      "num_paths": 200000,
+      "dt": 0.02,
+      "T": 0.1,
+      "seed": 42,
+      "seed_b_independent": 3444837047,
+      "ci_mult": 2.0
+    },
+    "agree_shared_seed": true,
+    "rel_diff_shared_seed": 0.018448773434776307,
+    "seeding": "both (D6): shared seed detects, independent seed earns the break",
+    "per_moment": [
+      {
+        "moment": "mean",
+        "component": 0,
+        "a": 0.7486883718488225,
+        "b": 0.7626293509770105,
+        "rel_diff": 0.018448773434776307,
+        "rel_se": 0.0009309344130133048,
+        "tol": 0.05,
+        "agree": true,
+        "disagree": false
+      },
+      {
+        "moment": "variance",
+        "component": 0,
+        "a": 0.049581202499988146,
+        "b": 0.04939247887280739,
+        "rel_diff": 0.003813612357610599,
+        "rel_se": 0.009360260075830462,
+        "tol": 0.1,
+        "agree": true,
+        "disagree": false
+      }
+    ],
+    "per_moment_independent": [
+      {
+        "moment": "mean",
+        "component": 0,
+        "a": 0.7486883718488225,
+        "b": 0.76238047444853,
+        "rel_diff": 0.01812240737178571,
+        "rel_se": 0.0009296560759862172,
+        "tol": 0.05,
+        "agree": true,
+        "disagree": false
+      },
+      {
+        "moment": "variance",
+        "component": 0,
+        "a": 0.049581202499988146,
+        "b": 0.04908834400049593,
+        "rel_diff": 0.009990083404098736,
+        "rel_se": 0.009213575057848077,
+        "tol": 0.1,
+        "agree": true,
+        "disagree": false
+      }
+    ],
+    "recorded_at": 1795424319.36836
+  },
+  {
+    "a": "1-lamperti-trapezoidal",
+    "b": "3-drift-implicit-euler",
+    "N": null,
+    "t_final": 0.1,
+    "rel_diff": 0.01957825196926827,
+    "tol": 0.05,
+    "metric": "moments",
+    "functional_z": null,
+    "functional_z_bar": 3.0,
+    "functional_disagreement": false,
+    "per_functional": [],
+    "agree": true,
+    "family_a": "implicit",
+    "family_b": "implicit",
+    "different_family": false,
+    "sha_a": "9c110e34e86136b825281f6f1de755bf3afe295fa90f76fb2024239d5ca7d16a",
+    "sha_b": "6a054903bd06c980464a41ca388c4aa42fbac74f6022dbd06f990697370d3975",
+    "interpolated": false,
+    "config": {
+      "num_paths": 200000,
+      "dt": 0.02,
+      "T": 0.1,
+      "seed": 42,
+      "seed_b_independent": 3444837047,
+      "ci_mult": 2.0
+    },
+    "agree_shared_seed": true,
+    "rel_diff_shared_seed": 0.019673336116728043,
+    "seeding": "both (D6): shared seed detects, independent seed earns the break",
+    "per_moment": [
+      {
+        "moment": "mean",
+        "component": 0,
+        "a": 0.7486883718488225,
+        "b": 0.7635638954224787,
+        "rel_diff": 0.019673336116728043,
+        "rel_se": 0.0009290035428888092,
+        "tol": 0.05,
+        "agree": true,
+        "disagree": false
+      },
+      {
+        "moment": "variance",
+        "component": 0,
+        "a": 0.049581202499988146,
+        "b": 0.04910427195257131,
+        "rel_diff": 0.009665668631833083,
+        "rel_se": 0.00815735691998993,
+        "tol": 0.1,
+        "agree": true,
+        "disagree": false
+      }
+    ],
+    "per_moment_independent": [
+      {
+        "moment": "mean",
+        "component": 0,
+        "a": 0.7486883718488225,
+        "b": 0.7634912890608688,
+        "rel_diff": 0.01957825196926827,
+        "rel_se": 0.000928299046051908,
+        "tol": 0.05,
+        "agree": true,
+        "disagree": false
+      },
+      {
+        "moment": "variance",
+        "component": 0,
+        "a": 0.049581202499988146,
+        "b": 0.04894519361290496,
+        "rel_diff": 0.012910426285245146,
+        "rel_se": 0.008135650084206678,
+        "tol": 0.1,
+        "agree": true,
+        "disagree": false
+      }
+    ],
+    "recorded_at": 1795424322.64077
+  },
+  {
+    "a": "2-drift-implicit-milstein",
+    "b": "3-drift-implicit-euler",
+    "N": null,
+    "t_final": 0.1,
+    "rel_diff": 0.009096925900242726,
+    "tol": 0.1,
+    "metric": "moments",
+    "functional_z": null,
+    "functional_z_bar": 3.0,
+    "functional_disagreement": false,
+    "per_functional": [],
+    "agree": true,
+    "family_a": "milstein",
+    "family_b": "implicit",
+    "different_family": true,
+    "sha_a": "9b2bd50bb3f88cb491b72a75b9ec59a8fbecd07a85736f76acef442f5cad5024",
+    "sha_b": "6a054903bd06c980464a41ca388c4aa42fbac74f6022dbd06f990697370d3975",
+    "interpolated": false,
+    "config": {
+      "num_paths": 200000,
+      "dt": 0.02,
+      "T": 0.1,
+      "seed": 42,
+      "seed_b_independent": 3444837047,
+      "ci_mult": 2.0
+    },
+    "agree_shared_seed": true,
+    "rel_diff_shared_seed": 0.00585211020304685,
+    "seeding": "both (D6): shared seed detects, independent seed earns the break",
+    "per_moment": [
+      {
+        "moment": "mean",
+        "component": 0,
+        "a": 0.7626293509770105,
+        "b": 0.7635638954224787,
+        "rel_diff": 0.0012246738054607182,
+        "rel_se": 0.0009196369715770979,
+        "tol": 0.05,
+        "agree": true,
+        "disagree": false
+      },
+      {
+        "moment": "variance",
+        "component": 0,
+        "a": 0.04939247887280739,
+        "b": 0.04910427195257131,
+        "rel_diff": 0.00585211020304685,
+        "rel_se": 0.008061266766839359,
+        "tol": 0.1,
+        "agree": true,
+        "disagree": false
+      }
+    ],
+    "per_moment_independent": [
+      {
+        "moment": "mean",
+        "component": 0,
+        "a": 0.7626293509770105,
+        "b": 0.7634912890608688,
+        "rel_diff": 0.0011295805341273379,
+        "rel_se": 0.0009189377533025365,
+        "tol": 0.05,
+        "agree": true,
+        "disagree": false
+      },
+      {
+        "moment": "variance",
+        "component": 0,
+        "a": 0.04939247887280739,
+        "b": 0.04894519361290496,
+        "rel_diff": 0.009096925900242726,
+        "rel_se": 0.00803887642014827,
+        "tol": 0.1,
+        "agree": true,
+        "disagree": false
+      }
+    ],
+    "recorded_at": 1795424324.5282712
+  }
+]

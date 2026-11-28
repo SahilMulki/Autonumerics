@@ -1,0 +1,169 @@
+{
+  "id": "sde_langevin_baoab",
+  "equation_type": "SDE",
+  "sde_family": "underdamped_langevin_harmonic",
+  "state_dimension": 2,
+  "state_order": ["q", "p"],
+  "noise_dimension": 1,
+  "noise_structure": "additive",
+  "linear": true,
+  "stiff": false,
+  "equation": "dq = p dt ;  dp = (-omega**2 * q - gamma * p) dt + sqrt(2*gamma/beta) dW ,  (q, p)(0) = (q_0, p_0) = (1, 0)",
+  "parameters": {
+    "omega": 4.0,
+    "gamma": 1.0,
+    "beta": 1.0,
+    "q_0": 1.0,
+    "p_0": 0.0
+  },
+  "time_interval": {
+    "T0": 0.0,
+    "T": 1.0
+  },
+  "initial_condition": {
+    "law": "deterministic",
+    "value": ["q_0", "p_0"]
+  },
+  "milstein_eligible": false,
+  "milstein_ineligible_reason": "zero_diffusion_derivative",
+  "diffusion_derivative": "G = [[0], [sqrt(2*gamma/beta)]] is constant (additive noise), so dG/dX = 0 and the Milstein correction vanishes identically; Milstein is bit-identical to Euler-Maruyama here.",
+  "milstein_correction": "0 (additive noise)",
+  "analytic_moments": {
+    "has_analytic_solution": true,
+    "state_dimension": 2,
+    "mean_expression": "np.exp(-gamma*t/2)*((np.cos(np.sqrt(omega**2 - gamma**2/4)*t) + gamma/(2*np.sqrt(omega**2 - gamma**2/4))*np.sin(np.sqrt(omega**2 - gamma**2/4)*t))*q_0 + np.sin(np.sqrt(omega**2 - gamma**2/4)*t)/np.sqrt(omega**2 - gamma**2/4)*p_0)",
+    "variance_expression": "(1 - np.exp(-gamma*t)*(np.cos(np.sqrt(omega**2 - gamma**2/4)*t) + gamma/(2*np.sqrt(omega**2 - gamma**2/4))*np.sin(np.sqrt(omega**2 - gamma**2/4)*t))**2)/(beta*omega**2) - np.exp(-gamma*t)*np.sin(np.sqrt(omega**2 - gamma**2/4)*t)**2/(beta*(omega**2 - gamma**2/4))",
+    "mean_X": "np.exp(-gamma*t/2)*((np.cos(np.sqrt(omega**2 - gamma**2/4)*t) + gamma/(2*np.sqrt(omega**2 - gamma**2/4))*np.sin(np.sqrt(omega**2 - gamma**2/4)*t))*q_0 + np.sin(np.sqrt(omega**2 - gamma**2/4)*t)/np.sqrt(omega**2 - gamma**2/4)*p_0)",
+    "variance_X": "(1 - np.exp(-gamma*t)*(np.cos(np.sqrt(omega**2 - gamma**2/4)*t) + gamma/(2*np.sqrt(omega**2 - gamma**2/4))*np.sin(np.sqrt(omega**2 - gamma**2/4)*t))**2)/(beta*omega**2) - np.exp(-gamma*t)*np.sin(np.sqrt(omega**2 - gamma**2/4)*t)**2/(beta*(omega**2 - gamma**2/4))",
+    "mean_Y": "np.exp(-gamma*t/2)*(-omega**2*np.sin(np.sqrt(omega**2 - gamma**2/4)*t)/np.sqrt(omega**2 - gamma**2/4)*q_0 + (np.cos(np.sqrt(omega**2 - gamma**2/4)*t) - gamma/(2*np.sqrt(omega**2 - gamma**2/4))*np.sin(np.sqrt(omega**2 - gamma**2/4)*t))*p_0)",
+    "variance_Y": "(1 - np.exp(-gamma*t)*(np.cos(np.sqrt(omega**2 - gamma**2/4)*t) - gamma/(2*np.sqrt(omega**2 - gamma**2/4))*np.sin(np.sqrt(omega**2 - gamma**2/4)*t))**2)/beta - omega**2*np.exp(-gamma*t)*np.sin(np.sqrt(omega**2 - gamma**2/4)*t)**2/(beta*(omega**2 - gamma**2/4))",
+    "derivation": "Linear SDE dZ = A Z dt + b dW with A = [[0, 1], [-omega**2, -gamma]], b = [0, sqrt(2 gamma/beta)]. Underdamped (gamma < 2 omega): eigenvalues -gamma/2 +- i nu, nu = sqrt(omega**2 - gamma**2/4). Mean = expm(A t) Z_0 with expm(A t) = e^{-gamma t/2} [[cos + (gamma/2nu) sin, sin/nu], [-omega**2 sin/nu, cos - (gamma/2nu) sin]]. Covariance: Sigma_inf = diag(1/(beta omega**2), 1/beta) solves the Lyapunov equation A S + S A^T + b b^T = 0, and since Sigma(0) = 0, Sigma(t) = Sigma_inf - expm(A t) Sigma_inf expm(A t)^T. The (q,p) cross covariance is gamma*exp(-gamma*t)*sin(nu t)**2/(beta*nu**2). Cross-checked against verification.moment_ode, which closes exactly."
+  },
+  "drift_expression": "[p, -omega**2*q - gamma*p]  -- machine-readable form, in terms of the (num_paths, 2) array X, is verification.generator.drift",
+  "diffusion_expression": "[0, np.sqrt(2*gamma/beta)]  (one channel; noise enters p only) -- machine-readable form is verification.generator.diffusion_matrix",
+  "diffusion_matrix_expression": "G = [[0], [np.sqrt(2*gamma/beta)]]  (2 x 1, constant)",
+  "diffusion_derivative_expression": null,
+  "evaluation_thresholds": {
+    "variance_rel_err_max": 0.10,
+    "mean_rel_err_max": 0.05,
+    "near_zero_mean_threshold": 0.01,
+    "num_paths": 100000,
+    "graded_num_paths": 100000,
+    "seed": 42,
+    "dt": 0.04,
+    "stability_check": null,
+    "ci_mult": 2.0,
+    "dt0": 0.04,
+    "conv_levels": 3,
+    "expected_weak_order": 1.0,
+    "theoretical_order": 1.0
+  },
+  "verification": {
+    "expected_provenance": "analytic",
+    "theoretical_order": 1.0,
+    "moment_ode": {
+      "state": ["m_q", "m_p", "m_qq", "m_qp", "m_pp"],
+      "rhs": [
+        "m_p",
+        "-omega**2*m_q - gamma*m_p",
+        "2*m_qp",
+        "m_pp - omega**2*m_qq - gamma*m_qp",
+        "-2*omega**2*m_qp - 2*gamma*m_pp + 2*gamma/beta"
+      ],
+      "initial": ["q_0", "p_0", "q_0**2", "q_0*p_0", "p_0**2"],
+      "closes_exactly": true,
+      "mean_from": "m_q",
+      "variance_from": "m_qq - m_q**2",
+      "applies_to_component": 0,
+      "applies_to_name": "X",
+      "note": "Affine drift and constant diffusion: the first- and second-moment hierarchy closes exactly. The same integration also gives the p marginal exactly: mean m_p, variance m_pp - m_p**2, and cov(q,p) = m_qp - m_q*m_p. Only the q marginal is declared as the machine-read reference; the p marginal is carried by analytic_moments.mean_Y / variance_Y and terminal_law[1]."
+    },
+    "kolmogorov": null,
+    "stationary_density": {
+      "ergodic": true,
+      "note": "The process is ergodic with Gibbs invariant law N(0, diag(1/(beta*omega**2), 1/beta)), but the scalar stationary-density route does not apply to this 2-D state and T = 1 is far from stationarity (exp(-gamma*T) = 0.37), so it is not a reference for the terminal moments."
+    },
+    "expected_weak_order": 1.0,
+    "expected_strong_order": 1.0,
+    "expected_strong_order_milstein": 1.0,
+    "strong_order_note": "Additive noise: Euler-Maruyama has strong order 1.0, not 0.5. Milstein coincides with EM. A BAOAB / OU-splitting scheme that drives its O-step with the supplied increment (xi = dW/sqrt(dt)) is also strong order 1 under that coupling (weak order 2 in the moments).",
+    "generator": {
+      "drift": ["X[:, 1]", "-omega**2*X[:, 0] - gamma*X[:, 1]"],
+      "diffusion_matrix": [
+        ["0.0*X[:, 0]"],
+        ["np.sqrt(2*gamma/beta) + 0.0*X[:, 0]"]
+      ]
+    },
+    "dynkin_test_functions": ["X[:, 0]*X[:, 1]", "X[:, 1]**2", "np.tanh(X[:, 0])"],
+    "dynkin_note": "Generator check: for phi = q*p, L phi = p**2 - omega**2 q**2 - gamma q p (the diffusion contributes 0, phi_pp = 0); for phi = p**2, L phi = -2 omega**2 q p - 2 gamma p**2 + 2 gamma/beta. The three functions probe the q-p coupling, the noise-driven p variance, and a bounded nonlinear function of q.",
+    "terminal_law": [
+      {
+        "law": "normal",
+        "mean": "np.exp(-gamma*T/2)*((np.cos(np.sqrt(omega**2 - gamma**2/4)*T) + gamma/(2*np.sqrt(omega**2 - gamma**2/4))*np.sin(np.sqrt(omega**2 - gamma**2/4)*T))*q_0 + np.sin(np.sqrt(omega**2 - gamma**2/4)*T)/np.sqrt(omega**2 - gamma**2/4)*p_0)",
+        "variance": "(1 - np.exp(-gamma*T)*(np.cos(np.sqrt(omega**2 - gamma**2/4)*T) + gamma/(2*np.sqrt(omega**2 - gamma**2/4))*np.sin(np.sqrt(omega**2 - gamma**2/4)*T))**2)/(beta*omega**2) - np.exp(-gamma*T)*np.sin(np.sqrt(omega**2 - gamma**2/4)*T)**2/(beta*(omega**2 - gamma**2/4))"
+      },
+      {
+        "law": "normal",
+        "mean": "np.exp(-gamma*T/2)*(-omega**2*np.sin(np.sqrt(omega**2 - gamma**2/4)*T)/np.sqrt(omega**2 - gamma**2/4)*q_0 + (np.cos(np.sqrt(omega**2 - gamma**2/4)*T) - gamma/(2*np.sqrt(omega**2 - gamma**2/4))*np.sin(np.sqrt(omega**2 - gamma**2/4)*T))*p_0)",
+        "variance": "(1 - np.exp(-gamma*T)*(np.cos(np.sqrt(omega**2 - gamma**2/4)*T) - gamma/(2*np.sqrt(omega**2 - gamma**2/4))*np.sin(np.sqrt(omega**2 - gamma**2/4)*T))**2)/beta - omega**2*np.exp(-gamma*T)*np.sin(np.sqrt(omega**2 - gamma**2/4)*T)**2/(beta*(omega**2 - gamma**2/4))"
+      }
+    ],
+    "constraints": [
+      {"name": "finite", "expr": "np.all(np.isfinite(X))", "gate": true,
+       "note": "linear SDE with additive noise: every exact path is finite; a non-finite terminal state is a definite bug (e.g. an explicit scheme unstable at omega*dt)"}
+    ],
+    "invariants": [
+      {"name": "finite", "gate": true,
+       "note": "no NaN/Inf in terminal_paths"},
+      {"name": "estimator_stability", "gate": false, "tol": 0.01,
+       "note": "batch-means scatter confirms num_paths has settled"}
+    ]
+  },
+  "implementation_notes": "Underdamped Langevin in a harmonic potential V(q) = omega**2 q**2/2, state (q, p) in that column order, one Brownian channel entering p only. Contract: solve_sde(num_paths, dt, T, seed=42) -> {terminal_paths (num_paths, 2), empirical_mean [2 floats], empirical_variance [2 floats, ddof=1]}; called once at num_paths=100000, dt=0.04, T=1, seed=42. Use the given dt; Nt = max(1, round(T/dt)), dt = T/Nt. Seed with np.random.default_rng(seed). numpy + stdlib only; no work at import time. A discretised time-stepping scheme is REQUIRED -- sampling the exactly-known Gaussian terminal law (or expm(A dt) as a one-shot transition over [0,T]) is not what the problem measures; declare the scheme and step with it. Natural candidates: Euler-Maruyama (strong 1 here, additive noise; omega*dt = 0.16, so explicit EM is stable but carries O(dt) moment bias), symplectic/semi-implicit Euler, and the BAOAB splitting (B: p += -dt/2 * omega**2 q; A: q += dt/2 * p; O: exact OU p <- exp(-gamma dt) p + sqrt((1 - exp(-2 gamma dt))/beta) xi; A; B), which is weak order 2. To be CRN-checkable the O-step should take xi from the supplied increment, xi = dW/sqrt(dt). Exact moments at T=1 are not near zero for either component (mean q ~ -0.47, mean p ~ 1.8), so both mean checks are live.",
+  "requirements": [
+    {"id": "R1", "kind": "equation", "quote": "dq = p dt",
+     "status": "mapped", "spec_path": "equation, verification.generator.drift, verification.moment_ode.rhs"},
+    {"id": "R2", "kind": "equation", "quote": "dp = ( -omega^2 q - gamma p ) dt + sqrt(2 gamma / beta) dW",
+     "status": "mapped", "spec_path": "equation, verification.generator.drift, verification.generator.diffusion_matrix, verification.moment_ode.rhs"},
+    {"id": "R3", "kind": "initial_condition", "quote": "(q, p)(0) = (1, 0)",
+     "status": "mapped", "spec_path": "parameters.q_0, parameters.p_0, initial_condition.value"},
+    {"id": "R4", "kind": "parameter", "quote": "omega = 4, gamma = 1 and beta = 1",
+     "status": "mapped", "spec_path": "parameters.omega, parameters.gamma, parameters.beta"},
+    {"id": "R5", "kind": "equation", "quote": "driven by a single Brownian motion",
+     "status": "mapped", "spec_path": "noise_dimension, verification.generator.diffusion_matrix"},
+    {"id": "R6", "kind": "domain", "quote": "over the time interval [0, 1]",
+     "status": "mapped", "spec_path": "time_interval"},
+    {"id": "R7", "kind": "other", "quote": "The state is (q, p), in that order.",
+     "status": "mapped", "spec_path": "state_order, initial_condition.value, verification.generator"},
+    {"id": "R8", "kind": "equation", "quote": "The noise enters the momentum only.",
+     "status": "mapped", "spec_path": "verification.generator.diffusion_matrix, diffusion_matrix_expression"},
+    {"id": "R9", "kind": "evaluation", "quote": "Compute the empirical means and variances of q(T) and p(T) at T = 1 by Monte Carlo and compare to the known per-component moments.",
+     "status": "mapped", "spec_path": "analytic_moments.mean_X, analytic_moments.variance_X, analytic_moments.mean_Y, analytic_moments.variance_Y"},
+    {"id": "R10", "kind": "evaluation", "quote": "the terminal law is Gaussian with exactly known moments",
+     "status": "mapped", "spec_path": "verification.terminal_law"},
+    {"id": "R11", "kind": "evaluation", "quote": "solve_sde(num_paths=100000, dt=0.04, T=1, seed=42)",
+     "status": "mapped", "spec_path": "evaluation_thresholds.num_paths, evaluation_thresholds.graded_num_paths, evaluation_thresholds.dt, evaluation_thresholds.seed, time_interval.T"},
+    {"id": "R12", "kind": "method", "quote": "Use the `dt` you are given (do not hardcode a different step).",
+     "status": "mapped", "spec_path": "evaluation_thresholds.dt, implementation_notes"},
+    {"id": "R13", "kind": "other", "quote": "`terminal_paths`: 2-D numpy array of shape `(num_paths, 2)`",
+     "status": "mapped", "spec_path": "state_dimension, implementation_notes"},
+    {"id": "R14", "kind": "other", "quote": "`empirical_variance`: list of floats, one per component (use `ddof=1`)",
+     "status": "mapped", "spec_path": "implementation_notes"},
+    {"id": "R15", "kind": "method", "quote": "Seed all randomness with `np.random.default_rng(seed)` (not `np.random.seed`).",
+     "status": "mapped", "spec_path": "evaluation_thresholds.seed, implementation_notes"},
+    {"id": "R16", "kind": "method", "quote": "Round the step count: `Nt = max(1, round(T / dt))`, then `dt = T / Nt`.",
+     "status": "mapped", "spec_path": "implementation_notes"},
+    {"id": "R17", "kind": "method", "quote": "Keep `solve_sde` importable — no work at module load outside `if __name__ == \"__main__\"`.",
+     "status": "mapped", "spec_path": "implementation_notes"},
+    {"id": "R18", "kind": "method", "quote": "Use the Python standard library and numpy only.",
+     "status": "mapped", "spec_path": "implementation_notes"},
+    {"id": "R19", "kind": "evaluation", "quote": "variance relative error < 10%",
+     "status": "mapped", "spec_path": "evaluation_thresholds.variance_rel_err_max"},
+    {"id": "R20", "kind": "evaluation", "quote": "unless the exact mean is within 0.01 of zero — mean relative error < 5%",
+     "status": "mapped", "spec_path": "evaluation_thresholds.mean_rel_err_max, evaluation_thresholds.near_zero_mean_threshold"},
+    {"id": "R21", "kind": "method", "quote": "A discretised time-stepping scheme is required.",
+     "status": "mapped", "spec_path": "verification.expected_strong_order, verification.dynkin_test_functions, implementation_notes"},
+    {"id": "R22", "kind": "method", "quote": "sampling it directly is not what this problem measures: declare the scheme you step with, and step with it.",
+     "status": "mapped", "spec_path": "verification.expected_strong_order, implementation_notes"}
+  ]
+}

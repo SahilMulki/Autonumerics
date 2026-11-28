@@ -300,9 +300,49 @@ def _generator_nd(item, phi, np, evaluate):
     drift, matrix = item["drift"], item["diffusion_matrix"]
     d = int(item.get("state_dimension") or len(drift))
 
+    def per_path(out, Y, what):
+        """``out`` as ``(M,)``, or a ValueError naming what was wrong.
+
+        Every quantity in ``L phi`` is one number per path: the test function, each
+        drift component, each entry of the diffusion matrix. The state here is
+        ``(M, d)`` -- unlike the scalar branch, where it is ``(M,)`` -- so an
+        expression that *returns its argument* comes back carrying the state's own
+        trailing axis.
+
+        At ``d = 1`` that axis is length 1, and `` * np.ones(M)`` or an ``(M,)``
+        coefficient then broadcasts ``(M, 1)`` into **(M, M)**. Nothing returned a
+        wrong answer: the sum rejects the shape. But it rejects it *after*
+        materialising the intermediate, so at 1000 paths you get an instant
+        ValueError and at the 200 000 this suite runs you get a **320 GB
+        allocation** -- which is the Dynkin check timing out pool-wide on
+        `sde_merton_jump_call`, and why that spec carries a workaround
+        (`np.reshape(X, (X.shape[0], -1))[:, 0]` in every expression, with a
+        `shape_note` explaining it) instead of a bare ``"X"``.
+
+        Both the test function and the coefficients hit it, independently, which is
+        why this is one helper rather than a fix at whichever call site was noticed
+        first. At ``d > 1`` a vector-valued expression is a real error and is raised
+        as one.
+        """
+        out = np.asarray(out, dtype=float)
+        if out.ndim == 0:
+            return out * np.ones(len(Y))          # a constant expression
+        if out.ndim == 1:
+            return out
+        if out.ndim == 2 and out.shape[1] == 1:
+            return out[:, 0]
+        raise ValueError(
+            f"{what} must be scalar-valued, one number per path, but it returned "
+            f"shape {out.shape} on a state of shape {np.shape(Y)}. A component of a "
+            f"multi-dimensional state has to be selected explicitly -- "
+            f"'X[:, 0]' rather than 'X'.")
+
     def ev(expr, X):
-        return np.asarray(evaluate(expr, {**params, "X": X}), dtype=float) \
-            * np.ones(len(X))
+        return per_path(evaluate(expr, {**params, "X": X}), X,
+                        f"the generator coefficient {expr!r}")
+
+    def scalar_phi(Y):
+        return per_path(phi(Y), Y, "a generator test function")
 
     def generator(X):
         X = np.asarray(X, dtype=float).reshape(len(X), -1)
@@ -311,20 +351,22 @@ def _generator_nd(item, phi, np, evaluate):
                       for row in matrix], axis=1)                          # (M, d, m)
         A = np.einsum("nim,njm->nij", G, G)                                # (M, d, d)
         h = 1e-4 * (1.0 + np.abs(X))
-        mid = phi(X)
+        mid = scalar_phi(X)
         out = np.zeros(len(X), dtype=float)
         steps = []
         for i in range(d):
             step = np.zeros_like(X)
             step[:, i] = h[:, i]
             steps.append(step)
-            up, down = phi(X + step), phi(X - step)
+            up, down = scalar_phi(X + step), scalar_phi(X - step)
             out += f[:, i] * (up - down) / (2.0 * h[:, i])
             out += 0.5 * A[:, i, i] * (up - 2.0 * mid + down) / h[:, i] ** 2
         for i in range(d):
             for j in range(i + 1, d):
-                mixed = (phi(X + steps[i] + steps[j]) - phi(X + steps[i] - steps[j])
-                         - phi(X - steps[i] + steps[j]) + phi(X - steps[i] - steps[j]))
+                mixed = (scalar_phi(X + steps[i] + steps[j])
+                         - scalar_phi(X + steps[i] - steps[j])
+                         - scalar_phi(X - steps[i] + steps[j])
+                         + scalar_phi(X - steps[i] - steps[j]))
                 # 0.5 * (A_ij + A_ji) * d_ij, and A is symmetric, so the 0.5 and the
                 # double count cancel.
                 out += A[:, i, j] * mixed / (4.0 * h[:, i] * h[:, j])

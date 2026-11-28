@@ -37,6 +37,63 @@ import time
 
 AGREEMENTS_FILE = "agreements.json"
 
+#: Below this relative difference **on the shared seed**, two plans are one map.
+#:
+#: Measured, not chosen. Driven by the same Brownian path, two genuinely different
+#: discretisations differ by the difference of their discretisation errors, which is
+#: a property of the schemes and does not go to zero with the path count. Across
+#: every pair in the frozen notable run:
+#:
+#: ==========================================  ==========================  ==========
+#: pair                                        families                    shared diff
+#: ==========================================  ==========================  ==========
+#: ``sde_sis_epidemic`` 1 vs 2                 strang / strang             **7.2e-15**
+#: ``sde_geometric_asian`` 1 vs 2              milstein / exact-transition    4.2e-03
+#: ``sde_langevin_baoab`` 1 vs 2               other / implicit               1.3e-02
+#: ``sde_sis_epidemic`` 1 vs 3                 strang / implicit              6.0e-02
+#: ``sde_three_halves_vol`` 1 vs 3             milstein / implicit            3.0e-01
+#: ``sde_three_halves_vol`` 1 vs 2             milstein / implicit            3.1e-01
+#: ``sde_langevin_baoab`` 2 vs 3               implicit / euler-maruyama      3.6e-01
+#: ==========================================  ==========================  ==========
+#:
+#: Twelve orders of magnitude separate the duplicate pair from the tightest genuine
+#: one -- and that tightest one, Milstein against an exact lognormal transition on
+#: the same bridge, is about as close as two *different* schemes get. This bar sits
+#: six orders above the duplicate and six below it, which is as far from both ends
+#: as a single number can be.
+#:
+#: Why it is needed. This module's own first paragraph says the standard being
+#: imported is "two independent method families agreeing **far below** the problem's
+#: tolerance", and the code then judged the agreement against the tolerance alone.
+#: `sde_sis_epidemic` certified on Path B through the resulting hole: two solvers
+#: with different hashes, different strategies and (at the time) different declared
+#: families, agreeing to thirteen significant figures because the two schemes are
+#: the same map on that problem to roundoff. An agreement far tighter than either
+#: plan's own error is evidence of **duplication**, not of correctness.
+DUPLICATE_REL_DIFF_BAR = 1e-9
+
+
+def is_duplicate_pair(entry) -> bool:
+    """Is this recorded comparison two implementations of one map?
+
+    Read from the record rather than recomputed, so it applies to entries written
+    before the check existed -- which is the point: the frozen notable run's ledger
+    already carries the number that condemns its own circularity break.
+
+    An explicit ``duplicate_pair`` written by a newer ``cli.py compare`` wins. Older
+    entries carry ``rel_diff_shared_seed`` and are judged on it. Entries older than
+    D6 carry neither, and absence of evidence is not duplication.
+    """
+    if not isinstance(entry, dict):
+        return False
+    recorded = entry.get("duplicate_pair")
+    if isinstance(recorded, bool):
+        return recorded
+    shared = entry.get("rel_diff_shared_seed")
+    if not isinstance(shared, (int, float)) or isinstance(shared, bool):
+        return False
+    return 0.0 <= float(shared) < DUPLICATE_REL_DIFF_BAR
+
 
 def workspace_of(plan_dir):
     """``workspace/<slug>`` for ``workspace/<slug>/plans/<plan>``."""
@@ -95,9 +152,17 @@ def for_plan(plan_dir, *, sha_of):
                                                           else "family_a"),
                 "rel_diff": entry.get("rel_diff"), "tol": entry.get("tol"),
                 "N": entry.get("N"), "different_family": entry.get("different_family"),
-                "agree": entry.get("agree"), "interpolated": entry.get("interpolated")}
+                "agree": entry.get("agree"), "interpolated": entry.get("interpolated"),
+                "duplicate_pair": is_duplicate_pair(entry),
+                "rel_diff_shared_seed": entry.get("rel_diff_shared_seed")}
         live.append(view)
-        if view["agree"] is True and view["different_family"] and not view["interpolated"]:
+        # A pair that is one map cannot break its own circularity, however the two
+        # plans label themselves. Checked here as well as in `cli.py compare` on
+        # purpose: this half is what makes the rule retroactive over a ledger written
+        # before the check existed, and a `scheme_family` is a declaration while
+        # `rel_diff_shared_seed` is a measurement.
+        if (view["agree"] is True and view["different_family"]
+                and not view["interpolated"] and not view["duplicate_pair"]):
             agreement = True
         # D6: a disagreement under *either* seeding caps both plans. `cli.compare`
         # already folds the shared-seed verdict into `agree`, so this reads the

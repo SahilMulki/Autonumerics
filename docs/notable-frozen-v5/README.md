@@ -13,6 +13,22 @@ overwrites a plan directory, and N01, N06 and N08 had been lost that way.
 - **Arm**: `scheme-matched`. **Models**: `mixed:opus+sonnet` (agent defaults, no
   `--model` override).
 - **Cost**: $44.32, 2.0 h of pipeline wall time, nine problems, three plans each.
+- **Pools**: `workspace/`, added 2026-11-27 -- all **27** plan directories, not just the
+  nine winners the `N0*/` folders hold. Taken out of the gitignored live `workspace/`
+  while the record still matched it plan-for-plan: the record's `solver_sha256`, the
+  `SOLUTION.md` metrics block's copy and a fresh hash of `solver.py` agreed on 27 of 27,
+  and the next `--fresh` run would have ended that. Any pool-level or ranking replay needs
+  all three plans of a pool, so this is what `benchmark/rank_study.py --corpus notable`
+  and `benchmark/pool_study.py --corpus notable` read.
+- **Baseline**: `oneshot_notable_scheme_matched.json`, the one-shot Opus control the
+  table below compares against, copied here for the same reason the results file was --
+  `benchmark/results/*` is gitignored, so the control half of the comparison would
+  otherwise live only on one machine.
+- **Replays**: `stage0/`, the two free replays over those pools
+  (`docs/plan-harden-notable.md` §12h), pinned by `benchmark/tests/test_rank_study.py`
+  and `benchmark/tests/test_pool_study.py` so the numbers below cannot drift unnoticed.
+  The rank replay reproduces the 1.44x in this file's comparison table from a different
+  code path, and prices an oracle ranker over the same pools at **1.651x**.
 
 Each winner's `solver.py` mtime falls inside the start/end window of the run that reported
 it -- checked for all nine -- which is what makes these the artifacts behind the numbers
@@ -99,8 +115,20 @@ sit under published entries:
   passed its trust guard and the moments match it" -- and on `sde_aitsahalia_rate` the
   Kolmogorov truncation guard's 1.5x widening crosses `X = 0`, the shift comes back NaN,
   and the guard reports `surrogate_ok: true` on it. NaN comparisons are false, so a guard
-  written as "fail if the shift exceeds the tolerance" passes everything. Two of the five
-  verified passes rest on that guard.
+  written as "fail if the shift exceeds the tolerance" passes everything.
+
+  **Fixed 2026-11-28 (`docs/plan-harden-notable.md` §15b), and it was N03 alone.** N06 uses
+  the same route and its shifts are 3.0e-07 and 1.6e-07 -- finite, tiny, a guard that
+  genuinely ran. Re-grading the six plans with the fix in moves **N03's three plans from
+  score 10 / `certified: true` / `surrogate` to 9 / false / `manufactured_partial`**, and
+  leaves N06 untouched. So at the current revision the verdict line above reads
+  `verified-pass 4 | underclaim 5` and N03 is an UNDERCLAIM.
+
+  **Every number in the Outcome and comparison tables below stands**, because all of them
+  come from the external harness, which never used this guard: N03 still passes 10/10 at
+  `harness_error` 0.04424, and the 2 wins / 6 ties / 1 loss line is unchanged. What moved
+  is the pipeline's own willingness to certify, in the conservative direction, with
+  overclaims still at zero. The tables are left as measured; this note is the diff.
 - **N05** needed a spec workaround for the `generator_nd` d=1 broadcast bug (a dict
   generator with bare `"X"` test functions broadcasts to `(M, M)` and times the Dynkin
   check out pool-wide).

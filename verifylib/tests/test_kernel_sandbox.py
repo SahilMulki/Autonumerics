@@ -201,6 +201,85 @@ GBM2_G = [["s1 * X[:, 0]", "0.0 * X[:, 0]"],
           ["s2 * rho * X[:, 1]", "s2 * np.sqrt(1.0 - rho**2) * X[:, 1]"]]
 
 
+#: The ``d = 1`` spelling that used to be unusable: a scalar state written bare, in
+#: both the coefficients and the test function, which is how anyone would write it.
+GBM1 = {"mu": 0.05, "sigma": 0.4}
+#: And the workaround `sde_merton_jump_call`'s spec had to carry instead -- its own
+#: `shape_note` says it exists "so the same expression is correct whether X arrives as
+#: a (num_paths,) or a (num_paths, 1) array".
+RESHAPE = "np.reshape(X, (X.shape[0], -1))[:, 0]"
+
+
+def test_a_one_dimensional_state_may_be_written_bare():
+    """The `generator_nd` d=1 bug. `generator()` reshapes the state to ``(M, d)``, so
+    at ``d = 1`` an expression that returns its argument comes back ``(M, 1)``, and an
+    ``(M,)`` coefficient broadcasts against it to **(M, M)**.
+
+    Nothing produced a wrong answer -- the accumulating sum rejects the shape -- but
+    it rejects it *after* materialising the intermediate. At the 400 paths below that
+    was an instant ValueError; at the 200 000 this suite runs it is a 320 GB
+    allocation, which is the Dynkin check timing out pool-wide on
+    `sde_merton_jump_call` and the reason that spec carries :data:`RESHAPE` in every
+    expression.
+
+    Hand-differentiated, as every case in this block is: ``L(X) = mu * X``.
+    """
+    rng = np.random.default_rng(4)
+    X = np.exp(rng.standard_normal((400, 1)) * 0.5)
+    got = _nd(["mu * X"], [["sigma * X"]], "X", X, GBM1, d=1)
+    assert got.shape == (400,), got.shape
+    want = GBM1["mu"] * X[:, 0]
+    assert np.max(np.abs(got - want) / np.abs(want)) < 1e-7
+
+
+def test_the_bare_and_reshaped_one_dimensional_spellings_agree():
+    """The workaround and the natural spelling must be the same generator, in all
+    four combinations -- the coefficients and the test function hit the shape
+    independently, so fixing only the one that was noticed first would leave the
+    mixed spellings broken, and a spec can easily carry one of each.
+
+    ``L(X**2) = 2*mu*X**2 + sigma**2 * X**2``.
+    """
+    rng = np.random.default_rng(5)
+    X = np.exp(rng.standard_normal((400, 1)) * 0.5)
+    p = GBM1
+    want = (2.0 * p["mu"] + p["sigma"] ** 2) * X[:, 0] ** 2
+    for drift, matrix in ((["mu * X"], [["sigma * X"]]),
+                          ([f"mu * {RESHAPE}"], [[f"sigma * {RESHAPE}"]]),
+                          (["mu * X"], [[f"sigma * {RESHAPE}"]])):
+        for expr in ("X**2", f"({RESHAPE})**2"):
+            got = _nd(drift, matrix, expr, X, p, d=1)
+            assert got.shape == (400,), (drift, expr, got.shape)
+            err = np.max(np.abs(got - want) / np.abs(want))
+            assert err < 1e-7, (drift, matrix, expr, err)
+
+
+def test_a_constant_test_function_has_a_zero_generator():
+    """``L(1) = 0``. A 0-d result has no path axis at all, which is the third shape
+    the coercion has to handle and the one a `d1`/`d2` difference would silently turn
+    into a scalar rather than a per-path array."""
+    rng = np.random.default_rng(6)
+    X = np.exp(rng.standard_normal((400, 1)) * 0.5)
+    got = _nd(["mu * X"], [["sigma * X"]], "1.0", X, GBM1, d=1)
+    assert got.shape == (400,)
+    assert np.max(np.abs(got)) < 1e-8, np.max(np.abs(got))
+
+
+def test_a_vector_valued_test_function_is_an_error_not_a_broadcast():
+    """At ``d > 1`` a bare ``X`` is genuinely ambiguous -- ``L phi`` is one number per
+    path, and ``phi = X`` names ``d`` of them. The coercion must refuse it rather than
+    pick an axis, and the message has to say what to write instead, because the fix is
+    in the spec and nobody reading a shape error would guess it."""
+    rng = np.random.default_rng(7)
+    X = np.exp(rng.standard_normal((50, 2)) * 0.5)
+    with pytest.raises(ValueError, match="scalar-valued"):
+        _nd(GBM2_DRIFT, GBM2_G, "X", X, GBM2)
+    try:
+        _nd(GBM2_DRIFT, GBM2_G, "X", X, GBM2)
+    except ValueError as exc:
+        assert "X[:, 0]" in str(exc), str(exc)
+
+
 def test_the_vector_generator_matches_a_hand_differentiated_cross_term():
     """``phi = XY`` is the sharpest case available: ``d_ii phi = 0`` for both
     components, so the **entire** second-order contribution is the mixed partial.

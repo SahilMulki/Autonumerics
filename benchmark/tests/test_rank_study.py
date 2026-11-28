@@ -11,6 +11,8 @@ things a wrong conclusion in plan-sciml-benchmark.md SS10f would have come from.
 import pathlib
 import sys
 
+import pytest
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
@@ -626,3 +628,80 @@ def test_zorder_is_winner_take_all_at_the_clip_that_works():
     # resolution test would use -- which is why `Z` buys no gentler rule that works.
     soft = [rank_study._z_order(s, m06, rank_study.REL_ORDER_CI, 1e5) for s in m06]
     assert soft[0] > 0.0 and soft[1] > 0.0, soft
+
+
+# ---------------------------------------------------------------------------
+# The notable corpus, and the stage-0 baselines pre-registered against it.
+#
+# Unlike the sciml corpus, this one's results file *and* all 27 plan directories
+# are committed (`docs/notable-frozen-v5/`), so these are not reasoning tests --
+# they are the measurement itself, pinned. `docs/plan-harden-notable.md` SS12d
+# registers these numbers as the control an arm is compared against, and a
+# pre-registered baseline that silently moves is worse than no baseline.
+# ---------------------------------------------------------------------------
+
+
+def test_a_baseline_with_several_reps_reduces_by_median_not_last_wins():
+    """N03 is the one notable entry whose three one-shot reps disagree -- two at
+    1.236e-3 and one at 8.163e-3 -- so last-wins would quote whichever rep the file
+    happened to end with as Opus's answer. The README's table quotes the median."""
+    base = rank_study.c0_errors(rank_study.NOTABLE_C0)
+    assert base["N03"] == pytest.approx(0.012359, rel=1e-3)
+
+
+def test_the_moment_route_gets_a_baseline_column_at_all():
+    """Four of the nine notable entries are graded on moments, and the moment route
+    records no tolerance beside its error -- so the gate has to come from the module
+    that applied it. Before this, `c0_errors` returned nothing for N03, N04, N06 and
+    N07 and the comparison simply had no baseline on 4 of 9 rows."""
+    base = rank_study.c0_errors(rank_study.NOTABLE_C0)
+    assert set(base) == {f"N0{i}" for i in range(1, 10)}
+    # The README's own figures, which were computed independently of this file.
+    for pid, want in (("N04", 0.016913), ("N06", 0.055049), ("N07", 0.108583)):
+        assert base[pid] == pytest.approx(want, rel=1e-3), pid
+
+
+def test_the_frozen_notable_pools_read_from_the_snapshot_not_the_live_workspace():
+    """`workspace/` is gitignored and the next `--fresh` run rewrites it. The 27
+    plan directories were snapshotted into `docs/` while the record still matched
+    them hash-for-hash, and the corpus must read *that*, or the control drifts."""
+    assert rank_study.workspace_for(rank_study.NOTABLE[0]) == \
+        "docs/notable-frozen-v5/workspace"
+    pools = rank_study.pools(rank_study.NOTABLE)
+    assert len(pools) == 9, [p["id"] for p in pools]
+    # Every plan's ranker input came from its own `SOLUTION.md`, which is what the
+    # conductor reads -- not from the record's truncated copy, and not from another
+    # run's directory that happened to have the right name.
+    assert {p["source"] for p in pools} == {"metrics"}
+    assert sum(len(p["plans"]) for p in pools) == 27
+
+
+def test_the_stage_zero_rank_replay_reproduces_its_registered_baseline():
+    """SS12d, endpoints 1 and 6. The ranker ships the best plan it has on 6 of 9;
+    an oracle ranker over the same pools reads 1.651x better than Opus against the
+    1.439x that shipped. That gap is the headroom a ranking fix can reach without
+    writing a single better plan, and it is why the experiment's primary endpoint is
+    the ceiling rather than the win/tie/loss line."""
+    pools = rank_study.pools(rank_study.NOTABLE)
+    base = rank_study.c0_errors(rank_study.NOTABLE_C0)
+    rows = rank_study.study(pools, "current", 0.0, base)
+    s = rank_study.summarise(rows)
+    assert s["n"] == 9
+    assert s["picks_best"] == 6
+    # ...of which one is N06, where the "best" is decided at 8e-14 between two plans
+    # that are the same map to roundoff (SS13d). A pick the harness cannot separate
+    # from the best is not a wrong pick, and on this corpus nothing is separable:
+    # every pool's spread is inside the sampling noise, which is why SS14b finds all
+    # thirteen ranker variants identical here.
+    assert s["picks_best_within_margin"] == 9
+    # No pick is outside the harness's own noise margin: `wrong_plan_won` is false on
+    # all nine, which is exactly why regret and not the margin flag is the endpoint.
+    assert s["outside_margin"] == 0
+    assert s["vs_c0"] == pytest.approx(0.69464, abs=1e-5)
+    assert s["ceiling_vs_c0"] == pytest.approx(0.60557, abs=1e-5)
+    assert s["beats_c0"] == 2 and s["ceiling_beats_c0"] == 3
+    # The three pools the ranker leaves something on the table in, and by how much.
+    regret = {r["id"]: r["regret"] for r in rows}
+    assert regret["N09"] == pytest.approx(2.754, abs=5e-3)
+    assert regret["N05"] == pytest.approx(1.212, abs=5e-3)
+    assert regret["N07"] == pytest.approx(1.030, abs=5e-3)

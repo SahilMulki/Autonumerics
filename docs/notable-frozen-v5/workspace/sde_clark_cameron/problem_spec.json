@@ -1,0 +1,359 @@
+{
+  "id": "sde_clark_cameron",
+  "equation_type": "SDE",
+  "sde_family": "clark_cameron",
+  "state_dimension": 2,
+  "noise_dimension": 2,
+  "sub_increments_per_step": 256,
+  "state_components": [
+    "S",
+    "U"
+  ],
+  "noise_structure": "multiplicative",
+  "linear": true,
+  "stiff": false,
+  "equation": "dS(t) = mu dt + dW2(t),  S(0) = S_0;   dU(t) = S(t) dW1(t),  U(0) = U_0;   W1, W2 independent standard Brownian motions",
+  "parameters": {
+    "S_0": 1.0,
+    "U_0": 0.0,
+    "mu": 1.0
+  },
+  "time_interval": {
+    "T0": 0.0,
+    "T": 1.0
+  },
+  "initial_condition": {
+    "law": "deterministic",
+    "value": [
+      "S_0",
+      "U_0"
+    ]
+  },
+  "milstein_eligible": false,
+  "milstein_ineligible_reason": "levy_area",
+  "diffusion_derivative": "Diffusion matrix G (rows S, U; columns W1, W2) = [[0, 1], [S, 0]]. The only non-zero derivative is dG[U,W1]/dS = 1. Milstein operator terms L^j G[i,k] = sum_l G[l,j] dG[i,k]/dX_l: the only non-zero one is L^{W2} G[U,W1] = G[S,W2] * dG[U,W1]/dS = 1. The S row has constant diffusion, so it carries no correction.",
+  "milstein_correction": "U_{n+1} = U_n + S_n*dW1_n + I_(2,1) [+ mu*I_(0,1)],  where I_(2,1) = int_{t_n}^{t_{n+1}} (W2(s) - W2(t_n)) dW1(s) = 0.5*dW1_n*dW2_n - A_12 (A_12 the Levy area of (W1, W2) over the step) and I_(0,1) = int_{t_n}^{t_{n+1}} (s - t_n) dW1(s). The Levy area is NOT a function of the step increments dW; it must be assembled from dW_sub, e.g. I_(2,1) ~= sum_j (cumsum(dW2_sub) - dW2_sub)_j * dW1_sub_j. Falling back to I_(2,1) = 0.5*dW1*dW2 (conditional-mean area) leaves the scheme at strong order 1/2 (Clark-Cameron). CAUTION on I_(0,1): U is linear in the sub-increments, so building BOTH I_(2,1) and I_(0,1) exactly from dW_sub makes the U update equal to Euler on the sub-grid -- the terminal states then agree to rounding at dt, dt/2 and dt/4 (measured), which the harness records as having bypassed the step and excludes. Approximate I_(0,1) by its step-level conditional mean 0.5*dt*dW1_n (or omit it). S needs no correction: S_{n+1} = S_n + mu*dt + dW2_n is exact.",
+  "analytic_moments": {
+    "has_analytic_solution": true,
+    "state_dimension": 2,
+    "mean_X": "S_0 + mu*t",
+    "variance_X": "t",
+    "mean_Y": "U_0 + 0.0*t",
+    "variance_Y": "S_0**2*t + S_0*mu*t**2 + mu**2*t**3/3 + t**2/2",
+    "note": "X = S, Y = U. S_t = S_0 + mu*t + W2(t) is Gaussian. U_t - U_0 = int_0^t S dW1 is a martingale with E[U_t] = U_0 and Var(U_t) = int_0^t E[S_s^2] ds = int_0^t ((S_0 + mu*s)^2 + s) ds. At T = 1 with S_0 = mu = 1: E[S] = 2, Var(S) = 1, E[U] = 0, Var(U) = 17/6 = 2.8333. Cov(S_T, U_T) = E[int dW2 * int S dW1] = 0 because W1 and W2 are independent. U is a conditionally Gaussian variance mixture (U | W2 ~ N(U_0, int S^2 ds)), not Gaussian; its excess kurtosis is ~1.36 at T = 1 (measured, 40000 paths). Derived from first principles (Ito isometry), cross-checked by the closed moment ODE below and by a 40000-path fine-grid simulation (Var(U) 2.819 vs 2.833). mean_expression / variance_expression duplicate mean_Y / variance_Y (component 1, U): they are the marginal the reference check validates against verification.moment_ode (applies_to_component 1); check-spec confirms 'validated' and rejects a perturbed variance.",
+    "mean_expression": "U_0 + 0.0*t",
+    "variance_expression": "S_0**2*t + S_0*mu*t**2 + mu**2*t**3/3 + t**2/2"
+  },
+  "drift_expression": "[mu, 0.0]   (components S, U; prose -- the evaluable form is verification.generator.drift)",
+  "diffusion_expression": "[[0.0, 1.0], [S, 0.0]]   (rows S, U; columns W1, W2; prose -- the evaluable form is verification.generator.diffusion_matrix)",
+  "diffusion_matrix_expression": "[[0.0, 1.0], [S, 0.0]]   rows (S, U), columns (W1 = dW[..., 0], W2 = dW[..., 1])",
+  "diffusion_derivative_expression": null,
+  "evaluation_thresholds": {
+    "strong_rel_err_max": 0.02,
+    "variance_rel_err_max": 0.1,
+    "mean_rel_err_max": 0.05,
+    "near_zero_mean_threshold": 0.01,
+    "num_paths": 10400,
+    "graded_num_paths": 1000,
+    "conv_num_paths": 4000,
+    "seed": 42,
+    "dt": 0.04,
+    "dt0": 0.04,
+    "conv_levels": 3,
+    "stability_check": null,
+    "ci_mult": 2.0
+  },
+  "verification": {
+    "expected_provenance": "analytic",
+    "theoretical_order": 1.0,
+    "expected_weak_order": 1.0,
+    "expected_strong_order": 0.5,
+    "expected_strong_order_milstein": 1.0,
+    "strong_order_note": "Euler-Maruyama (and any scheme using only the step increments dW) has strong order 1/2 here -- the Clark-Cameron lower bound the problem statement cites. A Milstein scheme whose iterated integral I_(2,1) is built from dW_sub has strong order 1. Measured at dt = 0.04 against a fine-grid reference driven by the same path (40000 paths): Euler-Maruyama relative strong error on U = 8.4% (fails the 2% gate); Levy-area Milstein with the drift-diffusion term I_(0,1) omitted = 1.36% (passes). Replacing I_(0,1) = int (s - t_n) dW1 by its conditional mean 0.5*dt*dW1 removes most of the remainder (predicted ~0.7%). Kernel probe (2026-11-23, throwaway solvers outside the workspace): Milstein + 0.5*dt*dW1 read strong order 0.970 on U and strong_rel_err 0.0124; Euler-Maruyama read 0.479 and 0.223. Component 0 (S) is integrated exactly by both and abstains at roundoff, as it should.",
+    "moment_ode": {
+      "state": [
+        "m_S",
+        "m_SS",
+        "m_U",
+        "m_UU",
+        "m_SU"
+      ],
+      "rhs": [
+        "mu + 0.0*m_S",
+        "2*mu*m_S + 1.0",
+        "0.0*m_U",
+        "m_SS",
+        "mu*m_U"
+      ],
+      "initial": [
+        "S_0",
+        "S_0**2",
+        "U_0",
+        "U_0**2",
+        "S_0*U_0"
+      ],
+      "closes_exactly": true,
+      "mean_from": "m_U",
+      "variance_from": "m_UU - m_U**2",
+      "applies_to_component": 1,
+      "applies_to_name": "U",
+      "note": "Drift affine and G G^T = [[1, 0], [0, S^2]] quadratic, so the hierarchy closes exactly: d m_S/dt = mu, d m_SS/dt = 2 mu m_S + 1, d m_U/dt = 0, d m_UU/dt = E[S^2] = m_SS, d m_SU/dt = mu m_U + (G G^T)_{SU} = mu m_U. Component 0 (S) also has exact moments from this hierarchy: mean m_S, variance m_SS - m_S**2 (= t). Cov(S, U) = m_SU - m_S*m_U = 0 for all t."
+    },
+    "kolmogorov": null,
+    "stationary_density": {
+      "ergodic": false,
+      "note": "S has constant drift and U is a martingale with growing variance -- no invariant law"
+    },
+    "terminal_law": [
+      {
+        "law": "normal",
+        "mean": "S_0 + mu*T",
+        "variance": "T"
+      }
+    ],
+    "terminal_law_note": "One entry, for component 0 (S): S_T ~ Normal(S_0 + mu*T, T) exactly. U_T has no closed-form law among the implemented families (a Gaussian variance mixture with mixing variable int_0^T S^2 ds, excess kurtosis ~1.36), so it gets no entry. A null placeholder for U was tried and makes terminal_law_ok 'unavailable', which drags moments_ok to 'unavailable' and caps every plan at 8 with Dynkin skipped (measured on a probe solver, 2026-11-23).",
+    "generator": {
+      "drift": [
+        "mu + 0.0*X[:, 0]",
+        "0.0*X[:, 1]"
+      ],
+      "diffusion_matrix": [
+        [
+          "0.0*X[:, 0]",
+          "1.0 + 0.0*X[:, 0]"
+        ],
+        [
+          "X[:, 0]",
+          "0.0*X[:, 0]"
+        ]
+      ],
+      "note": "X[:, 0] = S, X[:, 1] = U. Columns are the independent channels (W1, W2) = (dW[..., 0], dW[..., 1]). Check: phi = U**2 gives L phi = S**2; phi = S*U gives L phi = mu*U (no cross-diffusion because S and U are driven by different channels); phi = S**2 gives L phi = 2*mu*S + 1."
+    },
+    "dynkin_test_functions": [
+      "X[:, 1]**2",
+      "X[:, 0]*X[:, 1]",
+      "np.tanh(X[:, 1])"
+    ],
+    "dynkin_note": "U**2 probes the S-dependent diffusion of U; S*U probes that S and U are driven by independent channels (a solver feeding one channel to both gives L(S*U) = mu*U + S, not mu*U); tanh(U) is a bounded nonlinear probe of the heavier-than-Gaussian tails of U.",
+    "constraints": [
+      {
+        "name": "finite",
+        "expr": "np.isfinite(X)",
+        "gate": true,
+        "note": "linear SDE with globally Lipschitz coefficients -- every path is finite"
+      },
+      {
+        "name": "martingale",
+        "expr": "X[:, 1]",
+        "reference_value_at_T": 0.0,
+        "gate": false,
+        "note": "U has zero drift, so E[U_T] = U_0 = 0"
+      }
+    ],
+    "structural_facts": {}
+  },
+  "implementation_notes": "Two-component Clark-Cameron system, state (S, U) returned in that column order (the contract's (X, Y) = (S, U)). Noise channel convention: dW[..., 0] = W1 (drives U), dW[..., 1] = W2 (drives S); same for dW_sub[..., 0] / dW_sub[..., 1] (see ledger R16 -- problem.md does not state the index order; this is the natural W1, W2 order). Graded PATH BY PATH: relative strong error sqrt(mean((X_num - X_exact)^2)) / sqrt(mean(X_exact^2)) < 2% against a fine-grid reference on the same Brownian path. S is integrated exactly by S_{n+1} = S_n + mu*dt + dW2_n; all of the difficulty is in U. Any scheme using only dW (Euler-Maruyama, two-noise Milstein with the conditional-mean area 0.5*dW1*dW2) has strong error >= c*sqrt(dt) (Clark-Cameron 1980) and at dt = 0.04 sits at ~8.4% -- it fails the gate. Required: build the iterated integral I_(2,1) = int (W2(s) - W2(t_n)) dW1(s) per step from dW_sub (shape (num_paths, Nt, k, 2), k read from dW_sub.shape[2], not hard-coded to 256 -- the kernel holds the sub-step fixed and k grows on coarser ladder levels), and approximate the drift-diffusion term mu*int (s - t_n) dW1(s) -- the leading remaining error -- by 0.5*mu*dt*dW1_n. Do NOT assemble that term exactly from dW_sub as well: with both iterated integrals exact the U update is sub-grid Euler, the output is identical to rounding across dt, dt/2, dt/4, and the harness excludes the run as a step bypass (see milstein_correction). Advance the state ONCE per step of dW at the given dt -- a solver that simply integrates on the sub-grid is recorded by the harness as having bypassed the step and is excluded. Keep a dW_sub is None fallback (conditional-mean area) because the kernel may withhold dW_sub under its memory cap. Contract: solve_sde(num_paths, dt, T, seed=42, dW=None, dW_sub=None); Nt = max(1, round(T/dt)), dt = T/Nt; when dW is given use Nt = dW.shape[1], dt = T/Nt and draw no randomness; seed any fallback randomness with np.random.default_rng(seed); return terminal_paths (num_paths, 2), empirical_mean and empirical_variance (ddof=1) per component; stdlib + numpy only; no work at import. The harness's own reference error is 0.2% relative. Path counts: graded_num_paths = 1000 is the harness call; num_paths = 10400 is the count the kernel evaluates moments at. The resolution bar 4*(ci_mult/var_tol)^2*(2 + excess kurtosis of U ~1.36) is ~5400, so the target was 2x that (~10750), but the kernel's dW_sub cap is 1.0 GiB and at 11000 paths it cut the graded call from 256 to 244 sub-steps per step (measured); 10400 is the largest count that keeps all 256 (1.065e9 bytes) and is 1.93x the bar -- measured resolved on U with ci_width_rel 0.036 against a 0.05 bar. The template's 50000 is ruled out (dW_sub would be 5.1 GB). conv_num_paths = 4000 keeps each CRN level's dW_sub at 0.41 GB; the strong error is a pathwise difference and its estimate had a 1.2% relative s.e. at 4000. KNOWN KERNEL LIMIT: the kernel does not certify against strong_rel_err_max -- it reports 'the kernel's strong error is a self-convergence estimate calibrated for ranking only, so the gate could not be evaluated' and scores a correct plan 9, uncertified. Euler-Maruyama (which fails the real 2% gate at ~8%) also scores 9; the two are separated only by strong_rel_err in the ranking (0.223 vs 0.0124 measured).",
+  "requirements": [
+    {
+      "id": "R1",
+      "kind": "equation",
+      "quote": "dS = mu dt + dW2",
+      "status": "mapped",
+      "spec_path": "equation, verification.generator, verification.moment_ode, drift_expression, diffusion_matrix_expression"
+    },
+    {
+      "id": "R2",
+      "kind": "initial_condition",
+      "quote": "S(0) = 1",
+      "status": "mapped",
+      "spec_path": "parameters.S_0, initial_condition.value"
+    },
+    {
+      "id": "R3",
+      "kind": "equation",
+      "quote": "dU = S dW1",
+      "status": "mapped",
+      "spec_path": "equation, verification.generator, verification.moment_ode, diffusion_matrix_expression"
+    },
+    {
+      "id": "R4",
+      "kind": "initial_condition",
+      "quote": "U(0) = 0",
+      "status": "mapped",
+      "spec_path": "parameters.U_0, initial_condition.value"
+    },
+    {
+      "id": "R5",
+      "kind": "equation",
+      "quote": "driven by **two independent** Brownian motions W1 and W2",
+      "status": "mapped",
+      "spec_path": "noise_dimension, verification.generator.diffusion_matrix"
+    },
+    {
+      "id": "R6",
+      "kind": "parameter",
+      "quote": "with mu = 1",
+      "status": "mapped",
+      "spec_path": "parameters.mu"
+    },
+    {
+      "id": "R7",
+      "kind": "domain",
+      "quote": "over the time interval [0, 1]",
+      "status": "mapped",
+      "spec_path": "time_interval"
+    },
+    {
+      "id": "R8",
+      "kind": "other",
+      "quote": "The state is (S, U), in that order.",
+      "status": "mapped",
+      "spec_path": "state_components, initial_condition.value, verification.generator"
+    },
+    {
+      "id": "R9",
+      "kind": "evaluation",
+      "quote": "This problem is graded **path by path**, not in distribution: the harness compares your terminal states to a reference solution driven by the very same Brownian path.",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.strong_rel_err_max"
+    },
+    {
+      "id": "R10",
+      "kind": "evaluation",
+      "quote": "`dW_sub[:, k, :, :]` holds the 256 sub-increments that sum to `dW[:, k, :]` for step k",
+      "status": "mapped",
+      "spec_path": "sub_increments_per_step"
+    },
+    {
+      "id": "R11",
+      "kind": "method",
+      "quote": "The strong error of any scheme that uses only the step increments `dW` is bounded below by a constant times sqrt(dt), whatever the scheme (Clark and Cameron, 1980)",
+      "status": "mapped",
+      "spec_path": "verification.expected_strong_order, verification.expected_strong_order_milstein, milstein_ineligible_reason, milstein_correction, implementation_notes"
+    },
+    {
+      "id": "R12",
+      "kind": "method",
+      "quote": "Advance the state step by step at the step `dt` you are given.",
+      "status": "mapped",
+      "spec_path": "implementation_notes, evaluation_thresholds.dt"
+    },
+    {
+      "id": "R13",
+      "kind": "evaluation",
+      "quote": "solve_sde(num_paths=1000, dt=0.04, T=1, seed=42)",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.graded_num_paths, evaluation_thresholds.dt, evaluation_thresholds.dt0, evaluation_thresholds.seed, time_interval.T",
+      "note": "graded_num_paths carries the harness's 1000. evaluation_thresholds.num_paths is deliberately 10400, not 1000: at 1000 paths the variance interval on U cannot resolve the 10% moment tolerance (resolution bar ~5400 with U's excess kurtosis ~1.36). The template's 50000 is ruled out because dW_sub would be 5.1 GB, and 10400 is the largest count under the kernel's 1.0 GiB dW_sub cap that keeps all 256 sub-steps."
+    },
+    {
+      "id": "R14",
+      "kind": "method",
+      "quote": "Use the `dt` you are given (do not hardcode a different step).",
+      "status": "mapped",
+      "spec_path": "implementation_notes, evaluation_thresholds.dt"
+    },
+    {
+      "id": "R15",
+      "kind": "evaluation",
+      "quote": "`dW` is always supplied: a numpy array of shape `(1000, 25, 2)` holding the Brownian increments, **already scaled by sqrt(dt)**",
+      "status": "mapped",
+      "spec_path": "noise_dimension, evaluation_thresholds.dt, implementation_notes"
+    },
+    {
+      "id": "R16",
+      "kind": "other",
+      "quote": "whose last axis indexes the 2 independent noise sources",
+      "status": "ambiguous",
+      "spec_path": "verification.generator.diffusion_matrix, implementation_notes",
+      "note": "problem.md does not say which index of the last axis is W1 and which is W2. Grading is pathwise against a reference on the same path, so the order matters (swapping it does not change any distribution, but it does change the path). Encoded the natural naming order dW[..., 0] = W1 (drives U), dW[..., 1] = W2 (drives S), consistently in the generator columns and in implementation_notes. Distribution-level checks (moments, Dynkin) cannot detect a swap; only the harness's pathwise comparison can."
+    },
+    {
+      "id": "R17",
+      "kind": "evaluation",
+      "quote": "`dW_sub` is always supplied too: a numpy array of shape `(1000, 25, 256, 2)` holding, for each step, the 256 finer increments that sum to it",
+      "status": "mapped",
+      "spec_path": "sub_increments_per_step, implementation_notes"
+    },
+    {
+      "id": "R18",
+      "kind": "other",
+      "quote": "`terminal_paths`: 2-D numpy array of shape `(num_paths, 2)` — the 2 state components (X, Y) at time T, in that column order",
+      "status": "mapped",
+      "spec_path": "state_components, analytic_moments, implementation_notes",
+      "note": "(X, Y) in the contract is (S, U) from the problem statement; analytic_moments mean_X/variance_X are S, mean_Y/variance_Y are U."
+    },
+    {
+      "id": "R19",
+      "kind": "other",
+      "quote": "`empirical_variance`: list of floats, one per component (use `ddof=1`)",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R20",
+      "kind": "method",
+      "quote": "Seed all randomness with `np.random.default_rng(seed)` (not `np.random.seed`).",
+      "status": "mapped",
+      "spec_path": "implementation_notes, evaluation_thresholds.seed"
+    },
+    {
+      "id": "R21",
+      "kind": "method",
+      "quote": "Round the step count: `Nt = max(1, round(T / dt))`, then `dt = T / Nt`.",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R22",
+      "kind": "method",
+      "quote": "Keep `solve_sde` importable — no work at module load outside `if __name__ == \"__main__\"`.",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R23",
+      "kind": "method",
+      "quote": "Use the Python standard library and numpy only.",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R24",
+      "kind": "evaluation",
+      "quote": "the harness gates the relative strong error `sqrt(mean((X_num - X_exact)^2)) / sqrt(mean(X_exact^2))` over paths at < 2%",
+      "status": "ambiguous",
+      "spec_path": "evaluation_thresholds.strong_rel_err_max",
+      "note": "Carried by evaluation_thresholds.strong_rel_err_max = 0.02, but the kernel does not gate on it: on a probe it reported that its strong error is a self-convergence estimate calibrated for ranking only, so the gate could not be evaluated, and it scored both a passing Levy-area Milstein (est. 1.24%) and a failing Euler-Maruyama (est. 22%) at 9, uncertified. The tolerance therefore enters only as a ranking signal. Also, the statement does not say whether the norm is per component or over the joint state. Per component is the stricter reading, and U is the binding component: S is integrated exactly by any consistent scheme, and the kernel reads U (component 1)."
+    },
+    {
+      "id": "R25",
+      "kind": "method",
+      "quote": "**A discretised scheme at the step `dt` is required.**",
+      "status": "ambiguous",
+      "spec_path": "implementation_notes, evaluation_thresholds.dt0, evaluation_thresholds.conv_levels",
+      "note": "The harness excludes a solver whose terminal states are identical to rounding at dt, dt/2 and dt/4, i.e. one that integrates on the sub-grid. No evaluation_thresholds key encodes that exclusion. It is carried by implementation_notes and milstein_correction, and indirectly by the CRN ladder at dt0 = 0.04 over 3 levels. Measured on a probe: a sub-grid-exact U update makes the kernel ABSTAIN (orders_ok 'unresolved', strong_rel_err null, 'this component is integrated exactly') rather than fail, so the kernel does not reproduce the harness's exclusion. The plan-creator and solver must avoid the pattern themselves."
+    },
+    {
+      "id": "R26",
+      "kind": "evaluation",
+      "quote": "The harness re-solves at `dt`, `dt/2` and `dt/4` driven by coarsenings of one Brownian path",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.dt0, evaluation_thresholds.conv_levels"
+    },
+    {
+      "id": "R27",
+      "kind": "method",
+      "quote": "Use `dW_sub` to inform the step (for instance to assemble the iterated integrals a higher-order scheme needs), and advance the state once per step of `dW`.",
+      "status": "mapped",
+      "spec_path": "milstein_correction, implementation_notes"
+    },
+    {
+      "id": "R28",
+      "kind": "other",
+      "quote": "the reference's own error, measured, is 0.2% relative, far below the gate",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    }
+  ]
+}

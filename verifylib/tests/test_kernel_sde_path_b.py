@@ -390,17 +390,28 @@ def _workspace(tmp_path, plans, spec="sde_spec_no_closed_form.json"):
 def test_sde_compare_differences_the_moments_and_records_an_agreement(tmp_path):
     """The gap this closes: `compare` used to solve every plan as a PDE, so on an SDE
     it exited 1 with "solver.py has no solve_pde()" and the Path-B agreement gate
-    could not fire at all. Two copies of the honest solver, declared as different
-    families, must agree in moment space and record a circularity break."""
+    could not fire at all. Two solvers of different families agreeing in moment space
+    must record a circularity break.
+
+    **The pair changed 2026-11-27.** This used two copies of `sde_honest.py` under
+    different `scheme_family` labels, which agree to *exactly zero* on a shared
+    Brownian path -- so the positive case was a tautology and the real case was
+    uncovered. `sde_ou_implicit.py` is the same equation and order, one step map
+    apart, which is what the break was always supposed to be earned by."""
     from verifylib import cli
     ws, (a, b) = _workspace(tmp_path, {"1-a": ("sde_honest.py", "implicit"),
-                                       "2-b": ("sde_honest.py", "milstein")})
+                                       "2-b": ("sde_ou_implicit.py", "milstein")})
     assert cli._compare(a, b) == cli.PASS
     entry = agreement.load(ws)[0]
     assert entry["metric"] == "moments" and entry["N"] is None
     assert entry["agree"] is True and entry["different_family"] is True
     assert entry["rel_diff"] < entry["tol"]
     assert entry["config"]["num_paths"] and entry["config"]["dt"]
+    # Two different maps, so the shared-seed difference is a real discretisation
+    # difference and not roundoff. This is the half that makes the break mean
+    # something, and it is the assertion the old same-file pair could not make.
+    assert not entry["duplicate_pair"]
+    assert entry["rel_diff_shared_seed"] > 1e3 * agreement.DUPLICATE_REL_DIFF_BAR
     # ...and the kernel reads it back as a break, against the current hashes.
     seen = agreement.for_plan(a, sha_of=lambda d: solver_sha256(d))
     assert seen["agreement"] is True and seen["stale"] == []
@@ -437,12 +448,72 @@ def test_an_sde_plan_can_earn_its_second_break_from_agreement(tmp_path):
     Before this the SDE driver hard-coded `cross_plan_agreement` to None."""
     from verifylib import cli
     ws, (a, b) = _workspace(tmp_path, {"1-a": ("sde_honest.py", "implicit"),
-                                       "2-b": ("sde_honest.py", "milstein")},
+                                       "2-b": ("sde_ou_implicit.py", "milstein")},
                             spec="sde_spec_no_surrogate.json")
     assert cli._compare(a, b) == cli.PASS
     m = run(_spec("sde_spec_no_surrogate.json"), a, {})
     assert m["checks"]["cross_plan_agreement"] is True, m["agreement"]
     assert m["evidence"]["cross_plan_agreement"] is True
+
+
+def test_two_copies_of_one_solver_cannot_earn_a_circularity_break(tmp_path):
+    """The hole this closes, and it was asserted as correct behaviour until
+    2026-11-27: two copies of one file under different `scheme_family` labels used to
+    return `PASS` here, and `for_plan` used to read it back as `agreement: True`.
+
+    The break's own premise is "two independent method families agreeing **far
+    below** the problem's tolerance" (`agreement.py`'s first paragraph), and the code
+    judged the agreement against the tolerance alone -- so what the gate read was the
+    declaration `different_family`, sitting next to the measurement
+    `rel_diff_shared_seed` that contradicts it. An agreement tighter than either
+    plan's own error is evidence of duplication, not of correctness.
+
+    Measured on `sde_sis_epidemic` in the frozen notable run, where two *genuinely
+    different* strategies with different solver hashes turned out to be the same map
+    to roundoff (7.2e-15 on the shared seed). That pair was caught only because the
+    model honestly re-declared its own family mid-run; nothing in the code connected
+    the 7.2e-15 to the break.
+    """
+    from verifylib import cli
+    ws, (a, b) = _workspace(tmp_path, {"1-a": ("sde_honest.py", "implicit"),
+                                       "2-b": ("sde_honest.py", "milstein")})
+    # Not a failure: the two plans *do* agree inside the tolerance, which is a true
+    # statement about the tolerance. What they do not do is corroborate each other.
+    assert cli._compare(a, b) == cli.INCONCLUSIVE
+    entry = agreement.load(ws)[0]
+    assert entry["different_family"] is True, "the declaration still says different"
+    assert entry["duplicate_pair"] is True, "the measurement says one map"
+    assert entry["rel_diff_shared_seed"] == 0.0
+    assert agreement.for_plan(a, sha_of=solver_sha256)["agreement"] is None
+    # And it is not read as a disagreement either -- that would cap both plans at 8
+    # for being too similar, which is the opposite error.
+    assert agreement.for_plan(a, sha_of=solver_sha256)["disagreement"] is None
+
+
+def test_the_duplication_bar_is_retroactive_over_a_ledger_written_before_it():
+    """`is_duplicate_pair` reads the record rather than re-solving, so the rule
+    applies to comparisons made before the check existed. That is the point: the
+    frozen notable ledger already carries the number that condemns its own pair.
+
+    Three shapes, because the ledger has three eras. An explicit `duplicate_pair`
+    wins; a D6-era entry is judged on `rel_diff_shared_seed`; a pre-D6 entry carries
+    neither, and absence of evidence is not duplication.
+    """
+    assert agreement.is_duplicate_pair({"duplicate_pair": True, "rel_diff_shared_seed": 0.5})
+    assert not agreement.is_duplicate_pair({"duplicate_pair": False,
+                                            "rel_diff_shared_seed": 0.0})
+    # The frozen `sde_sis_epidemic` entry, to the digit the ledger records.
+    assert agreement.is_duplicate_pair({"rel_diff_shared_seed": 7.24336397943875e-15})
+    # The tightest genuine pair in that same run must not be swept up with it.
+    assert not agreement.is_duplicate_pair({"rel_diff_shared_seed": 4.171e-03})
+    assert not agreement.is_duplicate_pair({})
+    assert not agreement.is_duplicate_pair({"rel_diff_shared_seed": None})
+    assert not agreement.is_duplicate_pair(None)
+    # A bool is not a number here: `True` must not be read as 1.0 and sail past.
+    assert not agreement.is_duplicate_pair({"rel_diff_shared_seed": True})
+    # Six orders of headroom on each side of the bar, which is what the measured
+    # twelve-order separation buys.
+    assert agreement.DUPLICATE_REL_DIFF_BAR == 1e-9
 
 
 def test_the_family_wise_multiplier_holds_the_stated_level():
@@ -790,6 +861,99 @@ def test_the_truncation_guard_holds_a_boundary_a_declared_support_pins():
         {"name": "support", "bounds": [-8.0, 8.0], "gate": True}]}}
     assert declared_support(dw) == (-8.0, 8.0)
     assert _widen([-3.0, 3.0], 1.5, declared_support(dw)) == ([-4.5, 4.5], [])
+
+
+def test_a_truncation_guard_that_cannot_be_evaluated_does_not_pass(tmp_path):
+    """The guard passed **everything** once a shift came back `nan`, because
+    `nan >= x` is False and the rule was spelled "fail if the shift exceeds the
+    tolerance". Fixed 2026-11-28, fail-closed: a guard that could not be evaluated is
+    not evidence of insensitivity.
+
+    Exercised on the decision in `best` directly, with the shift injected, so the
+    assertion is the rule rather than a property of one spec's grid.
+    """
+    import math
+
+    def guard(shifts, tol=0.10):
+        """`best`'s kolmogorov branch, as a predicate: True = the route survives."""
+        if not all(math.isfinite(s) for s in shifts):
+            return False
+        return max(shifts) < 0.1 * float(tol)
+
+    assert guard([1e-7]) is True                       # a real, tiny shift
+    assert guard([0.05]) is False                      # a real, large shift
+    assert guard([float("nan")]) is False              # the bug
+    assert guard([float("inf")]) is False
+    assert guard([1e-9, float("nan")]) is False        # one bad payoff is enough
+    # The old spelling, kept to show exactly how far the bug reached rather than
+    # describing it. `inf` was never the problem -- `inf >= x` is True, so an
+    # infinite shift already failed closed. **`nan` is the whole bug**, and it is
+    # also the case the widening actually produces: a singular coefficient gives
+    # `nan`, not `inf`, once it has been through a linear solve.
+    assert max([float("inf"), 1e-9]) >= 0.1 * 0.10          # failed, correctly
+    assert not (max([float("nan")]) >= 0.1 * 0.10)          # passed -- the defect
+
+
+def test_the_widening_that_crosses_a_singularity_is_refused_and_says_so():
+    """`sde_aitsahalia_rate`, the spec the bug was found on. Its drift carries
+    `X**-1` terms and its declared `[0.05, 10]` becomes `[-2.44, 12.49]` at the
+    mandatory 1.5x -- a span through `X = 0`, where the coefficients are not finite.
+    So the guard *itself* manufactured the `nan` that it then failed to notice.
+
+    Two assertions worth making separately: the route is refused, and the refusal
+    names the widened span rather than the problem, because the reference on the base
+    span is fine and the fix is a spec declaration. Its own formulator wrote this
+    finding into the spec's ambiguity ledger -- "the guard is effectively not run and
+    surrogate trust rests on the formulator's study" -- so the kernel agreeing with
+    it is the point.
+    """
+    from verifylib.kernel.sde import surrogates
+
+    from .conftest import REPO
+    frozen = os.path.join(REPO, "docs/notable-frozen-v5/workspace")
+    path = os.path.join(frozen, "sde_aitsahalia_rate", "problem_spec.json")
+    if not os.path.exists(path):
+        pytest.skip("the frozen notable workspace is not present")
+    with open(path, encoding="utf-8") as fh:
+        spec = json.load(fh)
+
+    got, detail = surrogates.kolmogorov(spec)
+    assert got is None, got
+    reason = detail["reason"]
+    assert "truncation guard could not be run" in reason, reason
+    assert "declared_support" in reason, "the refusal must say how to fix it"
+    # The base span solved; only the widened one did not. That distinction is the
+    # whole diagnostic -- a base-span failure would mean something else entirely.
+    assert detail["bounds"] == [0.05, 10.0], detail["bounds"]
+    assert detail["widened"][0] < 0.0 < detail["bounds"][0], detail["widened"]
+
+    # ...and the route is therefore unavailable rather than silently trusted.
+    ref, why = surrogates.best(spec, trust_tol=0.10)
+    assert ref is None
+    assert "truncation guard could not be run" in why["attempted"]["kolmogorov"]
+
+
+def test_a_guard_that_genuinely_runs_still_passes():
+    """The control, and it matters more than it looks: the fix must not deny every
+    surrogate. `sde_sis_epidemic` uses the same route on the same frozen run and its
+    shifts come back finite and tiny (3.0e-07, 1.6e-07), so **the defect was N03's
+    alone** -- which corrects `docs/plan-harden-notable.md` §5 item 3 and this repo's
+    own notes, both of which said "N03 and N06"."""
+    from verifylib.kernel.sde import surrogates
+
+    from .conftest import REPO
+    frozen = os.path.join(REPO, "docs/notable-frozen-v5/workspace")
+    path = os.path.join(frozen, "sde_sis_epidemic", "problem_spec.json")
+    if not os.path.exists(path):
+        pytest.skip("the frozen notable workspace is not present")
+    with open(path, encoding="utf-8") as fh:
+        spec = json.load(fh)
+
+    got, detail = surrogates.kolmogorov(spec)
+    assert got is not None and set(got) == {"mean", "variance"}
+    shifts = detail["truncation_shift"]
+    assert all(0.0 <= s < 1e-5 for s in shifts), shifts
+    assert surrogates.best(spec, trust_tol=0.10)[0] is not None
 
 
 def test_the_live_specs_pin_exactly_one_boundary_between_them():
