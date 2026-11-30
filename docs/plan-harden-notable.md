@@ -3670,3 +3670,85 @@ Two resolved comparisons on the suite: **one tie and one 16× win**, and the two
 exactly the way §29's screen could not predict. H01's one-shot converged on a single correct
 algorithm every time, leaving nothing to win; H08's sampled three schemes across the pass
 line, and the pipeline's value was in never drawing the bad one.
+
+## 32. The ranker declared a winner the kernel had refused (2026-11-30)
+
+§31's actionable defect, fixed. It was not a bad ranking rule — it was **a signal that
+never arrived**, which makes it the third instance of the §23 shape in this codebase.
+
+### The mechanism
+
+| artifact | written by | H08 says |
+|---|---|---|
+| `evaluation.json` | the **kernel** | `score: 8`, `certified: false`, `certification.bound_by: "cross_plan_disagreement"`, `agreement.disagreement.rel_diff: 0.471` against `tol: 0.1` |
+| `SOLUTION.md` `<metrics>` | the **agent** | `score: 9`, `certified: false`, **no agreement field of any kind** |
+
+`verifylib/cli.py::_rank` read the second one. So three plans the kernel had capped to 8
+and explicitly refused to rank reached the ranker as *"score 9, nothing amiss"*, it fell
+through to `sqi`, and it shipped `3-trapezoidal-milstein` — the **least** accurate of the
+three on the harness's own statistic, 0.06100 against `2-quadratic-exponential-crn`'s
+0.02035, a **3.0× miss**. The kernel's words were in the record the whole time:
+
+> Neither plan may be declared a winner until a third family or a refine cycle breaks
+> the tie
+
+`commands/conductor.md:181` already carries the same lesson from a different entry —
+*"Never rank or ship an `unresolved` plan as though its error estimate were a
+measurement … Every signal the pipeline needed was recorded; nothing read it."* It was
+written on `sde_sabr_cev_call_ii` and H08 reproduced it exactly. **The instruction
+existed in prose; the code did not enforce it.** That is the whole defect class in one
+sentence.
+
+### The fix
+
+`_rank` now loads the kernel-written `evaluation.json` beside the agent's block, and
+`ranking.unbroken_disagreement(entries)` returns the disagreeing pairs plus whether any
+plan certified. Where pairs exist and nothing certified, the ranker **refuses**:
+
+```
+best: NONE -- the pool disagrees and nothing breaks the tie   decided_by: cross_plan_disagreement (no winner)
+REFUSED: ... Worst pair: '2-quadratic-exponential-crn' vs '1-lamperti-strang' differ by
+         0.6616 against a tolerance of 0.1.
+         Two plans that each converge, to different answers, is a wrong coefficient or a
+         sign error in one of them, and the difference does not say which. Run a third
+         scheme family or a refine cycle; do not ship the top row of this table.
+```
+
+Four properties, each deliberate:
+
+1. **It refuses rather than re-sorts.** Reordering would be false precision. The pool's
+   own warnings say why: all three H08 plans report `estimated_rel_error` **8–10×
+   smaller than their own Monte-Carlo standard error** with `resolved: false`, so their
+   accuracy is unmeasured at that path count and there is nothing to rank *on*.
+2. **The cap's escape clause is preserved.** A certified plan in the pool lifts the
+   refusal, or every disagreeing pool would be permanently unrankable.
+3. **Exit code stays 0** and the ordering is still printed, marked for diagnosis only.
+   The conductor already handles "no certified winner" (H08 wrote `phase2b: not run`), so
+   a loud instruction is better than an error it has to interpret.
+4. **`--json` carries `winner_refused`**, `disagreeing_pairs` and `any_plan_certified`,
+   because a refusal an agent must notice in prose is weaker than one it can key on.
+
+Five tests in `verifylib/tests/test_ranking.py` (45 pass). One pins the *cause* rather
+than the symptom: with `evaluation.json` removed the pool looks unanimous, so a later
+change that puts the agreement into `<metrics>` fails that test deliberately instead of
+passing on a different mechanism.
+
+### What it would have changed on H08
+
+| | shipped | with the fix |
+|---|---|---|
+| winner | `3-trapezoidal-milstein`, 0.06100 | none — refine cycle requested |
+| vs baseline median | 16.41×, 35.96 σ | unchanged (the pool still beats the median) |
+| vs baseline's best rep | **1.97× worse**, 1.16 σ | the best plan is 0.02035, i.e. **1.52× better** |
+
+So the fix does not manufacture the win — the 16× result stands either way, because every
+plan in the pool beat the one-shot's median. What it changes is the other comparison: the
+pipeline stops shipping a plan worse than the one-shot's lucky draw while holding a better
+one, and stops doing so silently.
+
+### The honest caveat
+
+Whether the conductor *acts* on the refusal — runs the third family the kernel asks for,
+or records `best_plan: none` — is now an empirical question, not a settled one. The
+refusal is advisory by construction. H07 will show it, and only if H07's pool disagrees;
+on an agreeing pool the fix is a no-op.

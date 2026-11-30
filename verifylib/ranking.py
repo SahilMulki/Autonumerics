@@ -1046,6 +1046,42 @@ def decided_by(winner, runner_up, pool=()):
     return "tie"
 
 
+def unbroken_disagreement(entries):
+    """The pool's cross-plan disagreement, when nothing in the pool breaks it.
+
+    Returns ``(pairs, certified)``: the disagreeing pairs the kernel recorded, and
+    whether any plan in the pool certified. A winner may be declared only when the
+    second is true or the first is empty -- the kernel's own words for the cap are
+    "Neither plan may be declared a winner until a third family or a refine cycle
+    breaks the tie", and until 2026-11-30 nothing enforced them.
+
+    **Why this reads ``evaluation.json`` and not the ``<metrics>`` block.** The
+    disagreement is computed by the kernel and written to ``evaluation.json``
+    (``agreement.disagreement``, and ``certification.bound_by ==
+    "cross_plan_disagreement"``). The ``<metrics>`` block in ``SOLUTION.md`` is
+    written by the *agent*, carries the pre-cap rubric score, and has no agreement
+    field at all -- so H08's three plans reached the ranker as "score 9, nothing
+    amiss" when the kernel had capped all three to 8 and refused to name a winner.
+    The ranker then fell through to ``sqi`` and shipped the least accurate of the
+    three (0.061 against 0.020 on the harness's own statistic, a 3.0x miss).
+
+    That is the shape the grading-route sidecar already fixed once elsewhere: prefer
+    the harness-written artifact over the agent-written one. A quantity computed in
+    one artifact and read by a consumer from a different artifact that does not
+    carry it is not a signal, however carefully it was computed.
+    """
+    pairs, certified = [], False
+    for entry in entries:
+        if entry.get("certified") or (entry.get("kernel") or {}).get("certified"):
+            certified = True
+        dis = ((entry.get("evaluation") or {}).get("agreement") or {}).get("disagreement")
+        if isinstance(dis, dict) and dis.get("agree") is False:
+            pairs.append({"plan": entry.get("plan"), "other": dis.get("other"),
+                          "rel_diff": dis.get("rel_diff"), "tol": dis.get("tol"),
+                          "different_family": dis.get("different_family")})
+    return pairs, certified
+
+
 def _tol_of(summary, metrics):
     """The tolerance the accuracy component is measured against: whatever the kernel
     was configured with, else the manual's default."""

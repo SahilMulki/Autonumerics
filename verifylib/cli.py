@@ -693,9 +693,22 @@ def _rank(workspace, *, as_json=False) -> int:
             block = parse_metrics(fh.read())
         if not block:
             continue
-        entries.append({"plan": name, "kernel": {
+        # The kernel's own record, beside the agent's block. `<metrics>` carries the
+        # pre-cap rubric score and no agreement field, so a pool the kernel refused
+        # to name a winner in reaches this function looking unanimous and unremarkable.
+        evaluation = {}
+        eval_path = os.path.join(plans_root, name, "evaluation.json")
+        if os.path.exists(eval_path):
+            try:
+                with open(eval_path, encoding="utf-8") as fh:
+                    evaluation = json.load(fh) or {}
+            except (OSError, ValueError):
+                evaluation = {}
+        entries.append({"plan": name, "evaluation": evaluation, "kernel": {
             "score": block.get("score"), "provenance": block.get("provenance"),
-            "certified": block.get("certified"), "summary": block}})
+            "certified": block.get("certified"), "summary": block},
+            "kernel_score": evaluation.get("score"),
+            "certified": evaluation.get("certified")})
     if not entries:
         print(f"no scored plans under {plans_root}", file=sys.stderr)
         return 1
@@ -719,7 +732,11 @@ def _rank(workspace, *, as_json=False) -> int:
     entries.sort(key=lambda e: ranking.rank_key(e, pool))
 
     if as_json:
-        print(json.dumps({"workspace": workspace, "tol": tol, "ranking": entries},
+        pairs, any_cert = ranking.unbroken_disagreement(entries)
+        print(json.dumps({"workspace": workspace, "tol": tol, "ranking": entries,
+                          "winner_refused": bool(pairs) and not any_cert,
+                          "disagreeing_pairs": pairs,
+                          "any_plan_certified": any_cert},
                          indent=2, default=str))
         return 0
     head = ("sqi", "acc", "ord", "str", "res", "cost", "solve_s")
@@ -743,9 +760,16 @@ def _rank(workspace, *, as_json=False) -> int:
     # fastest plan -- which is a defensible default and an indefensible silence. It
     # decided three of the ten BENCHOP winners, and its absence from the record is
     # what made the analysis that found it expensive.
+    disagreeing, any_certified = ranking.unbroken_disagreement(entries)
+    refused = bool(disagreeing) and not any_certified
     decided = (ranking.decided_by(best, entries[1], pool) if len(entries) > 1
                else "sole plan")
-    print(f"\nbest: {best['plan']}   decided_by: {decided}")
+    if refused:
+        decided = "cross_plan_disagreement (no winner)"
+        print(f"\nbest: NONE -- the pool disagrees and nothing breaks the tie   "
+              f"decided_by: {decided}")
+    else:
+        print(f"\nbest: {best['plan']}   decided_by: {decided}")
     if dropped:
         print(f"note: the index above is over {', '.join(shared)} only. "
               f"{', '.join(dropped)} did not resolve on every plan in this pool, and "
@@ -754,6 +778,20 @@ def _rank(workspace, *, as_json=False) -> int:
               f"measured, is "
               + ", ".join(f"{e['plan']}={e['sqi_plan']:.3f}" if e['sqi_plan'] is not None
                           else f"{e['plan']}=-" for e in entries) + ".")
+    if refused:
+        worst = max(disagreeing, key=lambda d: d.get("rel_diff") or 0.0)
+        print(f"REFUSED: the kernel capped every plan in this pool on "
+              f"cross_plan_disagreement and no plan certified, so there is no winner "
+              f"to declare. Worst pair: {worst['plan']!r} vs {worst['other']!r} differ "
+              f"by {worst['rel_diff']} against a tolerance of {worst['tol']}.\n"
+              f"         Two plans that each converge, to different answers, is a wrong "
+              f"coefficient or a sign error in one of them, and the difference does not "
+              f"say which. Run a third scheme family or a refine cycle; do not ship the "
+              f"top row of this table.\n"
+              f"         The ordering above is printed for diagnosis only -- on H08 the "
+              f"plan that topped it was the *least* accurate of the three on the "
+              f"harness's own statistic (0.061 against 0.020), which is what declaring "
+              f"a winner here costs.")
     if decided in ("solve_time_s", "iter", "tie"):
         print(f"warning: the winner was not chosen on quality -- score, provenance "
               f"and the index are all tied and `{decided}` broke it. Spend one "

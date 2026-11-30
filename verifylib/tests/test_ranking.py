@@ -553,3 +553,117 @@ def test_an_sde_plan_that_declared_no_family_still_reaches_the_pool_reading():
         "in an SDE pool it reaches the comparison")
     assert not RK._is_sde(undeclared) and RK._is_sde(pool[0]), (
         "and it is the sibling's declaration that carries it, never a slug")
+
+
+# --- the kernel refuses a winner; the ranker now refuses too (H08, 2026-11-30) ------
+
+def _plan_dir(root, name, *, score, certified, provenance, sqi_bait, disagrees_with=None):
+    """A plan on disk the way `cli._rank` reads one: an agent-written `<metrics>`
+    block in SOLUTION.md plus the kernel-written evaluation.json beside it."""
+    d = root / "plans" / name
+    d.mkdir(parents=True)
+    metrics = {"kind": "sde", "score": float(score), "certified": certified,
+               "provenance": provenance, "estimated_rel_error": sqi_bait,
+               "error_is_estimate": True, "mc_se_rel": 0.05, "resolved": False,
+               "observed_order": 1.0, "order_floor": 0.5, "design_order": 1.0,
+               "invariants_ok": True, "constraints_ok": True, "functionals_ok": True}
+    body = "\n".join(f"{k}: {str(v).lower() if isinstance(v, bool) else v}"
+                     for k, v in metrics.items())
+    (d / "SOLUTION.md").write_text(
+        "# plan\n\n<metrics>\n" + body + "\n</metrics>\n", encoding="utf-8")
+    evaluation = {"plan": name, "score": 8 if disagrees_with else score,
+                  "certified": certified, "provenance": provenance,
+                  "agreement": {"agreement": None, "disagreement": (
+                      {"other": disagrees_with, "other_family": "other", "agree": False,
+                       "rel_diff": 0.47, "tol": 0.1, "different_family": True}
+                      if disagrees_with else None)},
+                  "certification": {"bound_by": "cross_plan_disagreement"
+                                    if disagrees_with else "rubric"}}
+    (d / "evaluation.json").write_text(json.dumps(evaluation), encoding="utf-8")
+    return d
+
+
+def test_the_ranker_refuses_a_winner_the_kernel_refused(tmp_path, capsys):
+    """H08: the kernel capped all three plans on `cross_plan_disagreement` --
+    "Neither plan may be declared a winner until a third family or a refine cycle
+    breaks the tie" -- and the ranker declared one anyway, picking the plan the
+    harness measured as the *least* accurate of the three (0.061 against 0.020).
+
+    The cause is a signal that never arrived: the disagreement is kernel-written into
+    `evaluation.json`, while the ranker read the agent-written `<metrics>` block,
+    which carries the pre-cap rubric score and no agreement field at all. All three
+    plans reached the ranker as "score 9, nothing amiss"."""
+    from verifylib import cli
+    _plan_dir(tmp_path, "1-a", score=9, certified=False, provenance="manufactured_partial",
+              sqi_bait=0.002, disagrees_with="2-b")
+    _plan_dir(tmp_path, "2-b", score=9, certified=False, provenance="manufactured_partial",
+              sqi_bait=0.009, disagrees_with="1-a")
+    assert cli._rank(str(tmp_path)) == 0
+    out = capsys.readouterr().out
+    assert "best: NONE" in out
+    assert "cross_plan_disagreement (no winner)" in out
+    assert "REFUSED" in out
+    assert "do not ship the top row" in out
+
+
+def test_a_certified_plan_breaks_the_tie_and_a_winner_is_named(tmp_path, capsys):
+    """The cap's own escape clause: a third family or a refine cycle *can* break it.
+    Where some plan in the pool certified, the refusal must lift -- otherwise the fix
+    would make every disagreeing pool permanently unrankable."""
+    from verifylib import cli
+    _plan_dir(tmp_path, "1-a", score=9, certified=False, provenance="manufactured_partial",
+              sqi_bait=0.009, disagrees_with="2-b")
+    _plan_dir(tmp_path, "2-b", score=10, certified=True, provenance="analytic",
+              sqi_bait=0.001, disagrees_with="1-a")
+    assert cli._rank(str(tmp_path)) == 0
+    out = capsys.readouterr().out
+    assert "best: NONE" not in out and "REFUSED" not in out
+    assert "best: 2-b" in out
+
+
+def test_an_agreeing_pool_is_unaffected(tmp_path, capsys):
+    """The regression guard: no disagreement recorded, so nothing changes."""
+    from verifylib import cli
+    _plan_dir(tmp_path, "1-a", score=9, certified=False, provenance="manufactured_partial",
+              sqi_bait=0.009)
+    _plan_dir(tmp_path, "2-b", score=9, certified=False, provenance="manufactured_partial",
+              sqi_bait=0.001)
+    assert cli._rank(str(tmp_path)) == 0
+    out = capsys.readouterr().out
+    assert "REFUSED" not in out and "best: NONE" not in out
+
+
+def test_the_refusal_is_machine_readable(tmp_path, capsys):
+    """The conductor reads this command's output. A refusal an agent has to notice in
+    prose is weaker than one it can key on, so --json carries it as a field."""
+    from verifylib import cli
+    _plan_dir(tmp_path, "1-a", score=9, certified=False, provenance="manufactured_partial",
+              sqi_bait=0.002, disagrees_with="2-b")
+    _plan_dir(tmp_path, "2-b", score=9, certified=False, provenance="manufactured_partial",
+              sqi_bait=0.009, disagrees_with="1-a")
+    assert cli._rank(str(tmp_path), as_json=True) == 0
+    doc = json.loads(capsys.readouterr().out)
+    assert doc["winner_refused"] is True
+    assert doc["any_plan_certified"] is False
+    assert {p["plan"] for p in doc["disagreeing_pairs"]} == {"1-a", "2-b"}
+
+
+def test_the_metrics_block_alone_cannot_see_the_disagreement(tmp_path):
+    """Pins the *cause*, not just the symptom: with evaluation.json removed the pool
+    looks unanimous, which is exactly what the ranker saw on H08. If a later change
+    makes the block carry the agreement, this test should be updated deliberately
+    rather than silently passing on a different mechanism."""
+    from verifylib import ranking
+    from verifylib.review import parse_metrics
+    d = _plan_dir(tmp_path, "1-a", score=9, certified=False,
+                  provenance="manufactured_partial", sqi_bait=0.002, disagrees_with="2-b")
+    block = parse_metrics((d / "SOLUTION.md").read_text(encoding="utf-8"))
+    assert block["score"] == 9.0, "the agent's block carries the PRE-cap score"
+    assert not any("agree" in k for k in block), "and no agreement field at all"
+    assert "bound_by" not in block, "nor what the kernel bounded the score by"
+    blind = [{"plan": "1-a", "kernel": {"certified": False}, "evaluation": {}}]
+    assert ranking.unbroken_disagreement(blind) == ([], False)
+    seeing = [{"plan": "1-a", "kernel": {"certified": False},
+               "evaluation": json.loads((d / "evaluation.json").read_text())}]
+    pairs, certified = ranking.unbroken_disagreement(seeing)
+    assert len(pairs) == 1 and certified is False
