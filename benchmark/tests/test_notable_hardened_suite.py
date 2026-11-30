@@ -32,6 +32,7 @@ import pathlib
 import pytest
 
 import benchmark.problems as P
+import benchmark.run as RUN
 import benchmark.setup as S
 import benchmark.verify as V
 
@@ -48,22 +49,12 @@ AUTHORED = ("H10",)
 #: Per entry: phrases the restatement must not contain, which its original does. These
 #: are the scaffolding -- the name, the structure, what the grading measures, which
 #: decision matters -- not the modelling facts.
-REMOVED = {
-    "H01": ["Clark-Cameron", "bounded below", "Levy area", "1980"],
-    "H02": ["Kubo", "rotation of X(0)", "conserved on every path at every time",
-            "whose amplitude grows", "reads the coefficients as Ito"],
-    "H03": ["Ait-Sahalia", "repels it", "superlinear mean reversion",
-            "no closed form", "reference moments"],
-    "H04": ["Euler-Maruyama update steps outside", "decides whether its moments are right",
-            "known exactly", "Dirichlet", "triangular linear ODE"],
-    "H05": ["Merton", "geometric Brownian motion"],
-    "H06": ["SIS", "epidemic", "endemic level", "stiff", "no closed form",
-            "reference moments"],
-    "H07": ["Langevin", "harmonic potential", "Gibbs", "invariant", "Gaussian",
-            "inverse temperature"],
-    "H08": ["stochastic-volatility", "amplified rather than damped", "known exactly"],
-    "H09": ["decides the answer", "quadrature", "several percent", "closed form"],
-}
+#: Read from the entries, not declared here. The phrase list used to live in this
+#: file, which made it invisible to `run.leakage_scan` -- the detector that searches a
+#: run's own transcript for them. One declaration, two consumers; a phrase list only a
+#: test can see is how `benchmark/results/` acquired runs of unverifiable validity.
+REMOVED = {p["id"]: list(p["withheld_phrases"])
+           for p in P.notable_hardened_problems() if p["withheld_phrases"]}
 
 #: Per entry: facts that must survive, because without them the problem is ambiguous
 #: rather than hard.
@@ -453,3 +444,103 @@ def test_h10s_structural_gate_is_per_path_and_catches_leaving_the_sphere():
     wrong = _sphere_run("strat_as_ito", 2000, V.sde_verify_dt(h10), 7,
                         P.SPHERE_BM_PARAMS["sigma"])
     assert V._run_sde_diagnostics(h10, wrong, {"terminal_paths": wrong})[0]["passed"] is True
+
+
+# --- the withholding is a *control*, and a control has to be tested ----------------
+
+def _deny_rules(tmp_path, slug="sde_wright_fisher_mutation_hardened"):
+    return set(json.load(open(RUN.isolated_settings(slug, str(tmp_path))))
+               ["permissions"]["deny"])
+
+
+def test_the_fence_denies_the_route_that_actually_recovered_the_originals(tmp_path):
+    """H04's formulator ran `diff` between the hardened statement and its notable
+    original and got every withheld phrase back verbatim -- the transcript holds the
+    diff output, and the agent disclosed it in its own report. The sibling-workspace
+    fence existed and was not the problem: `diff` was simply not on the five-command
+    reader list it was built from, so the rule never generated.
+
+    `run.leakage_scan` is what makes the *next* such route visible. This is what keeps
+    the known ones shut."""
+    deny = _deny_rules(tmp_path)
+    original = "workspace/sde_wright_fisher_mutation"
+    for cmd in ("diff", "cmp", "jq", "od", "xxd", "strings", "base64", "cut", "tr",
+                "bash", "sh", "perl", "node", "vim", "shasum"):
+        rule = f"Bash({cmd}:*{original}/*)"
+        assert rule in deny, f"{cmd!r} can still read the original statement"
+
+
+def test_git_is_denied_outright_because_no_path_rule_can_reach_it(tmp_path):
+    """`git log -p` prints every diff in the repository with **no path argument**, so
+    a rule keyed on `benchmark/` never matches it, and
+    `git show HEAD:benchmark/problems.py` recovers the original of every statement in
+    this suite. The pipeline writes solvers into its own workspace and has no use for
+    version control, so the command is denied as a command."""
+    deny = _deny_rules(tmp_path)
+    assert "Bash(git:*)" in deny and "Bash(git)" in deny
+
+
+def test_the_two_answer_directories_are_fenced_at_an_absolute_path_too(tmp_path):
+    """The base settings file fences `benchmark/` and `docs/` only at a *relative*
+    spelling (`Bash(cat benchmark/*)`), which let
+    `cat /Users/.../Autonumerics/benchmark/problems.py` through -- the `Read` tool was
+    fenced at both spellings and the Bash route was not. `_fence` matches the path
+    anywhere in the command, which covers an absolute path and `HEAD:benchmark/...`
+    alike."""
+    deny = _deny_rules(tmp_path)
+    for answer_dir in ("benchmark", "docs"):
+        assert f"Bash(cat:*{answer_dir}/*)" in deny
+        assert f"Bash(git:*{answer_dir}/*)" in deny
+        assert f"Read(//Users/**/Autonumerics/{answer_dir}/**)" in deny
+
+
+def test_every_hardened_entry_declares_phrases_a_transcript_can_be_scanned_for():
+    """Nine of ten. H10 declares none, and that is correct rather than an omission:
+    it was authored straight into this suite, so no earlier statement exists for a
+    phrase to have been removed from and there is no file a run could recover it out
+    of. Inventing phrases for it would make the detector fire on an agent that
+    *derived* them -- its winning plan is named `2-geodesic-exponential-map`, and
+    "geodesic" is exactly what its statement withholds."""
+    declared = {p["id"]: p["withheld_phrases"] for p in SUITE}
+    assert declared["H10"] == ()
+    assert sum(1 for v in declared.values() if v) == 9
+    for pid, phrases in declared.items():
+        for phrase in phrases:
+            assert len(phrase) > 2, (pid, phrase)
+
+
+def test_the_leakage_scan_reads_tool_calls_not_prose(tmp_path):
+    """The first version matched raw transcript lines and reported `benchmark/` on the
+    H10 run; the tool-call count there was **zero** and every hit was prompt or result
+    text. A detector that cannot tell an agent reading the answer from a harness
+    mentioning a path makes every run look compromised, which is worse than none."""
+    h04 = _by_id("H04")
+    transcript = tmp_path / "s.jsonl"
+    prose = {"message": {"content": [
+        {"type": "text", "text": "I will not read benchmark/problems.py or use git show"}]}}
+    call = {"message": {"content": [
+        {"type": "tool_use", "input": {"command": "cat benchmark/problems.py"}}]}}
+    transcript.write_text(json.dumps(prose) + "\n")
+    clean = RUN.leakage_scan(h04, {"transcript": str(transcript)})
+    assert clean["fenced_access"] == [] and clean["review"] is False
+
+    transcript.write_text(json.dumps(prose) + "\n" + json.dumps(call) + "\n")
+    flagged = RUN.leakage_scan(h04, {"transcript": str(transcript)})
+    assert flagged["review"] is True
+    assert [f["marker"] for f in flagged["fenced_access"]] == ["benchmark/"]
+
+
+def test_a_phrase_hit_alone_does_not_raise_the_review_flag():
+    """Separate on purpose. The suite exists to make agents *derive* the scaffolding,
+    so an agent that succeeds says the withheld words out loud; counting that as a
+    breach would score a correct derivation as a violation. The count is surfaced and
+    the flag is not."""
+    import tempfile
+    h04 = _by_id("H04")
+    with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as fh:
+        fh.write(json.dumps({"message": {"content": [
+            {"type": "text", "text": "the moments solve a triangular linear ODE"}]}}) + "\n")
+        path = fh.name
+    scan = RUN.leakage_scan(h04, {"transcript": path})
+    assert scan["phrase_hits"] == {"triangular linear ODE": 1}
+    assert scan["review"] is False

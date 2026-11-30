@@ -609,6 +609,33 @@ def test_a_terminal_phase_is_not_stamped_incomplete(staged, phase):
     assert "graded_incomplete" not in rec["run"]
 
 
+def test_an_incomplete_run_cannot_be_laundered_into_a_verdict():
+    """The flag is now *read*, which is the half that was missing. H04 timed out at
+    2400 s; re-grading it with `--skip-run` rewrote `status` "timeout" -> "completed",
+    `timed_out` true -> false and `wall_seconds` -> null, and the verdict came back
+    UNDERCLAIM -- a clean result for a run that was killed mid-flight. `status` is
+    rewritten by the re-grade and `graded_incomplete` is not, so the verdict reads the
+    flag that survives."""
+    prob = problem("sde_sphere_brownian_hardened")
+    laundered = record(prob)                      # status "completed", verify passed
+    assert R.compute_verdict(laundered) != "RUN_ERROR", "the control: a clean record"
+    laundered["run"]["graded_incomplete"] = True
+    assert R.compute_verdict(laundered) == "RUN_ERROR"
+
+
+def test_the_flag_outranks_a_rewritten_status_and_a_passing_verification():
+    """Ordering matters: the flag is consulted *before* the verification result, so a
+    partial run whose graded plans happen to pass is still not a pipeline result. The
+    one exemption is the requirements gate, which is a deliberate refusal rather than
+    an unfinished run and keeps its own verdict."""
+    prob = problem("sde_sphere_brownian_hardened")
+    rec = record(prob, verify={"status": "ok", "passed": True, "rel_l2_err": 1e-9})
+    rec["run"]["graded_incomplete"] = True
+    assert R.compute_verdict(rec) == "RUN_ERROR"
+    rec["run"]["status"] = "spec_blocked"
+    assert R.compute_verdict(rec) == "SPEC_BLOCKED"
+
+
 def test_no_state_at_all_is_refused_too(tmp_path, monkeypatch):
     """The `--fresh` variant: that flag clears STATE.md before launch, so a conductor
     that writes nothing leaves no state rather than stale state, and the age check

@@ -135,3 +135,66 @@ So on N08 the score ordering (10, 10, 8) and the pass/fail ordering disagree, an
 taking the score as the gate verdict would call plan 3 a failure. The defect is documented
 and deliberately unfixed: changing the bands moves scores on three suites and needs its own
 before-and-after.
+
+---
+
+# The `notable-hardened` pipeline runs (added 2026-11-30)
+
+Everything above describes the **statement-hardening study** that produced the suite.
+These files are the first *runs on* it, copied here because `benchmark/results/` is
+gitignored (`.gitignore:31`) and git does not descend into an ignored subdirectory, so
+no negation can un-ignore a file under `results/pipeline/`. A measurement that exists
+only there is one `rm -rf` from gone, which is the same hazard that put the frozen-v5
+records in `docs/` in the first place.
+
+| file | what it is |
+|---|---|
+| `notable_hardened_h10.json` | H10's pipeline run — the suite's only usable result |
+| `oneshot_notable_hardened_h10.json` | H10's C0 baseline |
+| `notable_hardened_h04.json` | H04's pipeline run — **timed out, and leaked; see below** |
+| `oneshot_notable_hardened_h04.json` | H04's C0 baseline (unaffected by the leak) |
+| `workspace/sde_sphere_brownian_hardened/` | H10's three plans, specs, evaluations, STATE |
+| `workspace/sde_wright_fisher_mutation_hardened/` | H04's three plans; no `REPORT.md` — the run was killed before the reporter ran |
+| `REPORT-h10.md`, `REPORT-h04.md` | the write-ups |
+
+## H10 — the one result
+
+VERIFIED_PASS, kernel 10, provenance `analytic`, certified, tier A, 688.5 s, $1.83.
+Baseline **0.3572** (margin 0.1224) against the winner `2-geodesic-exponential-map` at
+**0.17139** (margin 0.0765): a **2.08×** accuracy gap, but only ~1.29 combined standard
+errors, so it is **directional, not resolved**. Six further baseline reps were run on
+2026-11-30 to narrow it; the reduction is by median, so read the rep count in the
+baseline file's `config` before quoting the number.
+
+Two design assumptions were refuted by it, and both are worth keeping in view:
+
+- **The `on_unit_sphere` gate discriminated nothing.** All three plans *and* all
+  baseline reps sit at 2.2e-16. The structural gate ships with the entry anyway,
+  because a wrong-calculus scheme that renormalises also passes it — which is exactly
+  why it was never meant to ship alone.
+- **The kernel score discriminated nothing.** All three plans certified at 10 across a
+  **3.08×** spread of actual accuracy (0.17139 / 0.17602 / 0.52853). The pool separated
+  and the ranker picked the best of it; the score did not see the difference.
+
+## H04 — withdrawn, not just incomplete
+
+Two independent reasons, and the second is the serious one.
+
+1. It **timed out** at 2400 s. The front end alone took 1591 s (formulator 717 s +
+   plan-creator 874 s), 66% of the budget, and the evaluators finished 27–71 s after
+   the kill. Re-grading it with `--skip-run` silently laundered the record — `status`
+   timeout → completed, `timed_out` true → false, `wall` 2400 → null, verdict
+   RUN_ERROR → UNDERCLAIM — because `graded_incomplete` was written by the runner and
+   read by nothing. The record here is the hand-restored one and carries
+   `regraded_after_timeout: true`. The verdict now consults the flag.
+
+2. Its formulator **ran `diff` against the un-hardened original** and recovered all
+   five withheld phrases verbatim, then disclosed it in its own report. The
+   sibling-workspace fence existed and was correctly generated; `diff` was simply not
+   on the fourteen-command reader list the rules are built from. See
+   `../plan-harden-notable.md` §27 for the transcript, the fix, and the
+   `run.leakage_scan` detector that now stamps every record. H04's pipeline number is
+   **not** a hardened measurement and nothing should be built on it.
+
+The baseline is unaffected: C0 is a single tool-less completion, so there is no route
+by which it could have read anything.

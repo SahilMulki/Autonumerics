@@ -729,6 +729,63 @@ Only usable when `closes_exactly` is true. A moment-closure *approximation* is n
 the formulator marks `closes_exactly: false`, treat the result as a sanity band (Tier D), not a
 reference.
 
+### 15.1 Multi-component moments — how the reference check pairs them
+
+The reference check matches a claimed moment to a declared `_from` expression **by name, never by
+guessing**, so a vector-valued problem has to declare the pairing. There are three forms, and a spec
+that uses none of them gets `reference_outcome: "unavailable"` → Tier `A_unavailable` → a score
+**ceiling of 9** with provenance `analytic_unvalidated`, no matter how good the solver is. The
+failure is silent: `check-spec` reports "reference check unavailable" and nothing says which key is
+missing.
+
+**(a) Parallel lists.** `mean_from` and `variance_from` as lists, paired element-wise against
+`analytic_moments.mean_expression` / `variance_expression` as lists of the same length. Names come
+out as `mean[0]`, `mean[1]`, …
+
+**(b) Per-component keys**, for up to three components named `X`, `Y`, `Z`:
+
+```json
+{
+  "verification": {
+    "moment_ode": {
+      "state": ["m1x", "m1y", "m1z", "m2x", "m2y", "m2z"],
+      "rhs":   ["...", "...", "...", "...", "...", "..."],
+      "initial": ["X_0", "Y_0", "Z_0", "X_0**2", "Y_0**2", "Z_0**2"],
+      "closes_exactly": true,
+      "mean_X_from": "m1x",      "variance_X_from": "m2x - m1x**2",
+      "mean_Y_from": "m1y",      "variance_Y_from": "m2y - m1y**2",
+      "mean_Z_from": "m1z",      "variance_Z_from": "m2z - m1z**2"
+    }
+  },
+  "analytic_moments": {
+    "has_analytic_solution": true,
+    "mean_X": "0", "mean_Y": "0", "mean_Z": "0",
+    "variance_X": "1.0/3.0", "variance_Y": "1.0/3.0", "variance_Z": "1.0/3.0"
+  }
+}
+```
+
+Each `moment_ode.{mean,variance}_{X,Y,Z}_from` is paired with `analytic_moments.{mean,variance}_{X,Y,Z}`,
+or with `..._expression` if that is the key used. Both halves are required: a `_from` with no claimed
+counterpart, or a claim with no `_from`, is dropped from the ledger without comment. **Only `X`, `Y`
+and `Z` are recognised** — a fourth component has to use form (a).
+
+**(c) A cross moment.** `moment_ode.cross_from` must be a **covariance** (`"mxy - m1x*m1y"`), and is
+paired against `verification.cross_moment.covariance_value_at_T` — *not* against
+`cross_moment.expression`, which is the raw `E[XY]`. Pairing a covariance against a raw second
+moment reports a 1.0 mismatch on a spec that is perfectly consistent.
+
+Where no expression evaluates, a `{kind}_value_at_T` literal is read instead and compared at `T`
+only. That is a real fallback, not a degradation: a spec whose variance is a quadrature the
+evaluator refuses still committed to a number, and the ledger checks it.
+
+The reason this subsection exists: on H10 (`sde_sphere_brownian_hardened`) the first-pass spec
+declared the three component moments under `analytic_moments` with no `_from` keys, the reference
+check came back unavailable, and all three plans capped at 9. The capability was present the whole
+time — it was documented nowhere an agent could read, so the formulator's own diagnosis was that
+the *kernel* lacked a 2-D moment route and its recommendation was to change the kernel. One
+re-dispatch with the keys declared took all three plans to 10 with provenance `analytic`.
+
 ---
 
 ## 16. Surrogate 2 — The Kolmogorov Route

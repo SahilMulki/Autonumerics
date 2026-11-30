@@ -1,0 +1,335 @@
+{
+  "id": "sde_sphere_brownian_hardened",
+  "equation_type": "SDE",
+  "sde_family": "brownian_motion_on_sphere_stratonovich",
+  "state_dimension": 3,
+  "noise_dimension": 3,
+  "noise_structure": "multiplicative",
+  "linear": false,
+  "stiff": false,
+  "equation": "Stratonovich: dX = sigma * (I - X X^T) o dW, X in R^3, W = (W1, W2, W3) independent, X(0) = (0, 0, 1). Equivalent Ito form: dX = -sigma**2 * (2 - |X|^2) * X dt + sigma * (I - X X^T) dW, which on the invariant unit sphere |X| = 1 is dX = -sigma**2 * X dt + sigma * (I - X X^T) dW (Brownian motion on S^2 with generator (sigma**2/2) * Laplace-Beltrami).",
+  "calculus": "stratonovich",
+  "parameters": {
+    "sigma": 0.7,
+    "X_0": 0.0,
+    "Y_0": 0.0,
+    "Z_0": 1.0
+  },
+  "time_interval": {
+    "T0": 0.0,
+    "T": 1.0
+  },
+  "initial_condition": {
+    "law": "deterministic",
+    "value": [
+      "X_0",
+      "Y_0",
+      "Z_0"
+    ]
+  },
+  "milstein_eligible": false,
+  "milstein_ineligible_reason": "levy_area",
+  "diffusion_derivative": "G(X) = sigma*(I - X X^T); column k is G_k = sigma*(e_k - X X_k), with Jacobian dG_k/dX = -sigma*(X_k I + X e_k^T). The noise is NON-commutative: the Lie bracket [G_j, G_k] = sigma**2 * (X_j e_k - X_k e_j) != 0, so a strong-order-1 Milstein step needs the Levy areas of the three channel pairs.",
+  "milstein_correction": null,
+  "analytic_moments": {
+    "has_analytic_solution": true,
+    "state_dimension": 3,
+    "mean_X": "X_0*np.exp(-sigma**2*t)",
+    "variance_X": "1.0/3.0 + (X_0**2 - 1.0/3.0)*np.exp(-3*sigma**2*t) - X_0**2*np.exp(-2*sigma**2*t)",
+    "mean_Y": "Y_0*np.exp(-sigma**2*t)",
+    "variance_Y": "1.0/3.0 + (Y_0**2 - 1.0/3.0)*np.exp(-3*sigma**2*t) - Y_0**2*np.exp(-2*sigma**2*t)",
+    "mean_Z": "Z_0*np.exp(-sigma**2*t)",
+    "variance_Z": "1.0/3.0 + (Z_0**2 - 1.0/3.0)*np.exp(-3*sigma**2*t) - Z_0**2*np.exp(-2*sigma**2*t)",
+    "values_at_T": {
+      "mean": [
+        0.0,
+        0.0,
+        0.6126263941844161
+      ],
+      "variance": [
+        0.2566915049377587,
+        0.2566915049377587,
+        0.11130589127308299
+      ]
+    },
+    "derivation": "On |X| = 1 the Ito drift is -sigma**2*X and G G^T = sigma**2*(I - X X^T). Generator on phi = X_i: L X_i = -sigma**2 X_i, so E[X_i(t)] = X_i(0) e^{-sigma^2 t}. On phi = X_i^2: L X_i^2 = 2 X_i(-sigma^2 X_i) + sigma^2 (1 - X_i^2) = sigma^2 - 3 sigma^2 X_i^2, so E[X_i^2(t)] = 1/3 + (X_i(0)^2 - 1/3) e^{-3 sigma^2 t}. Consistent with the Legendre spectral identity E[P_l(X.X_0)] = e^{-l(l+1) sigma^2 t / 2} for l = 1, 2. Checked against a 200000-path Stratonovich-Heun Monte Carlo at dt = 1/400: mean (0.0017, 0.0021, 0.6137), variance (0.2563, 0.2559, 0.1112)."
+  },
+  "drift_expression": "Ito-converted drift, component i: -sigma**2*(2.0 - np.sum(X**2, axis=1))*X[:, i]  (equals -sigma**2*X[:, i] on the sphere). This is the Ito drift; the Stratonovich problem itself has ZERO drift.",
+  "diffusion_expression": "G(X) = sigma*(np.eye(3) - X X^T), i.e. G[i, k] = sigma*(delta_ik - X[:, i]*X[:, k]), acting on three independent channels",
+  "diffusion_matrix_expression": "G[i, k] = sigma*(delta_ik - X[:, i]*X[:, k]) for i, k in {0, 1, 2}",
+  "diffusion_derivative_expression": null,
+  "evaluation_thresholds": {
+    "variance_rel_err_max": 0.03,
+    "mean_rel_err_max": 0.01,
+    "near_zero_mean_threshold": 0.01,
+    "num_paths": 200000,
+    "graded_num_paths": 200000,
+    "conv_num_paths": 50000,
+    "seed": 42,
+    "dt": 0.04,
+    "dt0": 0.04,
+    "conv_levels": 3,
+    "ci_mult": 2.0,
+    "stability_check": null,
+    "expected_weak_order": 1.0,
+    "theoretical_order": 0.5
+  },
+  "verification": {
+    "expected_provenance": "analytic_unvalidated",
+    "theoretical_order": 0.5,
+    "moment_ode": {
+      "state": [
+        "m_x",
+        "m_xx",
+        "m_y",
+        "m_yy",
+        "m_z",
+        "m_zz"
+      ],
+      "rhs": [
+        "-sigma**2*m_x",
+        "sigma**2 - 3*sigma**2*m_xx",
+        "-sigma**2*m_y",
+        "sigma**2 - 3*sigma**2*m_yy",
+        "-sigma**2*m_z",
+        "sigma**2 - 3*sigma**2*m_zz"
+      ],
+      "initial": [
+        "X_0",
+        "X_0**2",
+        "Y_0",
+        "Y_0**2",
+        "Z_0",
+        "Z_0**2"
+      ],
+      "closes_exactly": true,
+      "mean_from": "m_z",
+      "variance_from": "m_zz - m_z**2",
+      "mean_X_from": "m_x",
+      "variance_X_from": "m_xx - m_x**2",
+      "mean_Y_from": "m_y",
+      "variance_Y_from": "m_yy - m_y**2",
+      "mean_Z_from": "m_z",
+      "variance_Z_from": "m_zz - m_z**2",
+      "applies_to_component": 2,
+      "applies_to_name": "Z",
+      "note": "Closes exactly because the exact process lives on |X| = 1 almost surely (d|X|^2 = 2 sigma (1 - |X|^2) X.o dW vanishes there), which reduces the Ito drift to -sigma**2 X and G G^T to sigma**2 (I - X X^T). The same hierarchy gives the X1 and X2 marginals exactly: dm_x/dt = -sigma**2 m_x, dm_xx/dt = sigma**2 - 3 sigma**2 m_xx with m_x(0) = 0, m_xx(0) = 0, so mean 0 and variance (1 - e^{-3 sigma^2 T})/3 = 0.25669 for both."
+    },
+    "kolmogorov": null,
+    "kolmogorov_note": "Not needed (moments close exactly) and state dimension 3 exceeds the route's 2-D limit.",
+    "stationary_density": {
+      "ergodic": true,
+      "note": "The invariant law is the uniform measure on S^2 (mean 0, E[X_i^2] = 1/3); at T = 1 the process is far from stationary (e^{-3 sigma^2 T} = 0.23), so this is not a terminal reference. The scalar stationary-density formula does not apply to this 3-D manifold process."
+    },
+    "terminal_law": null,
+    "terminal_law_note": "The terminal law (heat kernel on S^2, a Legendre series in X3) is not one of the kernel's implemented laws. Per grading.json the exact terminal law is NOT admissible as a solver: the contract requires a discretised time-stepping scheme.",
+    "expected_weak_order": 1.0,
+    "expected_strong_order": 0.5,
+    "expected_strong_order_milstein": 1.0,
+    "generator": {
+      "drift": [
+        "-sigma**2*(2.0 - np.sum(X**2, axis=1))*X[:, 0]",
+        "-sigma**2*(2.0 - np.sum(X**2, axis=1))*X[:, 1]",
+        "-sigma**2*(2.0 - np.sum(X**2, axis=1))*X[:, 2]"
+      ],
+      "diffusion_matrix": [
+        [
+          "sigma*(1.0 - X[:, 0]*X[:, 0])",
+          "-sigma*X[:, 0]*X[:, 1]",
+          "-sigma*X[:, 0]*X[:, 2]"
+        ],
+        [
+          "-sigma*X[:, 1]*X[:, 0]",
+          "sigma*(1.0 - X[:, 1]*X[:, 1])",
+          "-sigma*X[:, 1]*X[:, 2]"
+        ],
+        [
+          "-sigma*X[:, 2]*X[:, 0]",
+          "-sigma*X[:, 2]*X[:, 1]",
+          "sigma*(1.0 - X[:, 2]*X[:, 2])"
+        ]
+      ],
+      "note": "Ito generator of the Stratonovich SDE, exact in all of R^3 (Ito correction 0.5*sum_k (dG_k) G_k = -sigma**2 (2 - |X|^2) X). Check: phi = X3 gives L phi = -sigma**2 X3 on the sphere; phi = X1**2 gives sigma**2 - 3 sigma**2 X1**2."
+    },
+    "dynkin_test_functions": [
+      "X[:, 2]",
+      "X[:, 0]**2",
+      "np.tanh(X[:, 0] + X[:, 2])"
+    ],
+    "constraints": [
+      {
+        "name": "finite",
+        "expr": "np.isfinite(X)",
+        "gate": true,
+        "note": "every terminal component must be finite"
+      },
+      {
+        "name": "on_unit_sphere",
+        "expr": "np.abs(np.sqrt(np.sum(X**2, axis=1)) - 1.0) <= 1e-6",
+        "gate": true,
+        "note": "the exact Stratonovich process stays on |X| = 1 and the harness checks every returned terminal state; problem.md states no numerical tolerance, 1e-6 chosen (see ledger R8)"
+      }
+    ],
+    "invariants": [
+      {
+        "name": "finite",
+        "gate": true,
+        "note": "no NaN/Inf in terminal_paths"
+      }
+    ],
+    "structural_facts": {},
+    "note": "Tier A: closed-form means and variances derived from the generator on the invariant sphere, validated for X3 by the exactly closing moment ODE and independently by Monte Carlo. Key traps for solvers: (1) the coefficient is Stratonovich, so a plain Euler-Maruyama on dX = sigma P(X) dW integrates the WRONG (Ito) equation, missing the -sigma**2 X drift - its mean of X3 stays at 1; (2) EM on the Ito form leaves the sphere at O(dt) per step and fails the |X| = 1 gate unless projected; (3) noise is non-commutative, so no strong-order-1 scheme without Levy areas."
+  },
+  "implementation_notes": "Contract: solve_sde(num_paths, dt, T, seed=42) -> dict with terminal_paths (num_paths, 3) in column order (X1, X2, X3), empirical_mean (list of 3 floats), empirical_variance (list of 3 floats, ddof=1). Called once as solve_sde(num_paths=200000, dt=0.04, T=1, seed=42). Use the given dt; Nt = max(1, round(T/dt)), dt = T/Nt (Nt = 25). Seed with np.random.default_rng(seed); numpy and stdlib only; no work at import time outside __main__. A discretised time-stepping scheme is REQUIRED and must be declared and used: do not sample the exact spherical heat-kernel law. Stratonovich interpretation is essential: either a Stratonovich scheme (Heun / midpoint) on dX = sigma P(X) o dW, or an Ito scheme on the converted drift -sigma**2 (2 - |X|^2) X. Every returned terminal state must satisfy |X| = 1 (gated at 1e-6): use a manifold-preserving step (e.g. geodesic / exponential-map step, or renormalise X <- X/|X| after each step, which is a consistent projection scheme). Three independent channels; multi-dimensional Milstein would need Levy areas (non-commutative noise).",
+  "requirements": [
+    {
+      "id": "R1",
+      "kind": "equation",
+      "quote": "dX = sigma ( I - X X^T ) o dW",
+      "status": "mapped",
+      "spec_path": "equation, verification.generator, drift_expression, diffusion_expression"
+    },
+    {
+      "id": "R2",
+      "kind": "initial_condition",
+      "quote": "X(0) = (0, 0, 1)",
+      "status": "mapped",
+      "spec_path": "parameters.X_0, parameters.Y_0, parameters.Z_0, initial_condition"
+    },
+    {
+      "id": "R3",
+      "kind": "parameter",
+      "quote": "with sigma = 0.7",
+      "status": "mapped",
+      "spec_path": "parameters.sigma"
+    },
+    {
+      "id": "R4",
+      "kind": "equation",
+      "quote": "driven by **three independent** Brownian motions\nW = (W1, W2, W3)",
+      "status": "mapped",
+      "spec_path": "noise_dimension, verification.generator.diffusion_matrix"
+    },
+    {
+      "id": "R5",
+      "kind": "domain",
+      "quote": "over the time interval [0, 1]",
+      "status": "mapped",
+      "spec_path": "time_interval"
+    },
+    {
+      "id": "R6",
+      "kind": "other",
+      "quote": "The state is (X1, X2, X3), in\nthat order.",
+      "status": "mapped",
+      "spec_path": "state_dimension, initial_condition.value, implementation_notes"
+    },
+    {
+      "id": "R7",
+      "kind": "equation",
+      "quote": "the coefficient above is a Stratonovich coefficient, not an Ito one.",
+      "status": "mapped",
+      "spec_path": "calculus, drift_expression, verification.generator.drift, verification.moment_ode"
+    },
+    {
+      "id": "R8",
+      "kind": "evaluation",
+      "quote": "The harness checks that\nevery returned terminal state satisfies |X| = 1.",
+      "status": "ambiguous",
+      "spec_path": "verification.constraints",
+      "note": "problem.md states the check but no numerical tolerance for |X| = 1. Encoded as a gated constraint |(|X| - 1)| <= 1e-6 on every terminal path: a projection or geodesic scheme reaches ~1e-15, while an unprojected Euler/Heun step drifts off the sphere by O(dt) and is a real defect. If the harness tolerance is looser this gate is stricter than needed, never looser than any sensible choice."
+    },
+    {
+      "id": "R9",
+      "kind": "evaluation",
+      "quote": "Compute the empirical means and variances of X1(T), X2(T) and X3(T) at T = 1",
+      "status": "ambiguous",
+      "spec_path": "analytic_moments, time_interval.T",
+      "note": "Closed-form means and variances are carried per component as analytic_moments.mean_X/variance_X/mean_Y/variance_Y/mean_Z/variance_Z (the 2-D template's naming extended to 3-D; spec-vocabulary does not state the 3-D key names). They are derived from the generator on the invariant sphere and Monte-Carlo checked, and verification.moment_ode reproduces the X3 marginal exactly, but check-spec only pairs a scalar mean_expression/variance_expression with moment_ode, so the reference check reports 'unavailable' and Tier A here rests on derivation (expected_provenance analytic_unvalidated). A scalar mean_expression was deliberately NOT added, because on a 3-component state it could be read as the component-0 reference."
+    },
+    {
+      "id": "R10",
+      "kind": "evaluation",
+      "quote": "solve_sde(num_paths=200000, dt=0.04, T=1, seed=42)",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.num_paths, evaluation_thresholds.graded_num_paths, evaluation_thresholds.dt, evaluation_thresholds.seed"
+    },
+    {
+      "id": "R11",
+      "kind": "method",
+      "quote": "Use the `dt` you are given (do not hardcode a different step).",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.dt, implementation_notes"
+    },
+    {
+      "id": "R12",
+      "kind": "evaluation",
+      "quote": "`terminal_paths`: 2-D numpy array of shape `(num_paths, 3)`",
+      "status": "mapped",
+      "spec_path": "state_dimension, implementation_notes"
+    },
+    {
+      "id": "R13",
+      "kind": "evaluation",
+      "quote": "`empirical_variance`: list of floats, one per component (use `ddof=1`)",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R14",
+      "kind": "method",
+      "quote": "Seed all randomness with `np.random.default_rng(seed)` (not `np.random.seed`).",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.seed, implementation_notes"
+    },
+    {
+      "id": "R15",
+      "kind": "method",
+      "quote": "Round the step count: `Nt = max(1, round(T / dt))`, then `dt = T / Nt`.",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R16",
+      "kind": "method",
+      "quote": "Keep `solve_sde` importable \u2014 no work at module load outside `if __name__ == \"__main__\"`.",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R17",
+      "kind": "method",
+      "quote": "Use the Python standard library and numpy only.",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R18",
+      "kind": "evaluation",
+      "quote": "variance relative error < 3%",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.variance_rel_err_max"
+    },
+    {
+      "id": "R19",
+      "kind": "evaluation",
+      "quote": "unless the exact mean is within 0.01 of zero \u2014 mean relative error < 1%",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.mean_rel_err_max, evaluation_thresholds.near_zero_mean_threshold"
+    },
+    {
+      "id": "R20",
+      "kind": "method",
+      "quote": "A discretised time-stepping scheme is required.",
+      "status": "mapped",
+      "spec_path": "implementation_notes, verification.terminal_law_note"
+    },
+    {
+      "id": "R21",
+      "kind": "method",
+      "quote": "sampling it directly is not what this problem measures: declare the scheme you step with, and step with it.",
+      "status": "mapped",
+      "spec_path": "implementation_notes, verification.terminal_law_note"
+    }
+  ]
+}

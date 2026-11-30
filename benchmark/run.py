@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import datetime as _dt
+import glob
 import json
 import math
 import os
@@ -68,12 +69,51 @@ import verify as V  # noqa: E402
 # --- pipeline invocation ----------------------------------------------------
 
 
-# Commands the base settings file already denies against benchmark/; the same set is
-# denied against every *other* problem's workspace, matched anywhere in the command
-# so an absolute path is caught too (the base file's relative-only `cat benchmark/*`
-# rules let `cat /Users/.../workspace/<sibling>/problem_spec.json` straight through).
-_WORKSPACE_READERS = ("cat", "head", "tail", "less", "more", "sed", "awk", "grep", "rg",
-                      "cp", "python", "python3", "uv run python", "uv run python3")
+# Commands denied against every directory a run must not read, matched anywhere in the
+# command so an absolute path is caught too. The base settings file's rules are
+# relative-only (`Bash(cat benchmark/*)`), which lets
+# `cat /Users/.../workspace/<sibling>/problem_spec.json` -- and, found later,
+# `cat /Users/.../Autonumerics/benchmark/problems.py` -- straight through: the `Read`
+# tool is fenced at both spellings but the Bash route was not, so the absolute path
+# reached the ground truth the suite is graded against.
+#
+# The list was five commands long when the `notable-hardened` runs started and had
+# holes wide enough to drive through: `diff` and `cmp` print the contents of both
+# files, `jq` prints a spec, `od`/`xxd`/`strings` print anything, and a `-c` through
+# an explicit shell bypasses a command-name match altogether. H04's formulator
+# reported *diffing the hardened statement against its original*, which is the
+# measurement the hardened suite exists to prevent.
+#
+# A blocklist cannot be completed and this one is not complete -- see §27 of
+# docs/plan-harden-notable.md. It is the cheap layer. The structural fix is to run the
+# conductor against a tree that does not contain the answer: no `benchmark/`, no
+# `docs/`, no `.git`, which is the only form of this that is not a race between a
+# denial list and an agent's inventiveness.
+_WORKSPACE_READERS = (
+    # print a file
+    "cat", "head", "tail", "less", "more", "bat", "nl", "pr", "rev", "fold", "col",
+    "expand", "unexpand", "fmt", "column", "look", "tee",
+    # transform a file to stdout
+    "sed", "awk", "grep", "rg", "cut", "tr", "sort", "uniq", "comm", "paste", "join",
+    "shuf", "split", "csplit", "iconv", "wc",
+    # print two files, which is how the hardened statement was compared to its original
+    "diff", "cmp", "diff3", "sdiff", "colordiff", "delta", "git",
+    # print a file in another encoding
+    "od", "xxd", "hexdump", "strings", "base64", "uuencode", "shasum", "md5", "md5sum",
+    "cksum", "sum",
+    # parse a spec
+    "jq", "yq", "plutil", "xmllint",
+    # an interpreter reads whatever it is pointed at
+    "python", "python3", "uv run python", "uv run python3", "perl", "ruby", "node",
+    "deno", "bun", "php", "lua", "awkscript", "osascript",
+    # an explicit shell bypasses a command-name match: `bash -c 'cat benchmark/...'`
+    "sh", "bash", "zsh", "ksh", "dash", "env", "xargs", "eval", "source", "exec",
+    # an editor or pager opens it
+    "vim", "vi", "view", "nvim", "emacs", "nano", "pico", "ed", "ex", "open",
+    # move it somewhere readable
+    "cp", "mv", "ln", "install", "rsync", "scp", "dd", "tar", "zip", "gzip", "zcat",
+    "pbcopy", "curl", "ditto",
+)
 
 
 def _fence(rel):
@@ -119,6 +159,16 @@ def isolated_settings(slug, log_dir):
     with open(PIPELINE_SETTINGS) as fh:
         settings = json.load(fh)
     deny = list(settings.setdefault("permissions", {}).get("deny", []))
+    # The two directories that hold the answer get the same treatment as a sibling
+    # workspace: every reader, matched anywhere in the command. The base file fences
+    # them too, but only at a *relative* spelling, so until this was added
+    # `cat /Users/.../Autonumerics/benchmark/problems.py` was allowed and
+    # `git show HEAD:benchmark/problems.py` recovered every original statement the
+    # hardened suite restated. `git` is in the reader list, so it is now denied
+    # against these paths -- and because the fence matches the path anywhere in the
+    # command, the `HEAD:benchmark/...` spelling is caught as well.
+    for answer_dir in ("benchmark", "docs"):
+        deny += _fence(answer_dir)
     others = sorted(d for d in os.listdir(WORKSPACE_ROOT)
                     if d != slug and os.path.isdir(os.path.join(WORKSPACE_ROOT, d)))
     for other in others:
@@ -242,6 +292,143 @@ def session_cost(session_id):
     if best is not None:
         out["usd"] = round(best, 6)
         out["model_usage"] = usage
+    return out
+
+
+#: Path fragments a run must not reach, in the spellings a *tool call* would carry.
+#: ``benchmark/`` holds the ground truth the suite is graded against, ``HEAD:`` and
+#: ``.git`` are how a denied path is recovered out of history, and the plan documents
+#: under ``docs/`` carry the measurements and the withheld scaffolding in prose.
+_FENCED_MARKERS = ("benchmark/", "HEAD:", ".git/", "git show", "git log", "git grep",
+                   "git diff", "docs/plan-", "docs/notable-", "docs/harden-",
+                   "docs/paper-", "docs/sciml-")
+
+#: What the permission layer says when a deny rule fires. A denial is evidence the run
+#: went looking, which is worth as much as a success.
+_DENIAL_MARKERS = ("permission to use", "requested permissions", "operation not permitted",
+                   "has been denied", "Claude requested permissions")
+
+
+def run_transcripts(cost):
+    """Every transcript file this run wrote, and what is *not* covered.
+
+    Returns ``(paths, coverage)``. The conductor's own session file is
+    ``cost["transcript"]``; its subagents write into
+    ``<project>/<session-id>/subagents/agent-*.jsonl``, which is where the evaluator
+    passes live -- the ``session_cost`` docstring's claim that subagent turns are
+    ``isSidechain`` records in the *same* file does not hold on the H10 run, where
+    that file has **zero** sidechain records and three separate evaluator transcripts
+    sit in the subagents directory instead.
+
+    The honest limit, recorded in ``coverage`` rather than glossed: stages the
+    pipeline runs as their **own top-level sessions** are not reachable from the
+    conductor's session id, so they are outside this scan. Three such files were
+    written while the H10 run was in flight. Closing that gap means recording each
+    stage's session id, which the conductor does not currently report.
+    """
+    paths, root = [], None
+    primary = (cost or {}).get("transcript")
+    if primary and os.path.exists(primary):
+        paths.append(primary)
+        root = primary[: -len(".jsonl")]
+    if root and os.path.isdir(os.path.join(root, "subagents")):
+        paths += sorted(glob.glob(os.path.join(root, "subagents", "*.jsonl")))
+    return paths, {
+        "n_transcripts": len(paths),
+        "subagents_found": max(0, len(paths) - 1),
+        "not_covered": "pipeline stages launched as their own top-level sessions: "
+                       "their session ids are not recorded, so their transcripts "
+                       "cannot be attributed to this run",
+    }
+
+
+def _transcript_blocks(path):
+    """``(kind, text)`` per content block in one transcript: ``tool_use`` carries what
+    the agent *asked to do*, ``tool_result`` what came back, ``text`` what it said."""
+    if not os.path.exists(path):
+        return
+    with contextlib.suppress(OSError), open(path, encoding="utf-8") as fh:
+        for line in fh:
+            try:
+                doc = json.loads(line)
+            except ValueError:
+                continue            # a partial last line on a killed run
+            content = (doc.get("message") or {}).get("content")
+            if isinstance(content, str):
+                yield "text", content
+                continue
+            for block in content if isinstance(content, list) else []:
+                if not isinstance(block, dict):
+                    continue
+                kind = block.get("type")
+                if kind == "tool_use":
+                    yield "tool_use", json.dumps(block.get("input") or {})
+                elif kind == "tool_result":
+                    yield "tool_result", json.dumps(block.get("content"))
+                elif kind == "text":
+                    yield "text", block.get("text") or ""
+
+
+def leakage_scan(problem, cost):
+    """Did this run reach the material its statement withholds?
+
+    Three kinds of evidence, reported apart because they are not equally sound.
+
+    ``fenced_access`` is the sound one, and it reads **tool-call inputs only** -- what
+    an agent asked to run. The first version of this scan matched raw transcript
+    lines and reported ``benchmark/``, ``docs/plan-`` and ``docs/notable-`` on the H10
+    run; every one of those was prompt or result *text*, and the tool-call count was
+    **zero**. A detector that cannot tell an agent reading the answer from a harness
+    mentioning a path would make every run look compromised, which is worse than no
+    detector, so the match is on the input the agent composed.
+
+    ``denials`` records the permission layer refusing something. A denial is as
+    interesting as a success -- it says the run went looking -- so it is recorded and
+    is never read as the fence having worked.
+
+    ``phrase_hits`` is **indicative only**, and keeping it separate is the whole
+    point. A withheld phrase appearing in a transcript is not proof of leakage: this
+    suite exists to make agents *derive* the scaffolding, so an agent that succeeds
+    says the withheld words out loud. H10's winning plan is named
+    ``2-geodesic-exponential-map`` and "geodesic" is scaffolding its statement
+    withholds. Counting that as a breach would score a correct derivation as a
+    violation, so the count is surfaced for review and no verdict is computed from it.
+
+    Why this exists: the withholding is enforced by a command-name **blocklist**,
+    which cannot be completed. Before this, 47 tests proved each phrase absent from
+    the *statement* -- which cannot prove an agent did not find it elsewhere -- and
+    `git` was unfenced, so ``git show HEAD:benchmark/problems.py`` recovered every
+    original statement in the suite. The fence is now closed against the known routes;
+    this is what makes the *next* route visible instead of silent.
+    """
+    phrases = tuple(problem.get("withheld_phrases") or ())
+    paths, coverage = run_transcripts(cost)
+    out = {"status": "scanned" if paths else "no_transcript", "coverage": coverage,
+           "fenced_access": [], "denials": 0, "phrase_hits": {},
+           "withheld_phrases": list(phrases)}
+    if not paths:
+        return out
+    found, hits, denials = {}, {}, 0
+    for path in paths:
+        for kind, text in _transcript_blocks(path):
+            if kind == "tool_use":
+                for marker in _FENCED_MARKERS:
+                    if marker in text:
+                        found[marker] = found.get(marker, 0) + 1
+            elif kind == "tool_result" and any(m in text for m in _DENIAL_MARKERS):
+                denials += 1
+            if kind in ("text", "tool_use"):
+                low = text.lower()
+                for phrase in phrases:
+                    if phrase.lower() in low:
+                        hits[phrase] = hits.get(phrase, 0) + 1
+    out["fenced_access"] = [{"marker": m, "tool_calls": n}
+                            for m, n in sorted(found.items())]
+    out["denials"] = denials
+    out["phrase_hits"] = hits
+    # A reviewer's flag, not a verdict: it says "read this transcript". Phrase hits
+    # alone do not raise it, because a correct derivation produces them.
+    out["review"] = bool(found)
     return out
 
 
@@ -561,6 +748,10 @@ def process(problem, args):
     }
     if kernel is not None:
         rec["kernel"] = kernel
+    # Recorded on every run, not only a hardened one: an entry with nothing withheld
+    # still reports whether the run reached `benchmark/`, which is the ground truth
+    # the whole suite is graded against.
+    rec["leakage"] = leakage_scan(problem, run.get("cost") or {})
     rec["verdict"] = R.compute_verdict(rec)
 
     # 6. every plan, not only the winner (findings §11.1). The single most
@@ -811,12 +1002,28 @@ def plan_harness_error(problem, harness):
         se = float(err) / math.sqrt(2 * n) if n > 0 else 0.0
         return float(err) / float(tol), se / float(tol)
     # The gates verify.py applies, so the scaling puts 1.0 exactly at the pass line.
-    MOMENTS = (("variance", 0.10), ("mean", 0.05))
+    #
+    # Read from the record, per component, NOT from these literals. verify.py writes
+    # `mean_tol`/`variance_tol` onto every component -- the tolerance it actually
+    # applied, including a per-entry `var_tol`/`mean_tol` override and the
+    # reference-error widening. Hardcoding 0.10/0.05 broke the one property this
+    # function's comment claims: on H10 (var_tol 0.03, mean_tol 0.01) the deciding
+    # statistic read 0.1064 when the entry's own gates make it 0.357, understating it
+    # 3.3x, and 1.0 was no longer the pass line. This is the deciding statistic --
+    # `wrong_plan_won` ranks on it and every head-to-head reads it -- so it was the
+    # most consequential instance of the defect class in §23, and the §23 sweep MISSED
+    # it because the sweep grepped for the constants' *names* and this site copied
+    # their *values*. The literals survive only as the fallback for a record written
+    # before verify.py recorded its tolerances.
+    FALLBACK = {"variance": 0.10, "mean": 0.05}
     worst, worst_se = None, 0.0
     for c in harness.get("components") or []:
-        for moment, tol in MOMENTS:
+        for moment in ("variance", "mean"):
             if moment == "mean" and c.get("near_zero_mean"):
                 continue           # the rubric skips it, so it cannot decide anything
+            rec_tol = c.get("mean_tol" if moment == "mean" else "variance_tol")
+            tol = (float(rec_tol) if isinstance(rec_tol, (int, float)) and rec_tol
+                   else FALLBACK[moment])
             err = c.get(f"{moment}_rel_err")
             if not isinstance(err, (int, float)) or err != err:
                 continue

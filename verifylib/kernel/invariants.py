@@ -672,16 +672,64 @@ def _martingale_process(entry, ctx, X):
 
 
 def _estimator_stability(entry, ctx):
+    """``(status, scatter)``: the Monte Carlo error of the mean, in units of the
+    sample's own spread, for the worst component.
+
+    The registry calls this "batch-means scatter confirms ``num_paths`` has settled",
+    and until the H10 run it did not measure that. It measured
+    ``se / abs(mean(component 0))`` -- a *relative* standard error, with two defects
+    the two lines below fix together:
+
+    **It divided by the mean.** H10's first component is Brownian motion on the sphere
+    and has mean exactly 0 by symmetry, so the denominator was sampling noise and the
+    ratio was meaningless: all three plans came back at **11.9 / 5.7 / 6.8 against a
+    bar of 1e-2**, and no correct solver could ever have passed. The ``+ 1e-14``
+    prevented a ZeroDivisionError and did nothing about the blow-up. Five SDE entries
+    have a near-zero mean on component 0 -- ``sde_bm_standard``, ``sde_ou_stiff``,
+    ``sde_log_heston_feller_violated``, ``sde_quintic_random_ic`` and H10, four of them
+    in the main suite -- so on any of them a declared ``estimator_stability`` capped
+    the kernel score at 5 for reasons no solver could act on, indistinguishably in the
+    record from a genuinely unstable estimator. H10's formulator, offered no component
+    selector and no absolute form, **deleted the invariant** to get past it.
+
+    **It was pinned to component 0.** Nothing made component 0 the informative one; it
+    was simply the first.
+
+    Scaling by the standard deviation instead is well defined whatever the mean is, and
+    it is the quantity the description already claims: for an iid sample the ratio is
+    ``1 / sqrt(num_paths)`` regardless of the law, so the 1e-2 default reads directly
+    as "at least 10^4 paths", and batches that are correlated or heterogeneous -- an
+    actually unstable estimator -- push it above that floor. Taking the worst component
+    removes the pinning without a spec change and without anywhere to mis-point it.
+
+    Note that the statistic's *scale* moves by ``abs(mean) / std`` per component, so a
+    tightly concentrated process reports a larger number than it used to against the
+    same bar. That is the intended direction -- the old number was small there because
+    it was dividing by a large mean, not because the estimator had settled.
+    """
     X = ctx.paths()
     if X is None:
         return "not_reported", None
-    flat = np.asarray(X, dtype=float).reshape(len(X), -1)[:, 0]
+    paths = np.asarray(X, dtype=float).reshape(len(X), -1)
     n = int(entry.get("n_batches", 20))
-    if len(flat) < 2 * n:
+    if len(paths) < 2 * n:
         return "not_reported", None
-    means = np.array([float(np.mean(b)) for b in np.array_split(flat, n)])
-    scatter = float(np.std(means, ddof=1) / np.sqrt(n) / (abs(float(np.mean(flat))) + 1e-14))
-    return _within(scatter, _tol(entry)), scatter
+    worst = None
+    for col in range(paths.shape[1]):
+        flat = paths[:, col]
+        spread = float(np.std(flat, ddof=1))
+        if not np.isfinite(spread) or spread <= 0.0:
+            # A component that does not vary carries no sampling noise to measure, so
+            # there is no settling to confirm -- and dividing by its spread would
+            # manufacture exactly the blow-up the mean used to. Skipped, not failed.
+            continue
+        means = np.array([float(np.mean(b)) for b in np.array_split(flat, n)])
+        scatter = float(np.std(means, ddof=1) / np.sqrt(n) / spread)
+        if np.isfinite(scatter) and (worst is None or scatter > worst):
+            worst = scatter
+    if worst is None:
+        return "not_reported", None
+    return _within(worst, _tol(entry)), worst
 
 
 _EVALUATORS = {

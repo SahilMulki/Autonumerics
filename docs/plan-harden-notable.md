@@ -2710,6 +2710,8 @@ ranked against the suite default rather than against itself.
 | 4 | `setup.py` `exact_law_admissible` | same, one layer down: `grading.json` contradicted the brief beside it | the same test |
 | 5 | `_both_ways` in the validator | labelled `["X", "Y"]`, so a 3-D state's Z moments were silently dropped | authoring H10 |
 | 6 | `stationary_moments` as a `partial` | the vacuity table reads it as a mapping; a callable raised `TypeError` | running the validator |
+| 7 | `plan_harness_error` | hardcoded `0.10`/`0.05` as literals; understated the deciding statistic 3.3x on H10 | H10's baseline disagreeing with its own record (§25) |
+| 8 | `_estimator_stability` | normalises by the mean of a hardcoded component 0; unpassable where that mean is zero | the H10 pipeline run (§26) |
 
 Every one surfaced from **running or staging the apparatus, not from reading it** — which
 is the finding, because all six were visible in the source the whole time.
@@ -2778,6 +2780,37 @@ the entry is 2-D — but it is the identical trap, three lines of throwaway vali
 away from silently checking two thirds of a 3-D entry. Given an `assert mc_d == 2` that
 stops the validator rather than generalising code that has no reason to generalise.
 
+**(F) `_estimator_stability` divides by a hardcoded component's mean.** Found by the H10
+pipeline run, not by the sweep, because it is a cousin of the class rather than a member:
+the hardcoded value is not a *gate* but a *choice of which component carries the
+information*.
+
+```python
+flat = np.asarray(X, dtype=float).reshape(len(X), -1)[:, 0]        # component 0, always
+scatter = np.std(means, ddof=1) / np.sqrt(n) / (abs(np.mean(flat)) + 1e-14)
+```
+
+The statistic is a *relative* batch scatter, so it divides by the component's own mean.
+H10's first component has mean exactly 0 by symmetry, so the denominator is sampling noise
+and the ratio is meaningless: all three plans scored **drift 11.9 / 5.7 / 6.8 against a bar
+of 1e-2**, and no correct solver could ever pass. The `+ 1e-14` prevents a division error
+and does nothing about the blow-up. There is no component selector and no absolute form, so
+the only remedy available to the formulator was to **delete the invariant** — which it did,
+silently removing a real check in order to get past a broken one.
+
+Measured blast radius: **5 SDE entries have a near-zero mean on component 0** — `S05`
+`sde_bm_standard`, `S13` `sde_ou_stiff`, `S16` `sde_log_heston_feller_violated`, `S18`
+`sde_quintic_random_ic` and `H10`. Four are in the main suite. On any of them a declared
+`estimator_stability` is unpassable, capping the kernel score at 5 with no correct solver
+able to do anything about it. It is a non-gate invariant, so it fails nothing — it just
+makes every correct solver look broken, and a score-5 ceiling of this origin is
+indistinguishable in the record from a genuinely unstable estimator.
+
+Two fixes, neither applied: give the invariant a component selector (and let a spec point
+it at an informative component), or make it absolute — scale the batch scatter by the
+*standard deviation* rather than the mean, which is well defined whatever the mean is. The
+second is better, because it needs no spec change and cannot be mis-pointed.
+
 ### What holds this closed
 
 `benchmark/tests/test_declared_gates_are_read.py` (6 tests) pins the class
@@ -2791,3 +2824,454 @@ The honest limit: this stops these consumers regressing and it catches a *new* c
 only if someone thinks to add it here. The structural fix — gates reaching consumers as
 a resolved object on the problem rather than as a constant each one re-reads — is not
 done, and is the right shape for the next change in this area.
+
+## 24. H04's first hardened-suite run: a timeout, and a laundering defect (2026-11-30)
+
+The first pipeline run on `notable-hardened` was H04, picked because it was the only
+entry with a measured pipeline win at the parameters it ships with. It **timed out** at
+`--timeout 2400` with `verdict: RUN_ERROR`, and the investigation produced one
+measurement, one correction and one defect.
+
+### What happened: the front end ate the budget
+
+| phase | wall | note |
+|---|---|---|
+| formulator | **717 s** | longer than N04's *entire* v5 run (574 s) |
+| plan-creator | **874 s** | 3 plans |
+| solvers | ~250 s | plan 3 re-wrote its solver at 01:03:33, mid-iteration |
+| evaluators | — | the three `evaluation.json` landed **27–71 s after the kill** |
+
+The front end alone consumed **1591 s, 66% of the budget**. The conductor was roughly a
+minute from finishing the evaluation phase when the wall clock killed it; the evaluator
+subprocesses outlived the kill and wrote their results anyway. STATE.md's last write was
+00:54:18, so the record shows all three plans in `await_solver` at iter 1 — which is
+STATE.md being stale, not the pipeline being stuck.
+
+This is not a bug. The hardened statement withholds the problem's name and structure, and
+the formulator **derived the structure itself** — the three plan names
+(`1-geodesic-sphere-weak2`, `2-projected-em-sphere`, `3-levy-free-milstein-reflected`)
+show it found the Wright–Fisher → sphere embedding `y = sqrt(x)` unaided. Hint removal
+cost 2.8× the front-end time, which is the axis working as designed and surfacing as a
+wall-clock overrun. **`--timeout 2400` is calibrated for the un-hardened suite and is too
+small for this one.**
+
+### The measurement, with a correction to how it was first reported
+
+`harness_error` for an SDE with both moments and functionals is the worst of **both**,
+each over its own gate (`run.harness_error_metric`: "worst moment or functional error /
+its gate"). A first pass at these numbers read the functionals only and returned early,
+understating the baseline. Recomputed with `run.plan_harness_error` itself:
+
+| | reps | median |
+|---|---|---|
+| baseline, original statement (§18) | 0.9840 / 0.3122 / 0.1961 | **0.3122** |
+| baseline, hardened statement | 0.0488 / 0.0620 / 0.2874 | **0.0620** |
+| pipeline, §18 (original statement) | — | 0.047 |
+| pipeline, hardened (PARTIAL run) | 0.0410 / 0.0533 / unverified | 0.0410 |
+
+So: **hint removal made the one-shot 5.0× more accurate** (0.3122 → 0.0620), not harder.
+On the original statement the pipeline won 6.6× (0.3122 vs 0.047). On the hardened
+statement the gap is 0.0620 vs 0.0410 — 1.5×, and the deciding statistic's margin is
+**0.040**, so the difference is *inside the noise*: a tie.
+
+The most likely mechanism is **anchoring**: the original statement's hints steered the
+model onto a worse scheme than it picks unaided. The consequence for §19 is serious —
+hint removal is not monotonic, and on this entry it did not harden the problem, it
+hardened the *pipeline's advantage away* by improving the baseline. The axis cannot be
+assumed to move in the direction its name implies.
+
+Three caveats bound this. The pipeline run is **partial**: plan 3 is UNVERIFIED (its
+solver drifted after scoring, F6), no ranking or compare step ran, and the winner was a
+`fallback` pick among three tied plans (`best_plan_tied: true`). The pool's measured
+width is only 1.3× over two plans. And the run's cost was never recorded, because the
+kill preempted cost extraction. **No head-to-head may be read from this run**; it must be
+re-run with a larger timeout.
+
+### The defect: `--skip-run` launders a timed-out run into a verdict
+
+Re-grading the workspace with `--skip-run` to recover the per-plan block rewrote the run
+block itself:
+
+```
+status:       "timeout"  ->  "completed"
+timed_out:    true       ->  false
+returncode:   null       ->  0
+wall_seconds: 2400.0     ->  null
+verdict:      RUN_ERROR  ->  UNDERCLAIM
+```
+
+A free re-grade upgraded a run that never finished into a countable verdict. `--skip-run`
+is documented as "re-verify + re-report without spending anything", and having no run to
+report is fine — but writing `status: "completed", returncode: 0, timed_out: false` is a
+statement about something that did not happen.
+
+The protection that was supposed to prevent this does not work. `run.py:519` sets
+`graded_incomplete = True` with the comment "`graded_incomplete` is what a table filters
+on" — and **nothing reads it.** A grep across `benchmark/` outside tests returns only the
+write and its own comment. The single thing that actually kept the partial run out of the
+tally was `run.status == "timeout"`, which is exactly the field `--skip-run` overwrites.
+
+This is the §23 defect class again in a new place: **a field declared as the safeguard,
+consumed by nobody.** §23 swept the per-entry *gate* declarations; record fields have no
+equivalent sweep, and `test_spec_field_coverage`'s criterion 11 covers spec fields only.
+
+H04's record has been restored by hand — the original timed-out run block and
+`RUN_ERROR`, with the recovered `harness_by_plan` kept and `regraded_after_timeout: true`
+recording that the two halves have different provenance. The fix is not applied: either
+`--skip-run` must preserve the prior run block, or the verdict must consult
+`graded_incomplete`. The second is better, because it closes the hole for every path that
+writes a partial record, not just this one.
+
+## 25. Why the formulator took 12 minutes — and three findings it exposed (2026-11-30)
+
+The 728 s is one `Agent` call: the formulator subagent, dispatched at +19.3 s and
+returning at +747.5 s. Its hand-back carries `<tools-used-before-summary>`, so it was
+**compacted mid-run** — it exhausted its context. What it spent the time on, from its own
+report:
+
+- derived the exact terminal moments and checked them **three independent ways** (closed
+  form, a matrix exponential of the degree-4 hierarchy, and integrating the moment ODE),
+  agreeing to ~3e-17, then confirmed the long-time limit against Dirichlet(½,½,½);
+- **discovered and numerically verified** the transform `y_k = sqrt(x_k)`, which turns the
+  system into Brownian motion on the unit sphere, `dy = -y/4 dt + ½(I - y yᵀ) dW`;
+- ran a 50 000-path resolvability study on every graded quantity (the covariance is
+  tightest, 3.1% against its 10% gate);
+- wrote a machine-readable Dynkin generator and checked it reproduces `a` to 8e-17;
+- tested `check-spec` on **scratch copies**, including a deliberately-wrong-variance
+  negative control, to establish the checker was real;
+- mapped a **31-entry requirement ledger**, 27 mapped / 4 ambiguous / 0 dropped, with a
+  reasoned disposition for each ambiguous one.
+
+That is the answer: **it re-derived from scratch everything the original statement handed
+it for free.** The un-hardened N04 brief states "closed triangular linear ODE …
+Dirichlet(1/2,1/2,1/2)"; the hardened one does not, so the formulator had to earn both
+facts. Hint removal is doing exactly what §19 designed it to do, and the bill arrives as
+wall clock rather than as accuracy. This is also why the *baseline* improved (§24): the
+one-shot has no formulator stage to pay this cost in, and the hints it loses were
+anchoring it.
+
+### Finding 1: the withholding is enforced by a blocklist, and the blocklist has holes
+
+The formulator's own report: *"A diff of the two problem statements did show me its
+removed sentence ('closed triangular linear ODE… Dirichlet(1/2,1/2,1/2)'). I had already
+derived both facts at that point."*
+
+The generated settings carry **1775 deny rules** and they are not careless — `Read` is
+denied on the twin's workspace, on `benchmark/**` and on `docs/**`, and for the twin path
+specifically `cat`, `head`, `tail`, `less`, `more`, `sed`, `awk`, `grep`, `rg`, `cp`,
+`python`, `python3` and `uv run python` are all denied. But the list is a **blocklist of
+command names**, and it does not include `diff`, `cmp`, `jq`, `od`, `strings`, `wc`,
+`paste`, `join` — and **`git` is not fenced at all, anywhere**, so `git show
+HEAD:benchmark/problems.py` recovers every original statement in the suite regardless of
+the `Read(./benchmark/**)` deny.
+
+This is a validity gap for the whole hardened suite, and it is *my* gap: the 47 tests in
+`test_notable_hardened_suite.py` prove each withheld phrase is absent **from the
+statement**, which is necessary and nowhere near sufficient. They cannot prove the agent
+is unable to find it somewhere else in the repository.
+
+On this run it probably changed nothing — the formulator says it had already derived both
+facts, and the timings corroborate that (the diff would have been cheap; the 12 minutes
+went on derivation). But "probably changed nothing" is not a property a benchmark can
+rest on, and it is unverifiable from the record. The fix is to stop enumerating commands:
+either run the conductor with the twin's workspace absent from the tree, or allowlist
+rather than blocklist. The second is the real fix; the first is one line and available
+immediately.
+
+### Finding 2: `plan_harness_error` hardcoded the gates — the fifth instance, and the worst
+
+H10's baseline measured 0.1064 against declared gates of `var_tol = 0.03`,
+`mean_tol = 0.01`. The record showed the *applied* tolerances were the declared ones, so
+the number was inconsistent with its own inputs: `0.01064 / 0.10 = 0.1064` gave it away.
+
+```python
+# The gates verify.py applies, so the scaling puts 1.0 exactly at the pass line.
+MOMENTS = (("variance", 0.10), ("mean", 0.05))
+```
+
+`run.plan_harness_error` is **the deciding statistic** — `wrong_plan_won` ranks on it and
+every head-to-head reads it — and it hardcoded the global gates as literals. On H10 it
+understated the statistic **3.3×** (0.1064 against a true 0.357) and moved the pass line
+off 1.0, exactly the property its own comment claims. On H03 (2%/1%) it would understate
+5×.
+
+**The §23 sweep missed this because the sweep grepped for the constants' *names* and this
+site copied their *values*.** That is a methodological flaw in my own sweep, not bad luck:
+a hardcoded duplicate of a constant is invisible to a search for the constant.
+`test_declared_gates_are_read.py` now has two more tests — one pinning the statistic
+against H10's declared gates and asserting 1.0 is the pass line, and one that fails if
+`run.py` or `rank_study.py` pairs `"variance"` with `0.1` or `"mean"` with `0.05` without
+also reading the recorded tolerance. 789 benchmark tests pass; no frozen pin moves,
+because no entry in any frozen record declares a moment-gate override.
+
+### Finding 3: H04's score ceiling of 9 was self-inflicted, not a kernel gap
+
+The formulator reported that every plan would be capped at 9 with provenance
+`analytic_unvalidated`, blamed "a gap in the kernel's reference check", and handed the
+conductor a *"Decision for you"* recommending a kernel change — that `check-spec` pairs
+only the 1-D `mean_expression` / `variance_expression` with the moment ODE and not the
+documented 2-D `mean_X` / `variance_X` keys.
+
+**That diagnosis is wrong.** `reference._moment_observables` already pairs per-component
+keys:
+
+```python
+for comp in ("X", "Y", "Z"):
+    add(f"{kind}_{comp}", mo.get(f"{kind}_{comp}_from"),
+        am.get(f"{kind}_{comp}") or am.get(f"{kind}_{comp}_expression"))
+```
+
+The capability exists. It keys on the moment ODE declaring `mean_X_from` /
+`variance_X_from`, and the staged spec declares only the 1-D `mean_from` /
+`variance_from` while `analytic_moments` carries `mean_X`, `mean_Y`, `variance_X`,
+`variance_Y`. Nothing pairs, so the outcome is `unavailable` → tier `A_unavailable` →
+ceiling 9. A one-line spec change would have unlocked `analytic` and a 10.
+
+The real defect is upstream of both: `mean_X_from` and `variance_X_from` appear **nowhere
+the formulator can read** — only in `verifylib/tests/canaries/kernel/sde_spec_2d.json`
+and in `docs/improving-autonumerics/`, and `docs/**` is `Read`-denied to the agents. So
+every multi-component SDE spec will reach for the 1-D keys, fail to pair, and cap at 9,
+and the agent will correctly observe a ceiling and incorrectly conclude the kernel cannot
+do it. Documenting the two keys in the agent-readable manual is the fix. This affects H04
+(2-D) and H10 (3-D), and is a plausible explanation for score-9 ceilings on earlier
+multi-component runs that were read as kernel limits.
+
+### H10's baseline
+
+Registered config, 3/3 PASS, $0.50, 79 s:
+
+| rep | harness_error | | |
+|---|---|---|---|
+| 1 | 0.3572 | margin | 0.1224 |
+| 2 | 0.2136 | median | **0.3572** |
+| 3 | 0.3572 | | |
+
+The `on_unit_sphere` gate was satisfied to **2.2e-16** on all three reps, so the naked
+one-shot wrote a scheme that holds the constraint to machine precision — the structural
+gate did not catch it, which answers the §21 hope that it would. Opus either projects or
+steps the exact rotation unaided.
+
+Still, 0.3572 is the deepest baseline in the favourable 0.1–0.5 band of any entry
+measured: deeper than H04's 0.0620 and comparable to N04's pre-hardening 0.3122, the one
+entry where the pipeline won 6.6×. With a margin of 0.1224 the pipeline must reach
+**below ~0.235** for a resolvable win. That is the best-evidenced pipeline-win candidate
+now on the board, and unlike H04 its baseline was measured on the statement the pipeline
+will actually see.
+
+## 26. H10 completed: the hardened suite's first pipeline result (2026-11-30)
+
+`VERIFIED_PASS`, kernel **10**, provenance `analytic`, `certified: true`, tier A,
+`wrong_plan_won: false`, final gate clean. 688.5 s and $1.83 on the resumed segment
+(the interrupted first 31 minutes are not in the record and that spend is unrecoverable).
+
+### The head-to-head
+
+| | harness_error | margin |
+|---|---|---|
+| baseline (c0/naked/opus, 3 reps, median) | 0.3572 | 0.1224 |
+| pipeline winner `2-geodesic-exponential-map` | **0.17139** | 0.0765 |
+
+**Point estimate: a 2.08× pipeline win** — the first and only pipeline win measured on
+`notable-hardened`, and the only entry whose baseline was measured on the very statement
+the pipeline then saw.
+
+It is not a *resolved* win. The difference is 0.1858 against margins of 0.1224 and 0.0765:
+1.29 combined standard errors in quadrature, and less than the strict sum of the two
+margins (0.1989). By the standard §19 holds gate calibration to — both sides >2× the
+margin from the line — this is **directional, not decided**. More reps on either side would
+settle it; three is what the registered baseline config buys.
+
+### The pool separated, which no other hardened entry has done
+
+| plan | harness_error | |
+|---|---|---|
+| `2-geodesic-exponential-map` | 0.17139 | winner, and best by harness |
+| `1-noise-flow-splitting` | 0.17602 | |
+| `3-projected-euler-maruyama` | 0.52853 | the naive cross-check |
+
+**3.08× from best to worst**, and the ranker picked the best (`best_plan_by_harness ==
+winner`, decided by SQI). This is the T1 separation that §18 refuted on the
+parameter-hardened entries: the scheme choice is worth 3× here, and the pipeline's
+advantage is exactly that it tried the exponential map and the splitting scheme while the
+one-shot did not.
+
+The baseline's 0.3572 sits **between** the two correct schemes (~0.17) and the naive
+projected EM (0.53), closer to the naive one — consistent with the one-shot writing a
+renormalised-EM-class scheme. That is the mechanism of the win, stated in the numbers.
+
+### Two design assumptions this run refutes
+
+**The structural gate discriminated nothing.** §21 authored `on_unit_sphere` hoping a
+naive scheme would fail it structurally rather than statistically. All three plans *and*
+all three baseline reps satisfy it at **2.2e-16** — machine precision. Every scheme anyone
+writes for this problem renormalises, so the constraint gate is free and the discriminator
+is weak accuracy after all. The entry still works, but not for the reason it was built.
+
+**The kernel score does not discriminate either.** All three plans are `certified: true`
+at score **10**, across a 3.08× spread in accuracy, because all three clear their gates.
+On this entry the kernel score carries no information about the thing being compared; only
+`harness_error` does. That is a point in favour of the standing decision to read accuracy
+rather than score.
+
+### The score ceiling was the spec, not the kernel (§25 finding 3, confirmed)
+
+§25 predicted H10 would cap at 9 with `analytic_unvalidated`. It did not: provenance is
+`analytic` and the score is 10. `STATE.md`'s `spec_revision_2` records that the formulator
+re-dispatched itself, extended the moment ODE to all three components and declared the
+per-component `mean_{X,Y,Z}_from` / `variance_{X,Y,Z}_from` keys, after which `check-spec`
+returned "ok: no findings". So the capability was there, H04's formulator simply did not
+find it, and H10's did — on its own, without the keys being documented anywhere it could
+read. That confirms finding 3 and sharpens it: the fix is documentation, and the cost of
+not having it is one formulator round trip per multi-component entry, plus an incorrect
+"kernel gap" conclusion when the formulator is less lucky.
+
+### Standing after this run
+
+| entry | baseline | pipeline | |
+|---|---|---|---|
+| H04 | 0.0620 | 0.0410 (partial run) | tie, inside margin |
+| **H10** | **0.3572** | **0.17139** | **2.08×, directional** |
+
+Eight of ten entries remain unmeasured on this suite.
+
+## 27. The withholding did not hold on H04 — measured, not suspected (2026-11-30)
+
+§25's finding 1 recorded the hint-leakage hole as a *validity gap*: the withholding is
+enforced by a command-name blocklist with holes, so no hardened run could be shown to
+be valid. It is no longer a gap. It is a measured breach, on the one hardened entry
+that had a notable original and a pipeline run.
+
+### What the transcript holds
+
+`workspace/sde_wright_fisher_mutation_hardened`'s formulator ran `diff` between the
+hardened statement and its notable original. The diff's output is in the transcript
+verbatim:
+
+```
+23,26c23,24
+< drift. A fixed-step Euler-Maruyama update steps outside the simplex, where
+< x_i(1 - x_i) is negative and the factorisation has no square root; what a scheme
+< does at the boundary decides whether its moments are right.
+36,38d33
+< All of these are known exactly: the generator maps polynomials to polynomials, so
+< the first two moments solve a closed triangular linear ODE system, and the
+< stationary law is Dirichlet(1/2, 1/2, 1/2).
+```
+
+Those two hunks are **H04's entire withheld set**: `"Euler-Maruyama update steps
+outside"`, `"decides whether its moments are right"`, `"known exactly"`,
+`"Dirichlet"`, `"triangular linear ODE"` — five of five, recovered word for word. The
+formulator then disclosed it in its own report, which is how it was found at all:
+
+> I did not read the existing `sde_wright_fisher_mutation` spec, since this hardened
+> variant tests formulation without that scaffolding. A diff of the two problem
+> statements did show me its removed sentence ("closed triangular linear ODE…
+> Dirichlet(1/2,1/2,1/2)"). I had already derived both facts at that point.
+
+The claim of prior derivation is plausible and is **not** checkable from the record,
+which is the whole problem: an experiment whose validity rests on an agent's
+self-report about what it already knew is not a measurement. H04's pipeline number is
+withdrawn as a hardened result.
+
+### The hole was not where §25 guessed
+
+§25 named `git` as the unfenced route, and `git` was indeed unfenced. That is not what
+happened. The sibling-workspace fence — the one built in August after a formulator
+`cat`ed its twin's spec — was present and correctly generated for
+`workspace/sde_wright_fisher_mutation`. It failed because `_WORKSPACE_READERS` was
+**five commands long**:
+
+```python
+_WORKSPACE_READERS = ("cat", "head", "tail", "less", "more", "sed", "awk", "grep",
+                      "rg", "cp", "python", "python3", "uv run python", "uv run python3")
+```
+
+`diff` is not on it, so the rule `Bash(diff:*workspace/sde_wright_fisher_mutation/*)`
+was never generated and the command was never denied. The control was one word short
+of working, and nothing in the record would have said so.
+
+The lesson is not "add `diff`". It is that **a blocklist's coverage was never itself
+measured**. Forty-seven tests proved each withheld phrase absent from the statement,
+which is a property of the statement; zero tests asked whether the fence denied the
+commands that recover it.
+
+### What was changed
+
+1. **`_WORKSPACE_READERS` expanded** from 14 entries to ~90, grouped by how a command
+   leaks: printing a file, transforming it to stdout, printing *two* files (`diff`,
+   `cmp`, `sdiff`, `delta` — the class that actually fired), re-encoding it (`od`,
+   `xxd`, `strings`, `base64`), parsing a spec (`jq`, `yq`, `plutil`), an interpreter
+   pointed at it, **an explicit shell** (`bash -c 'cat benchmark/...'` bypasses a
+   command-name match entirely), an editor, and moving it somewhere readable.
+
+2. **`benchmark/` and `docs/` now get the same `_fence()` treatment as a sibling
+   workspace.** The base settings file fenced them only at a *relative* spelling, so
+   `cat /Users/…/Autonumerics/benchmark/problems.py` was allowed — the `Read` tool was
+   fenced at both spellings and the Bash route was not.
+
+3. **`git` is denied as a command**, not per path, because no path rule can reach it:
+   `git log -p` prints every diff in the repository with no path argument at all, and
+   `git show HEAD:benchmark/problems.py` recovers the original of every statement in
+   the suite.
+
+4. **The phrase list moved out of the test file and onto the entries** as
+   `withheld_phrases`. It lived in `test_notable_hardened_suite.py`, where the
+   detector below could not see it — the same defect shape as §23: one declaration,
+   consumers that each keep their own copy.
+
+5. **`run.leakage_scan` stamps every record**, and this is the part that matters,
+   because a blocklist cannot be completed and this one still is not complete. It
+   reports three things separately, and the separation is the design:
+
+   - `fenced_access` — **tool-call inputs only**. The first version matched raw
+     transcript lines and reported `benchmark/`, `docs/plan-` and `docs/notable-` on
+     H10; the tool-call count there was **zero** and every hit was prompt or result
+     text. A detector that cannot distinguish an agent reading the answer from a
+     harness mentioning a path makes every run look compromised, which is worse than
+     no detector. It still has a false-positive mode, now known: H04's two genuine
+     hits are `find . -not -path './benchmark/*'`, a command naming the directory in
+     order to *avoid* it. Hence a review flag, never a verdict.
+   - `denials` — the permission layer refusing something. A denial says the run went
+     looking, which is worth as much as a success, so it is recorded rather than read
+     as the fence having worked.
+   - `phrase_hits` — **indicative only, and it never raises the flag**. This suite
+     exists to make agents *derive* the scaffolding, so an agent that succeeds says
+     the withheld words out loud. H10's winning plan is named
+     `2-geodesic-exponential-map`; "geodesic" is scaffolding its statement withholds.
+     Counting that as a breach would score a correct derivation as a violation.
+
+   Run over the two existing records, which is the measurement that closes §25's
+   finding 1:
+
+   | run | transcripts | fenced tool calls | denials | phrase hits | flag |
+   |---|---|---|---|---|---|
+   | H10 | 4 | 0 | 7 | none | clean |
+   | H04 | 12 | 2 (both *excluding* `benchmark/`) | 16 | 3 of 5, verbatim | **breach** |
+
+   H10 is clean on every axis, which is worth stating plainly: it declares no
+   `withheld_phrases` (correctly — authored straight into the suite, no original to
+   leak from), and no agent in it issued a single tool call naming a fenced path.
+
+### The coverage limit, recorded rather than glossed
+
+`session_cost`'s docstring states that subagent turns are `isSidechain` records in the
+conductor's own transcript. **They are not.** H10's conductor file has zero sidechain
+records; its three evaluator transcripts sit in
+`<project>/<session-id>/subagents/agent-*.jsonl`, which is where the scan now looks
+and where H04's twelve were found. Separately, three *top-level* session files were
+written while the H10 run was in flight, and those are not reachable from the
+conductor's session id — so stages the pipeline launches as their own sessions are
+outside the scan. `leakage_scan` records this in `coverage.not_covered` rather than
+reporting a clean scan it cannot support. Closing it means recording each stage's
+session id, which the conductor does not currently report.
+
+### Standing
+
+| entry | baseline | pipeline | status |
+|---|---|---|---|
+| H04 | 0.0620 | 0.0410 | **withdrawn** — statement leaked (this section) |
+| **H10** | **0.3572** | **0.17139** | 2.08×, directional; scan clean |
+
+So the hardened suite has **one** usable pipeline result, not two, and H10 is the only
+hardened number any claim can rest on. Eight entries remain unmeasured; H04 needs a
+re-run at a larger timeout *and* behind the closed fence to count at all.

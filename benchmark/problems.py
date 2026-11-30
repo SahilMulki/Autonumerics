@@ -5966,6 +5966,12 @@ HARDENED = {
         "withheld": "the problem's name; the Clark-Cameron order-1/2 lower bound for "
                     "increment-only schemes; and the identification of the Levy area "
                     "as the quantity the sub-increments carry",
+        "removed": [
+            "Clark-Cameron",
+            "bounded below",
+            "Levy area",
+            "1980",
+        ],
         "description": """\
 # Two-dimensional Ito system with supplied sub-increments
 
@@ -5991,6 +5997,13 @@ you are given.
                     "(which is the solution method); and the warning that reading the "
                     "coefficients as Ito ones solves a different equation whose "
                     "amplitude grows",
+        "removed": [
+            "Kubo",
+            "rotation of X(0)",
+            "conserved on every path at every time",
+            "whose amplitude grows",
+            "reads the coefficients as Ito",
+        ],
         "overrides": {"pathwise_tol": 0.01},
         "description": """\
 # Two-dimensional Stratonovich system
@@ -6018,6 +6031,13 @@ driven by those same increments.
         "withheld": "the model's name; the reading of each drift term (the repelling "
                     "1/X, the superlinear mean reversion, the superlinear diffusion); "
                     "and the statement that no closed form exists for the terminal law",
+        "removed": [
+            "Ait-Sahalia",
+            "repels it",
+            "superlinear mean reversion",
+            "no closed form",
+            "reference moments",
+        ],
         "overrides": {"var_tol": 0.02, "mean_tol": 0.01},
         "description": """\
 # Scalar Ito SDE on the positive half-line
@@ -6043,6 +6063,13 @@ Carlo.
                     "that what a scheme does at the boundary decides its moments; and "
                     "the solution route (polynomial generator, closed triangular ODE "
                     "system, Dirichlet stationary law)",
+        "removed": [
+            "Euler-Maruyama update steps outside",
+            "decides whether its moments are right",
+            "known exactly",
+            "Dirichlet",
+            "triangular linear ODE",
+        ],
         "description": """\
 # Three-allele frequency diffusion with mutation
 
@@ -6082,6 +6109,10 @@ Compute by Monte Carlo, at T = 1:
         "id": "H05",
         "withheld": "the model's name; and that a path with no jumps is geometric "
                     "Brownian motion",
+        "removed": [
+            "Merton",
+            "geometric Brownian motion",
+        ],
         "description": """\
 # A European call on a jump-diffusion asset
 
@@ -6110,6 +6141,14 @@ estimated from your terminal paths, which you return as `terminal_paths`.
                     "the drift relaxes on a time scale much shorter than the unit, i.e. "
                     "that the equation is superlinear and stiff at the start; and the "
                     "statement that no closed form exists for the terminal law",
+        "removed": [
+            "SIS",
+            "epidemic",
+            "endemic level",
+            "stiff",
+            "no closed form",
+            "reference moments",
+        ],
         "description": """\
 # Scalar Ito SDE on a bounded interval
 
@@ -6134,6 +6173,14 @@ Carlo.
                     "integrators are usually compared and of what the terminal moments "
                     "measure at this horizon; and that the terminal law is Gaussian "
                     "with exactly known moments",
+        "removed": [
+            "Langevin",
+            "harmonic potential",
+            "Gibbs",
+            "invariant",
+            "Gaussian",
+            "inverse temperature",
+        ],
         "description": """\
 # Two-dimensional Ito system with noise in one component
 
@@ -6153,6 +6200,11 @@ Compute the empirical means and variances of q(T) and p(T) at T = 1 by Monte Car
         "withheld": "the model's name; the reading that a V^{3/2} diffusion amplifies "
                     "rather than damps a large excursion and that the drift is "
                     "quadratic; and that the graded reciprocal moments are known exactly",
+        "removed": [
+            "stochastic-volatility",
+            "amplified rather than damped",
+            "known exactly",
+        ],
         "description": """\
 # Scalar Ito SDE with 3/2 diffusion on the positive half-line
 
@@ -6181,6 +6233,12 @@ Return the terminal values of V itself as `terminal_paths`.
                     "that at this step count the choice of quadrature rule moves the "
                     "price by several percent; and that both graded quantities are "
                     "known in closed form",
+        "removed": [
+            "decides the answer",
+            "quadrature",
+            "several percent",
+            "closed form",
+        ],
         "description": """\
 # A geometric-average Asian call
 
@@ -6208,7 +6266,8 @@ Return the terminal asset values S(T) as `terminal_paths`, and report, in the
 #: The keys a hardened entry is allowed to differ from its notable original in. Any
 #: other difference is a drift between two problems that are meant to be the same
 #: scenario, and the suite's test fails on it.
-HARDENED_OWN_KEYS = ("id", "slug", "suite", "description", "challenge", "withheld")
+HARDENED_OWN_KEYS = ("id", "slug", "suite", "description", "challenge", "withheld",
+                     "withheld_phrases")
 
 
 def _hardened_entry(base_slug, spec):
@@ -6227,6 +6286,13 @@ def _hardened_entry(base_slug, spec):
         suite="notable-hardened",
         description=spec["description"],
         withheld=spec["withheld"],
+        # The literal phrases this restatement removed, proved absent from the
+        # statement by `test_the_scaffolding_is_gone_and_was_there_before` and
+        # searched for in the run's own transcript by `run.leakage_scan`. One
+        # declaration, two consumers: the alternative is a phrase list in the test
+        # file that the detector cannot see, which is how `benchmark/results/` ended
+        # up with runs of unverifiable validity.
+        withheld_phrases=tuple(spec.get("removed") or ()),
         challenge=base["challenge"] + " [notable-hardened: the statement withholds "
                   + spec["withheld"] + ".]",
     )
@@ -6247,6 +6313,15 @@ PROBLEMS.extend(_hardened_entry(slug, spec) for slug, spec in HARDENED.items())
 SPHERE_BM_ENTRY = {
     "id": "H10",
     "slug": "sde_sphere_brownian_hardened",
+    # Empty, and correct: H10 was authored directly into this suite, so no earlier
+    # statement exists for a phrase to have been removed *from*, and there is no
+    # source a run could recover it out of. `withheld` below still records what the
+    # statement declines to say -- that is a property of the restatement, not of a
+    # file on disk -- but a transcript scan has nothing to look for, and inventing
+    # phrases here would make `leakage_scan` fire on an agent that *derived* them.
+    # H10's winning plan is named `2-geodesic-exponential-map`: on this entry the
+    # scaffolding words are exactly what a correct derivation produces.
+    "withheld_phrases": (),
     "type": "sde",
     "tier": 3,
     "suite": "notable-hardened",

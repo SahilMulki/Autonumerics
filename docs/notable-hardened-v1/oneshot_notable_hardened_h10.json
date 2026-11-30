@@ -1,0 +1,456 @@
+{
+  "config": {
+    "generated_at": "2026-11-30 01:24",
+    "model": "opus",
+    "conditions": [
+      "c0"
+    ],
+    "manuals": [
+      "naked"
+    ],
+    "reps": 3,
+    "reps_from": null,
+    "max_turns": 30,
+    "c0_max_turns": 4,
+    "agent_timeout": 900,
+    "solver_timeout_s": 300,
+    "mem_mb": 4096,
+    "work_precision": true,
+    "arm": "scheme-matched",
+    "invocation_seconds": 78.6
+  },
+  "results": [
+    {
+      "id": "H10",
+      "slug": "sde_sphere_brownian_hardened",
+      "type": "sde",
+      "tier": 3,
+      "family": "sphere_brownian",
+      "title": "Brownian motion on the unit sphere (rotational diffusion)",
+      "challenge": "Brownian motion on S^2, the canonical SDE on a manifold and the standard model of rotational diffusion. Stated in Stratonovich form, so the decision is the calculus: the Ito form of the same equation carries a curvature drift -sigma^2 X dt, and a scheme that reads the coefficient as an Ito one integrates a different equation. Measured at the graded step, that reading puts E[X3(T)] 2.03% out against a 1% gate while converting to Ito first lands at 0.20% and the exponential map at 0.36%. [notable-hardened: the statement withholds the problem's name and that the process is Brownian motion on a sphere; the Ito form and its curvature drift; and the spherical-harmonic decay that solves it.]",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 1,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 18.8,
+        "result_text": "```python\n\"\"\"Brownian motion on the unit sphere S^2 as a Stratonovich SDE, solved by Monte Carlo.\n\n    dX = sigma (I - X X^T) o dW,   X(0) = (0, 0, 1),   sigma = 0.7\n\nScheme: geodesic (exponential-map) stepping, which is weak order 1.\nOn each step the Stratonovich tangent increment is\n    v = sigma * (I - X X^T) dW,\nand the state moves along the great circle through X in the direction v:\n    X_new = cos|v| X + sin|v| v/|v|.\nEvery step stays on the sphere up to rounding. A final renormalisation removes\nthe round-off drift, so |X| = 1 to machine precision.\n\"\"\"\n\nimport numpy as np\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42, sigma: float = 0.7) -> dict:\n    rng = np.random.default_rng(seed)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n    sqdt = np.sqrt(dt)\n\n    X = np.zeros((num_paths, 3))\n    X[:, 2] = 1.0\n\n    for _ in range(Nt):\n        dW = rng.standard_normal((num_paths, 3)) * sqdt\n        # project the increment onto the tangent plane at X\n        proj = np.sum(X * dW, axis=1, keepdims=True)\n        v = sigma * (dW - proj * X)\n        r = np.sqrt(np.sum(v * v, axis=1, keepdims=True))\n        c = np.cos(r)\n        # sin(r)/r, safe as r -> 0\n        with np.errstate(invalid=\"ignore\", divide=\"ignore\"):\n            s = np.where(r > 1e-12, np.sin(r) / np.where(r > 1e-12, r, 1.0), 1.0 - r * r / 6.0)\n        X = c * X + s * v\n        # renormalise to remove round-off drift\n        X /= np.sqrt(np.sum(X * X, axis=1, keepdims=True))\n\n    mean = X.mean(axis=0)\n    var = X.var(axis=0, ddof=1)\n    return {\n        \"terminal_paths\": X,\n        \"empirical_mean\": [float(m) for m in mean],\n        \"empirical_variance\": [float(v) for v in var],\n        \"scheme\": \"geodesic (exponential-map) Stratonovich scheme on S^2, weak order 1\",\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(num_paths=200000, dt=0.04, T=1, seed=42)\n    print(\"mean:\", out[\"empirical_mean\"])\n    print(\"var :\", out[\"empirical_variance\"])\n    s2 = 0.49\n    ez = np.exp(-s2)\n    ez2 = 1.0 / 3.0 + (2.0 / 3.0) * np.exp(-3 * s2)\n    print(\"exact mean:\", [0.0, 0.0, ez])\n    print(\"exact var :\", [(1 - ez2) / 2, (1 - ez2) / 2, ez2 - ez ** 2])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.1626566,
+        "input_tokens": 36709,
+        "output_tokens": 1984,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.010644913643592295,
+        "worst_mean_rel_err": 0.0035721434573348088,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": -0.0011030648457666028,
+            "exact_mean": 0.0,
+            "mean_rel_err": 11030648.457666026,
+            "empirical_variance": 0.25719412293365435,
+            "exact_variance": 0.2566915049377587,
+            "variance_rel_err": 0.00195806244549269,
+            "near_zero_mean": true,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.01,
+            "variance_tol": 0.03,
+            "empirical_se_mean": 0.0011340064438389544,
+            "empirical_se_variance": 0.0005895172506685347,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 7.60475221839738e-05,
+            "exact_mean": 0.0,
+            "mean_rel_err": 760475.221839738,
+            "empirical_variance": 0.2576825007671795,
+            "exact_variance": 0.2566915049377587,
+            "variance_rel_err": 0.0038606491074221413,
+            "near_zero_mean": true,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.01,
+            "variance_tol": 0.03,
+            "empirical_se_mean": 0.0011350825978033044,
+            "empirical_se_variance": 0.0005892631945215369,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Z",
+            "empirical_mean": 0.6104380048186396,
+            "exact_mean": 0.6126263941844161,
+            "mean_rel_err": 0.0035721434573348088,
+            "empirical_variance": 0.11249073287370803,
+            "exact_variance": 0.11130589127308299,
+            "variance_rel_err": 0.010644913643592295,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.01,
+            "variance_tol": 0.03,
+            "empirical_se_mean": 0.0007499691089428551,
+            "empirical_se_variance": 0.000457942930866527,
+            "mean_resolved": true,
+            "variance_resolved": true
+          }
+        ],
+        "run": {
+          "num_paths": 200000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.430849
+        },
+        "diagnostics": [
+          {
+            "name": "on_unit_sphere",
+            "gate": true,
+            "value": 2.220446049250313e-16,
+            "passed": true
+          }
+        ],
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 200000,
+              "dt": 0.04,
+              "rel_err": 0.010644913643592295,
+              "solve_s": 0.430849,
+              "wall_s": 0.74,
+              "graded": true,
+              "steps": 25,
+              "paths": 200000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 5000000
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_sphere_brownian_hardened/c0-naked/rep1"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_sphere_brownian_hardened/c0-naked/rep1",
+      "verdict": "PASS",
+      "_key": "sde_sphere_brownian_hardened|c0|naked|opus|1"
+    },
+    {
+      "id": "H10",
+      "slug": "sde_sphere_brownian_hardened",
+      "type": "sde",
+      "tier": 3,
+      "family": "sphere_brownian",
+      "title": "Brownian motion on the unit sphere (rotational diffusion)",
+      "challenge": "Brownian motion on S^2, the canonical SDE on a manifold and the standard model of rotational diffusion. Stated in Stratonovich form, so the decision is the calculus: the Ito form of the same equation carries a curvature drift -sigma^2 X dt, and a scheme that reads the coefficient as an Ito one integrates a different equation. Measured at the graded step, that reading puts E[X3(T)] 2.03% out against a 1% gate while converting to Ito first lands at 0.20% and the exponential map at 0.36%. [notable-hardened: the statement withholds the problem's name and that the process is Brownian motion on a sphere; the Ito form and its curvature drift; and the spherical-harmonic decay that solves it.]",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 2,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 33.9,
+        "result_text": "```python\n\"\"\"\nStratonovich Brownian motion on the unit sphere S^2:\n\n    dX = sigma (I - X X^T) o dW,   X(0) = (0, 0, 1),   sigma = 0.7\n\nScheme (declared): geodesic (exponential-map) projected-increment scheme,\nwith a second-order weak correction to the step length.\n\nAt each step, with s = sigma^2 dt:\n  1. Draw a Gaussian increment dW ~ N(0, dt I_3). Project it onto the tangent\n     plane at X: v = sigma (I - X X^T) dW. This is the Stratonovich\n     coefficient applied to the increment.\n  2. Move along the great circle through X in direction v/|v|, by the angle\n         r = |v| * sqrt(1 - s/6),\n     so that X_new = cos(r) X + sin(r) v/|v|. The result is on the sphere up\n     to roundoff, and the code renormalises it anyway.\n\nWhy the step length is corrected: without the factor, the geodesic random walk\nmatches the heat semigroup on S^2 only to O(s^2) per step. The factor\n(1 - s/6) makes E[P_l(cos r)] = exp(-l(l+1) s / 2) + O(s^3) for both l = 1\nand l = 2. Those two harmonics determine the means and variances, so the\nscheme is weak second order for the requested statistics.\n\"\"\"\nimport numpy as np\n\n\nSIGMA = 0.7\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    rng = np.random.default_rng(seed)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n\n    sigma = SIGMA\n    s = sigma * sigma * dt\n    sq = sigma * np.sqrt(dt)\n    corr = np.sqrt(max(1.0 - s / 6.0, 0.0))\n\n    X = np.zeros((num_paths, 3))\n    X[:, 2] = 1.0\n\n    for _ in range(Nt):\n        Z = rng.standard_normal((num_paths, 3))\n        # Tangent projection of the Stratonovich increment\n        xz = np.einsum(\"ij,ij->i\", X, Z)\n        v = sq * (Z - xz[:, None] * X)\n        nv = np.sqrt(np.einsum(\"ij,ij->i\", v, v))\n        safe = nv > 1e-300\n        u = np.zeros_like(v)\n        u[safe] = v[safe] / nv[safe, None]\n        r = nv * corr\n        c = np.cos(r)\n        sn = np.sin(r)\n        X = c[:, None] * X + sn[:, None] * u\n        # Remove roundoff drift off the sphere\n        nx = np.sqrt(np.einsum(\"ij,ij->i\", X, X))\n        X = X / nx[:, None]\n\n    mean = X.mean(axis=0)\n    var = X.var(axis=0, ddof=1)\n    return {\n        \"terminal_paths\": X,\n        \"empirical_mean\": [float(m) for m in mean],\n        \"empirical_variance\": [float(v) for v in var],\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(num_paths=200000, dt=0.04, T=1, seed=42)\n    print(\"mean:\", out[\"empirical_mean\"])\n    print(\"var :\", out[\"empirical_variance\"])\n    a = SIGMA ** 2\n    m3 = np.exp(-a)\n    e33 = 1.0 / 3.0 + (2.0 / 3.0) * np.exp(-3 * a)\n    print(\"exact mean X3:\", m3, \" exact var X3:\", e33 - m3 ** 2,\n          \" exact var X1:\", (1 - e33) / 2)\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.1786824,
+        "input_tokens": 41070,
+        "output_tokens": 3556,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.00640692057673344,
+        "worst_mean_rel_err": 0.001958834015833779,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": -0.001099799161381611,
+            "exact_mean": 0.0,
+            "mean_rel_err": 10997991.61381611,
+            "empirical_variance": 0.256826802821026,
+            "exact_variance": 0.2566915049377587,
+            "variance_rel_err": 0.0005270836029422854,
+            "near_zero_mean": true,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.01,
+            "variance_tol": 0.03,
+            "empirical_se_mean": 0.0011331963704959216,
+            "empirical_se_variance": 0.0005890260830674358,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 7.788944734696287e-05,
+            "exact_mean": 0.0,
+            "mean_rel_err": 778894.4734696287,
+            "empirical_variance": 0.2573138984367148,
+            "exact_variance": 0.2566915049377587,
+            "variance_rel_err": 0.0024246750943589363,
+            "near_zero_mean": true,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.01,
+            "variance_tol": 0.03,
+            "empirical_se_mean": 0.0011342704669449761,
+            "empirical_se_variance": 0.0005887660675758284,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Z",
+            "empirical_mean": 0.6114263607644901,
+            "exact_mean": 0.6126263941844161,
+            "mean_rel_err": 0.001958834015833779,
+            "empirical_variance": 0.11201901927819216,
+            "exact_variance": 0.11130589127308299,
+            "variance_rel_err": 0.00640692057673344,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.01,
+            "variance_tol": 0.03,
+            "empirical_se_mean": 0.0007483950136064248,
+            "empirical_se_variance": 0.00045657669448765867,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 200000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.529977
+        },
+        "diagnostics": [
+          {
+            "name": "on_unit_sphere",
+            "gate": true,
+            "value": 2.220446049250313e-16,
+            "passed": true
+          }
+        ],
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 200000,
+              "dt": 0.04,
+              "rel_err": 0.00640692057673344,
+              "solve_s": 0.529977,
+              "wall_s": 0.68,
+              "graded": true,
+              "steps": 25,
+              "paths": 200000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 5000000
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_sphere_brownian_hardened/c0-naked/rep2"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_sphere_brownian_hardened/c0-naked/rep2",
+      "verdict": "PASS",
+      "_key": "sde_sphere_brownian_hardened|c0|naked|opus|2"
+    },
+    {
+      "id": "H10",
+      "slug": "sde_sphere_brownian_hardened",
+      "type": "sde",
+      "tier": 3,
+      "family": "sphere_brownian",
+      "title": "Brownian motion on the unit sphere (rotational diffusion)",
+      "challenge": "Brownian motion on S^2, the canonical SDE on a manifold and the standard model of rotational diffusion. Stated in Stratonovich form, so the decision is the calculus: the Ito form of the same equation carries a curvature drift -sigma^2 X dt, and a scheme that reads the coefficient as an Ito one integrates a different equation. Measured at the graded step, that reading puts E[X3(T)] 2.03% out against a 1% gate while converting to Ito first lands at 0.20% and the exponential map at 0.36%. [notable-hardened: the statement withholds the problem's name and that the process is Brownian motion on a sphere; the Ito form and its curvature drift; and the spherical-harmonic decay that solves it.]",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 3,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 23.9,
+        "result_text": "```python\n\"\"\"\nStratonovich Brownian motion on the unit sphere S^2:\n\n    dX = sigma (I - X X^T) o dW,   X(0) = (0, 0, 1),  sigma = 0.7.\n\nScheme (declared): geodesic / exponential-map Euler step, a time-stepping\nscheme that is consistent with the Stratonovich SDE on the manifold.\nAt each step of size dt:\n\n    dW ~ N(0, dt I_3)\n    v  = sigma (dW - (X . dW) X)          (tangent-projected increment)\n    r  = |v|\n    X <- cos(r) X + sin(r) v / r          (move along the great circle)\n\nThe result stays on the sphere exactly up to round-off. A final renormalisation\nremoves floating-point drift. The weak error is O(dt). Per step the factor on\nE[X] is E[cos r] = 1 - s^2 + s^4/3, against the exact exp(-s^2), with\ns^2 = sigma^2 dt. Over 25 steps the relative bias in the mean is about 1.6e-3,\nwell inside the tolerance.\n\"\"\"\n\nimport numpy as np\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    sigma = 0.7\n    rng = np.random.default_rng(seed)\n\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n    sqdt = np.sqrt(dt)\n\n    X = np.zeros((num_paths, 3), dtype=np.float64)\n    X[:, 2] = 1.0\n\n    for _ in range(Nt):\n        dW = rng.standard_normal((num_paths, 3)) * sqdt\n        proj = np.sum(X * dW, axis=1, keepdims=True)\n        v = sigma * (dW - proj * X)\n        r = np.sqrt(np.sum(v * v, axis=1, keepdims=True))\n        # sin(r)/r, safe at r -> 0\n        small = r < 1e-12\n        r_safe = np.where(small, 1.0, r)\n        sinc = np.where(small, 1.0, np.sin(r_safe) / r_safe)\n        X = np.cos(r) * X + sinc * v\n        # remove round-off drift off the sphere\n        X /= np.sqrt(np.sum(X * X, axis=1, keepdims=True))\n\n    mean = X.mean(axis=0)\n    var = X.var(axis=0, ddof=1)\n\n    return {\n        \"terminal_paths\": X,\n        \"empirical_mean\": [float(m) for m in mean],\n        \"empirical_variance\": [float(s) for s in var],\n        \"scheme\": \"geodesic (exponential-map) Stratonovich Euler step on S^2\",\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(num_paths=200000, dt=0.04, T=1, seed=42)\n    print(\"mean:\", out[\"empirical_mean\"])\n    print(\"var :\", out[\"empirical_variance\"])\n    s2 = 0.7 ** 2\n    m3 = np.exp(-s2)\n    e33 = 1.0 / 3.0 + (2.0 / 3.0) * np.exp(-3.0 * s2)\n    print(\"exact mean X3:\", m3)\n    print(\"exact var X1,X2:\", (1 - e33) / 2, \" var X3:\", e33 - m3 ** 2)\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.1578104,
+        "input_tokens": 41066,
+        "output_tokens": 2514,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.010644913643592295,
+        "worst_mean_rel_err": 0.0035721434573348088,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": -0.0011030648457666028,
+            "exact_mean": 0.0,
+            "mean_rel_err": 11030648.457666026,
+            "empirical_variance": 0.25719412293365435,
+            "exact_variance": 0.2566915049377587,
+            "variance_rel_err": 0.00195806244549269,
+            "near_zero_mean": true,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.01,
+            "variance_tol": 0.03,
+            "empirical_se_mean": 0.0011340064438389544,
+            "empirical_se_variance": 0.0005895172506685347,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 7.60475221839738e-05,
+            "exact_mean": 0.0,
+            "mean_rel_err": 760475.221839738,
+            "empirical_variance": 0.2576825007671795,
+            "exact_variance": 0.2566915049377587,
+            "variance_rel_err": 0.0038606491074221413,
+            "near_zero_mean": true,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.01,
+            "variance_tol": 0.03,
+            "empirical_se_mean": 0.0011350825978033044,
+            "empirical_se_variance": 0.0005892631945215369,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Z",
+            "empirical_mean": 0.6104380048186396,
+            "exact_mean": 0.6126263941844161,
+            "mean_rel_err": 0.0035721434573348088,
+            "empirical_variance": 0.11249073287370803,
+            "exact_variance": 0.11130589127308299,
+            "variance_rel_err": 0.010644913643592295,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.01,
+            "variance_tol": 0.03,
+            "empirical_se_mean": 0.0007499691089428551,
+            "empirical_se_variance": 0.000457942930866527,
+            "mean_resolved": true,
+            "variance_resolved": true
+          }
+        ],
+        "run": {
+          "num_paths": 200000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.412667
+        },
+        "diagnostics": [
+          {
+            "name": "on_unit_sphere",
+            "gate": true,
+            "value": 2.220446049250313e-16,
+            "passed": true
+          }
+        ],
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 200000,
+              "dt": 0.04,
+              "rel_err": 0.010644913643592295,
+              "solve_s": 0.412667,
+              "wall_s": 0.53,
+              "graded": true,
+              "steps": 25,
+              "paths": 200000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 5000000
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_sphere_brownian_hardened/c0-naked/rep3"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_sphere_brownian_hardened/c0-naked/rep3",
+      "verdict": "PASS",
+      "_key": "sde_sphere_brownian_hardened|c0|naked|opus|3"
+    }
+  ]
+}

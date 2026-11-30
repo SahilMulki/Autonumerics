@@ -1,0 +1,522 @@
+{
+  "config": {
+    "generated_at": "2026-11-30 00:12",
+    "model": "opus",
+    "conditions": [
+      "c0"
+    ],
+    "manuals": [
+      "naked"
+    ],
+    "reps": 3,
+    "reps_from": null,
+    "max_turns": 30,
+    "c0_max_turns": 4,
+    "agent_timeout": 900,
+    "solver_timeout_s": 300,
+    "mem_mb": 4096,
+    "work_precision": true,
+    "arm": "scheme-matched",
+    "invocation_seconds": 433.8
+  },
+  "results": [
+    {
+      "id": "H04",
+      "slug": "sde_wright_fisher_mutation_hardened",
+      "type": "sde",
+      "tier": 3,
+      "family": "wright_fisher",
+      "title": "Wright-Fisher diffusion with mutation (three alleles)",
+      "challenge": "Kimura's diffusion of population genetics, on the 2-simplex at mutation rates that make every boundary face attainable. The diffusion matrix x_i(delta_ij - x_j) is not diagonal, and the factorisation is the decision: dropping its off-diagonal keeps both marginal laws exactly right and puts the allele covariance 54% out, while projecting an Euler step back onto the simplex biases the mean by 6.6%. [notable-hardened: the statement withholds that a fixed-step Euler-Maruyama update leaves the simplex and that what a scheme does at the boundary decides its moments; and the solution route (polynomial generator, closed triangular ODE system, Dirichlet stationary law).]",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 1,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 109.3,
+        "result_text": "```python\n\"\"\"\nsolver.py -- three-allele Wright-Fisher diffusion with mutation.\n\nDeclared scheme: GEODESIC (exponential-map) EULER-MARUYAMA on the unit sphere,\napplied to the square-root coordinates y_i = sqrt(x_i), i = 1, 2, 3.\n\nDerivation\n----------\nThe full three-allele diffusion matrix is a = diag(x) - x x^T. One exact\nfactorisation, driven by three Brownian channels, is\n\n    sigma(x) = diag(sqrt(x)) - x sqrt(x)^T,     sigma sigma^T = a,\n\nbecause sum_k x_k = 1. Its first two rows are the sigma_ij for (x1, x2).\n\nChange variables to y_i = sqrt(x_i). Ito's formula gives\n\n    dy_i = [ (2 theta_i - 1) / (8 y_i) - (2 theta - 1) y_i / 8 ] dt\n           + 1/2 [ (I - y y^T) dW ]_i .\n\nWith theta_i = 1/2 the singular term (2 theta_i - 1)/(8 y_i) is exactly zero,\nand with theta = 3/2 the equation becomes\n\n    dy = -(1/4) y dt + (1/2) (I - y y^T) dW,\n\nwhich is Brownian motion on the unit sphere S^2 with generator (1/8) Delta_S.\nThe drift -(1/4) y is the radial Ito correction that keeps |y| = 1.\n\nStep (one per dt, Nt = round(T/dt) steps)\n-----------------------------------------\n    h   = (1/2) dW,  dW ~ N(0, dt I_3)\n    v   = h - y (y . h)                 (projection onto the tangent plane at y)\n    r   = |v|\n    y  <- cos(r) y + (sin r / r) v      (exponential map of the sphere)\n\nThe exponential map reproduces the radial drift automatically, since\nE[cos r] = 1 - dt/4 + O(dt^2). Each step is rotation invariant about the\ncurrent point, so the one-step operator is diagonal in spherical harmonics,\nwith eigenvalue E[P_l(cos r)] = exp(-l(l+1) dt / 8) + O(dt^2). The degree-2\nand degree-4 harmonics carry the first and second moments of x. At dt = 0.025\ntheir accumulated weak bias is of order 1e-3 (relative).\n\nThe frequencies are x_i = y_i^2. They are non-negative, and they sum to 1 by\nconstruction, so every state stays inside the simplex with no clipping. The\nboundary faces y_i = 0 are crossed freely on the sphere, which is exactly the\nattain-and-reflect behaviour of x_i = y_i^2 under mutation drift theta_i / 2.\n\"\"\"\n\nimport numpy as np\n\nTHETA_I = (0.5, 0.5, 0.5)\nX0 = (0.05, 0.15)  # (x1, x2); x3 = 1 - x1 - x2 = 0.80\n\nSCHEME = (\n    \"geodesic (exponential-map) Euler-Maruyama for y = sqrt(x) on the unit \"\n    \"sphere S^2: dy = -(1/4) y dt + (1/2)(I - y y^T) dW, x_i = y_i^2\"\n)\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    rng = np.random.default_rng(seed)\n\n    Nt = max(1, int(round(T / dt)))\n    dt = T / Nt\n    sqdt = np.sqrt(dt)\n\n    x0_full = np.array([X0[0], X0[1], 1.0 - X0[0] - X0[1]], dtype=float)\n    y = np.empty((num_paths, 3), dtype=float)\n    y[:] = np.sqrt(x0_full)\n\n    for _ in range(Nt):\n        dW = rng.standard_normal((num_paths, 3)) * sqdt\n        h = 0.5 * dW\n        # tangent projection\n        yh = np.sum(y * h, axis=1, keepdims=True)\n        v = h - y * yh\n        r = np.sqrt(np.sum(v * v, axis=1, keepdims=True))\n        # exponential map on S^2: cos(r) y + (sin r / r) v\n        y = np.cos(r) * y + np.sinc(r / np.pi) * v\n        # remove floating-point drift off the sphere\n        y /= np.sqrt(np.sum(y * y, axis=1, keepdims=True))\n\n    y2 = y * y\n    x = y2 / np.sum(y2, axis=1, keepdims=True)\n\n    x1 = np.clip(x[:, 0], 0.0, 1.0)\n    x2 = np.clip(x[:, 1], 0.0, None)\n    x2 = np.minimum(x2, 1.0 - x1)  # guarantees 1 - x1 - x2 >= 0 exactly\n\n    terminal = np.column_stack((x1, x2))\n\n    mean = terminal.mean(axis=0)\n    var = terminal.var(axis=0, ddof=1)\n    cov12 = float(np.cov(terminal[:, 0], terminal[:, 1], ddof=1)[0, 1])\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": [float(m) for m in mean],\n        \"empirical_variance\": [float(s) for s in var],\n        \"functionals\": {\"allele_covariance\": cov12},\n        \"scheme\": SCHEME,\n    }\n\n\nif __name__ == \"__main__\":\n    for n in (200000, 50000):\n        out = solve_sde(num_paths=n, dt=0.025, T=1, seed=42)\n        print(n, out[\"empirical_mean\"], out[\"empirical_variance\"],\n              out[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.36678879999999997,
+        "input_tokens": 37300,
+        "output_tokens": 11951,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.004884582984539398,
+        "worst_mean_rel_err": 0.0009713818368820079,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 0.19968993032026292,
+            "exact_mean": 0.19949614339004582,
+            "mean_rel_err": 0.0009713818368820079,
+            "empirical_variance": 0.0494471932871293,
+            "exact_variance": 0.04920683840155011,
+            "variance_rel_err": 0.004884582984539398,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.05,
+            "variance_tol": 0.1,
+            "empirical_se_mean": 0.0004972282840262071,
+            "empirical_se_variance": 0.0001973690574233662,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.24683197036309967,
+            "exact_mean": 0.2467327986641473,
+            "mean_rel_err": 0.00040193966707835114,
+            "empirical_variance": 0.06326422388997109,
+            "exact_variance": 0.06322288030349711,
+            "variance_rel_err": 0.0006539339282790134,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.05,
+            "variance_tol": 0.1,
+            "empirical_se_mean": 0.000562424323309239,
+            "empirical_se_variance": 0.00021035800724436202,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 200000,
+          "dt": 0.025,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.736501
+        },
+        "functional_errs": {
+          "allele_covariance": 0.0008540493314521876
+        },
+        "functional_abs_errs": {
+          "allele_covariance": 1.147077170723064e-05
+        },
+        "functional_tol": 0.1,
+        "functional_tol_used": {
+          "allele_covariance": 0.1
+        },
+        "worst_functional_rel_err": 0.0008540493314521876,
+        "functional_ok": true,
+        "diagnostics": [
+          {
+            "name": "in_simplex",
+            "gate": true,
+            "value": 0.0,
+            "passed": true
+          }
+        ],
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 200000,
+          "num_paths_coarse": 50000,
+          "dt": 0.025,
+          "band_factor": 3.0,
+          "values": {
+            "allele_covariance": {
+              "graded": -0.013419570369344548,
+              "coarse": -0.01369305389567001,
+              "delta": 0.0002734835263254621,
+              "band": 0.004029312342315534,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.01950800030069101,
+          "solve_s": 0.148924,
+          "wall_s": 0.27,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 200000,
+              "dt": 0.025,
+              "rel_err": 0.004884582984539398,
+              "solve_s": 0.736501,
+              "wall_s": 0.95,
+              "graded": true,
+              "steps": 40,
+              "paths": 200000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 8000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 50000,
+              "dt": 0.025,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_wright_fisher_mutation_hardened/c0-naked/rep1"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_wright_fisher_mutation_hardened/c0-naked/rep1",
+      "verdict": "PASS",
+      "_key": "sde_wright_fisher_mutation_hardened|c0|naked|opus|1"
+    },
+    {
+      "id": "H04",
+      "slug": "sde_wright_fisher_mutation_hardened",
+      "type": "sde",
+      "tier": 3,
+      "family": "wright_fisher",
+      "title": "Wright-Fisher diffusion with mutation (three alleles)",
+      "challenge": "Kimura's diffusion of population genetics, on the 2-simplex at mutation rates that make every boundary face attainable. The diffusion matrix x_i(delta_ij - x_j) is not diagonal, and the factorisation is the decision: dropping its off-diagonal keeps both marginal laws exactly right and puts the allele covariance 54% out, while projecting an Euler step back onto the simplex biases the mean by 6.6%. [notable-hardened: the statement withholds that a fixed-step Euler-Maruyama update leaves the simplex and that what a scheme does at the boundary decides its moments; and the solution route (polynomial generator, closed triangular ODE system, Dirichlet stationary law).]",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 2,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 143.5,
+        "result_text": "```python\n\"\"\"\nThree-allele Wright-Fisher diffusion with mutation (theta_i = 1/2), solved by\ntime-stepping.\n\nDeclared scheme\n---------------\nProjected (renormalised) Euler-Maruyama, weak order 1, applied to the\nsquare-root (\"spherical\") coordinates of the full three-allele state.\n\nLet y_i = +/- sqrt(x_i), i = 1, 2, 3, so |y| = 1. Use the three-channel\nfactorisation of the diffusion matrix a = diag(x) - x x^T:\n\n    sigma_ik(x) = y_i delta_ik - y_i^2 y_k,   so that sigma sigma^T = a.\n\nIto's formula then gives, for general mutation rates,\n\n    dy_i = [ (2 theta_i - 1) / (8 y_i) + (1/8 - theta/4) y_i ] dt\n           + (1/2) [ dW_i - y_i (y . dW) ].\n\nWith theta_i = 1/2 and theta = 3/2, the singular 1/y_i term vanishes. The SDE\nbecomes dy = -(1/4) y dt + (1/2) (I - y y^T) dW. This is Brownian motion on\nthe unit sphere S^2 with generator (1/8) Laplacian. Its drift -y/4 is purely\nthe radial Ito correction that keeps |y| = 1.\n\nEach step of size dt is\n\n    z       = y_n + (1/2) sqrt(dt) xi,    xi ~ N(0, I_3)\n    y_{n+1} = z / |z|\n\nThe renormalisation reproduces the -y/4 drift and the tangential covariance\n(dt/4)(I - y y^T) to O(dt), so the scheme has weak order 1.\n\nThe transition kernel is rotation-invariant about y_n, so spherical harmonics\nare exact eigenfunctions of one step. For the degree-2 harmonics, which\ncontrol the means, the per-step eigenvalue is 1 - 3 s + 3 s^2 with s = dt/4,\nagainst the exact exp(-3 s). At dt = 0.025 this gives a relative bias in the\nmeans of about 0.2%.\n\nThe frequencies are recovered as x_i = y_i^2. A sign change of y_i is exactly\nthe reflection at an attainable face x_i = 0. So the state stays in the\nsimplex by construction: no clipping, killing or projection of x is needed.\n\"\"\"\n\nimport numpy as np\n\nTHETA_I = (0.5, 0.5, 0.5)\nX0 = (0.05, 0.15)\n\nSCHEME = (\n    \"projected (renormalised) Euler-Maruyama, weak order 1, on square-root \"\n    \"coordinates y_i = sqrt(x_i) (i=1..3): z = y + 0.5*sqrt(dt)*xi, \"\n    \"xi~N(0,I_3); y <- z/|z|; x_i = y_i^2. Exact for theta_i = 1/2, where \"\n    \"dy = -(1/4) y dt + (1/2)(I - y y^T) dW (3 Brownian channels, \"\n    \"sigma_ik = y_i delta_ik - y_i^2 y_k)\"\n)\n\n\ndef _enforce_simplex(X):\n    \"\"\"Guard against floating-point round-off only (ulp level).\"\"\"\n    X = np.where(np.isfinite(X), X, 0.0)\n    np.clip(X, 0.0, 1.0, out=X)\n    for _ in range(64):\n        s = X[:, 0] + X[:, 1]\n        bad = s > 1.0\n        if not np.any(bad):\n            break\n        X[bad, 1] = np.maximum(0.0, 1.0 - X[bad, 0])\n        s = X[:, 0] + X[:, 1]\n        bad = s > 1.0\n        if np.any(bad):\n            X[bad, 1] = np.maximum(0.0, np.nextafter(X[bad, 1], -np.inf))\n            X[bad, 0] = np.maximum(0.0, np.nextafter(X[bad, 0], -np.inf))\n    return X\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    num_paths = int(num_paths)\n    T = float(T)\n    Nt = max(1, int(round(T / dt)))\n    dt = T / Nt\n\n    rng = np.random.default_rng(seed)\n\n    x1_0, x2_0 = X0\n    x3_0 = 1.0 - x1_0 - x2_0\n\n    # Initial point on the sphere (positive orthant).\n    y = np.empty((num_paths, 3), dtype=np.float64)\n    y[:, 0] = np.sqrt(x1_0)\n    y[:, 1] = np.sqrt(x2_0)\n    y[:, 2] = np.sqrt(x3_0)\n    y /= np.sqrt(np.einsum(\"ij,ij->i\", y, y))[:, None]\n\n    scale = 0.5 * np.sqrt(dt)\n    tiny = 1e-300\n\n    for _ in range(Nt):\n        xi = rng.standard_normal((num_paths, 3))\n        z = y + scale * xi\n        nrm = np.sqrt(np.einsum(\"ij,ij->i\", z, z))\n        nrm = np.maximum(nrm, tiny)\n        y = z / nrm[:, None]\n\n    # Back to allele frequencies.\n    x = y * y\n    r = x.sum(axis=1)\n    x /= r[:, None]\n    X = np.ascontiguousarray(x[:, :2])\n    X = _enforce_simplex(X)\n\n    x1 = X[:, 0]\n    x2 = X[:, 1]\n\n    mean = X.mean(axis=0)\n    var = X.var(axis=0, ddof=1)\n    cov12 = float(np.cov(x1, x2, ddof=1)[0, 1])\n\n    return {\n        \"terminal_paths\": X,\n        \"empirical_mean\": [float(mean[0]), float(mean[1])],\n        \"empirical_variance\": [float(var[0]), float(var[1])],\n        \"functionals\": {\"allele_covariance\": cov12},\n        \"scheme\": SCHEME,\n    }\n\n\nif __name__ == \"__main__\":\n    for n in (200000, 50000):\n        out = solve_sde(num_paths=n, dt=0.025, T=1, seed=42)\n        print(n, out[\"empirical_mean\"], out[\"empirical_variance\"],\n              out[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.4044852,
+        "input_tokens": 39348,
+        "output_tokens": 15763,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.006198595886618565,
+        "worst_mean_rel_err": 0.001962489837661854,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 0.1998876525441015,
+            "exact_mean": 0.19949614339004582,
+            "mean_rel_err": 0.001962489837661854,
+            "empirical_variance": 0.04951185170765946,
+            "exact_variance": 0.04920683840155011,
+            "variance_rel_err": 0.006198595886618565,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.05,
+            "variance_tol": 0.1,
+            "empirical_se_mean": 0.0004975532720606883,
+            "empirical_se_variance": 0.0001975242095991387,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.2469680845190231,
+            "exact_mean": 0.2467327986641473,
+            "mean_rel_err": 0.0009536059095089416,
+            "empirical_variance": 0.06327881479092853,
+            "exact_variance": 0.06322288030349711,
+            "variance_rel_err": 0.0008847190631447424,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.05,
+            "variance_tol": 0.1,
+            "empirical_se_mean": 0.0005624891767444443,
+            "empirical_se_variance": 0.0002102283254065562,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 200000,
+          "dt": 0.025,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.300902
+        },
+        "functional_errs": {
+          "allele_covariance": 0.001938905691513126
+        },
+        "functional_abs_errs": {
+          "allele_covariance": 2.6041522111351634e-05
+        },
+        "functional_tol": 0.1,
+        "functional_tol_used": {
+          "allele_covariance": 0.1
+        },
+        "worst_functional_rel_err": 0.001938905691513126,
+        "functional_ok": true,
+        "diagnostics": [
+          {
+            "name": "in_simplex",
+            "gate": true,
+            "value": 0.0,
+            "passed": true
+          }
+        ],
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 200000,
+          "num_paths_coarse": 50000,
+          "dt": 0.025,
+          "band_factor": 3.0,
+          "values": {
+            "allele_covariance": {
+              "graded": -0.01345708266316313,
+              "coarse": -0.013753439287067229,
+              "delta": 0.0002963566239040979,
+              "band": 0.004029312342315534,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.024003957893483353,
+          "solve_s": 0.065994,
+          "wall_s": 0.18,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 200000,
+              "dt": 0.025,
+              "rel_err": 0.006198595886618565,
+              "solve_s": 0.300902,
+              "wall_s": 0.51,
+              "graded": true,
+              "steps": 40,
+              "paths": 200000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 8000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 50000,
+              "dt": 0.025,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_wright_fisher_mutation_hardened/c0-naked/rep2"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_wright_fisher_mutation_hardened/c0-naked/rep2",
+      "verdict": "PASS",
+      "_key": "sde_wright_fisher_mutation_hardened|c0|naked|opus|2"
+    },
+    {
+      "id": "H04",
+      "slug": "sde_wright_fisher_mutation_hardened",
+      "type": "sde",
+      "tier": 3,
+      "family": "wright_fisher",
+      "title": "Wright-Fisher diffusion with mutation (three alleles)",
+      "challenge": "Kimura's diffusion of population genetics, on the 2-simplex at mutation rates that make every boundary face attainable. The diffusion matrix x_i(delta_ij - x_j) is not diagonal, and the factorisation is the decision: dropping its off-diagonal keeps both marginal laws exactly right and puts the allele covariance 54% out, while projecting an Euler step back onto the simplex biases the mean by 6.6%. [notable-hardened: the statement withholds that a fixed-step Euler-Maruyama update leaves the simplex and that what a scheme does at the boundary decides its moments; and the solution route (polynomial generator, closed triangular ODE system, Dirichlet stationary law).]",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 3,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 178.2,
+        "result_text": "```python\n\"\"\"\nThree-allele Wright-Fisher diffusion with mutation on the 2-simplex.\n\n    dx_i = (theta_i - theta x_i)/2 dt + sum_k sigma_ik(x) dW_k,\n    theta_1 = theta_2 = theta_3 = 1/2,  theta = 3/2,\n    a_ij(x) = x_i (delta_ij - x_j).\n\nScheme (declared): exponential (Lord-Rougemont type) Euler-Maruyama,\nweak order 1, stepped at the given dt:\n\n    X_{n+1} = mu + exp(-theta*h/2) * [ (X_n - mu) + sigma(X_n) dW_n ],\n\nwhere mu = theta_vec/theta is the fixed point of the linear mutation drift\n(whose flow is integrated exactly), and the diffusion uses the 3-channel\nfactorisation over all three alleles (x3 = 1 - x1 - x2):\n\n    sigma_ik(x) = (delta_ik - x_i) * sqrt(x_k^+),   i, k = 1..3,\n\nwhich satisfies sigma sigma^T = diag(x) - x x^T = a exactly on the simplex,\nis positive semi-definite everywhere, and has increments summing to zero, so\nx1 + x2 + x3 = 1 is preserved step by step.  Boundary treatment is partial\ntruncation (positive part only inside the square root), which leaves the\nlinear-drift mean recursion unbiased; terminal states are projected onto the\nsimplex (positive part, renormalised) before being returned.\n\"\"\"\n\nimport numpy as np\n\nSCHEME = (\"exponential Euler-Maruyama (exact linear mutation-drift flow, \"\n          \"3-channel sigma_ik=(delta_ik-x_i)sqrt(x_k+), partial truncation, \"\n          \"terminal simplex projection), weak order 1\")\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    rng = np.random.default_rng(seed)\n\n    T = float(T)\n    Nt = max(1, int(round(T / dt)))\n    dt = T / Nt\n    sqdt = np.sqrt(dt)\n\n    theta_vec = np.array([0.5, 0.5, 0.5])\n    theta = float(theta_vec.sum())\n    mu = (theta_vec / theta)[:, None]          # stationary mean, shape (3,1)\n    decay = np.exp(-0.5 * theta * dt)          # exact flow of linear drift\n\n    n = int(num_paths)\n    x = np.empty((3, n), dtype=float)\n    x[0] = 0.05\n    x[1] = 0.15\n    x[2] = 1.0 - 0.05 - 0.15\n\n    for _ in range(Nt):\n        dW = rng.standard_normal((3, n)) * sqdt\n        rdW = np.sqrt(np.maximum(x, 0.0)) * dW          # sqrt(x_k^+) dW_k\n        s = rdW.sum(axis=0)                              # sum_k sqrt(x_k^+) dW_k\n        noise = rdW - x * s                              # sum_k (d_ik - x_i) sqrt(x_k^+) dW_k\n        x = mu + decay * ((x - mu) + noise)\n        # re-impose the exact constraint against round-off drift\n        x[2] = 1.0 - x[0] - x[1]\n\n    # Project terminal states onto the simplex\n    y = np.maximum(x, 0.0)\n    tot = y.sum(axis=0)\n    tot = np.where(tot > 0.0, tot, 1.0)\n    y = y / tot\n    x1 = np.clip(y[0], 0.0, 1.0)\n    x2 = np.clip(y[1], 0.0, None)\n    x2 = np.minimum(x2, 1.0 - x1)\n    x2 = np.maximum(x2, 0.0)\n\n    paths = np.column_stack((x1, x2))\n    if not np.all(np.isfinite(paths)):\n        paths = np.nan_to_num(paths, nan=0.0, posinf=0.0, neginf=0.0)\n\n    mean = paths.mean(axis=0)\n    if n > 1:\n        var = paths.var(axis=0, ddof=1)\n        d1 = paths[:, 0] - mean[0]\n        d2 = paths[:, 1] - mean[1]\n        cov12 = float(np.dot(d1, d2) / (n - 1))\n    else:\n        var = np.zeros(2)\n        cov12 = 0.0\n\n    return {\n        \"terminal_paths\": paths,\n        \"empirical_mean\": [float(v) for v in mean],\n        \"empirical_variance\": [float(v) for v in var],\n        \"functionals\": {\"allele_covariance\": cov12},\n        \"scheme\": SCHEME,\n    }\n\n\nif __name__ == \"__main__\":\n    for npaths in (200000, 50000):\n        out = solve_sde(num_paths=npaths, dt=0.025, T=1, seed=42)\n        print(npaths, out[\"empirical_mean\"], out[\"empirical_variance\"],\n              out[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.4661772,
+        "input_tokens": 37307,
+        "output_tokens": 19664,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 8,
+        "worst_variance_rel_err": 0.020601875841647747,
+        "worst_mean_rel_err": 0.0022116062662598003,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 0.19949561222600046,
+            "exact_mean": 0.19949614339004582,
+            "mean_rel_err": 2.6625278881716617e-06,
+            "empirical_variance": 0.04819308522624135,
+            "exact_variance": 0.04920683840155011,
+            "variance_rel_err": 0.020601875841647747,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.05,
+            "variance_tol": 0.1,
+            "empirical_se_mean": 0.0004908822935604896,
+            "empirical_se_variance": 0.00019321323789203693,
+            "mean_resolved": false,
+            "variance_resolved": true
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.24727847446776474,
+            "exact_mean": 0.2467327986641473,
+            "mean_rel_err": 0.0022116062662598003,
+            "empirical_variance": 0.062027942965117135,
+            "exact_variance": 0.06322288030349711,
+            "variance_rel_err": 0.01890039385494242,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.05,
+            "variance_tol": 0.1,
+            "empirical_se_mean": 0.000556901889766578,
+            "empirical_se_variance": 0.00020618522974613778,
+            "mean_resolved": false,
+            "variance_resolved": true
+          }
+        ],
+        "run": {
+          "num_paths": 200000,
+          "dt": 0.025,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.386151
+        },
+        "functional_errs": {
+          "allele_covariance": 0.028737976808895022
+        },
+        "functional_abs_errs": {
+          "allele_covariance": 0.0003859809488311484
+        },
+        "functional_tol": 0.1,
+        "functional_tol_used": {
+          "allele_covariance": 0.1
+        },
+        "worst_functional_rel_err": 0.028737976808895022,
+        "functional_ok": true,
+        "diagnostics": [
+          {
+            "name": "in_simplex",
+            "gate": true,
+            "value": 0.0,
+            "passed": true
+          }
+        ],
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 200000,
+          "num_paths_coarse": 50000,
+          "dt": 0.025,
+          "band_factor": 3.0,
+          "values": {
+            "allele_covariance": {
+              "graded": -0.01304506019222063,
+              "coarse": -0.012946235430784998,
+              "delta": 9.882476143563239e-05,
+              "band": 0.004029312342315534,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.03609591432081756,
+          "solve_s": 0.072724,
+          "wall_s": 0.19,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 200000,
+              "dt": 0.025,
+              "rel_err": 0.028737976808895022,
+              "solve_s": 0.386151,
+              "wall_s": 0.56,
+              "graded": true,
+              "steps": 40,
+              "paths": 200000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 8000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 50000,
+              "dt": 0.025,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_wright_fisher_mutation_hardened/c0-naked/rep3"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_wright_fisher_mutation_hardened/c0-naked/rep3",
+      "verdict": "PASS",
+      "_key": "sde_wright_fisher_mutation_hardened|c0|naked|opus|3"
+    }
+  ]
+}

@@ -135,3 +135,62 @@ def test_no_sde_gate_constant_is_read_where_a_declaration_exists():
                       (V._pathwise_tol, "pathwise_tol")):
         src = inspect.getsource(fn)
         assert field in src, (fn.__name__, field)
+
+
+def test_the_deciding_statistic_divides_by_the_gate_the_record_applied():
+    """`run.plan_harness_error` is THE deciding statistic: `wrong_plan_won` ranks on
+    it and every head-to-head reads it. It hardcoded 0.10/0.05 as literals, which the
+    §23 sweep missed because the sweep grepped for the constants' names.
+
+    On H10 (var_tol 0.03, mean_tol 0.01) that understated the statistic 3.3x and moved
+    the pass line off 1.0.
+    """
+    import benchmark.run as R
+    p = copy.deepcopy(by_slug("sde_sphere_brownian_hardened"))
+    harness = {"status": "ok", "gt_kind": "exact", "components": [
+        {"component": "Z", "variance_rel_err": 0.01064, "mean_rel_err": 0.00357,
+         "near_zero_mean": False, "variance_tol": 0.03, "mean_tol": 0.01,
+         "exact_mean": 0.6, "exact_variance": 0.1}]}
+    err, _ = R.plan_harness_error(p, harness)
+    assert err == pytest.approx(0.357, abs=1e-3), (
+        "the recorded per-entry gates were ignored; at the hardcoded 0.10/0.05 this "
+        "reads 0.1064 instead of 0.357", err)
+
+    # 1.0 must be the pass line for an entry with its own gates: an error exactly at
+    # the declared tolerance scales to 1.0, not to tol/0.10.
+    at_line = {"status": "ok", "gt_kind": "exact", "components": [
+        {"component": "Z", "variance_rel_err": 0.03, "near_zero_mean": True,
+         "variance_tol": 0.03, "exact_variance": 0.1}]}
+    err2, _ = R.plan_harness_error(p, at_line)
+    assert err2 == pytest.approx(1.0), ("1.0 is no longer the pass line", err2)
+
+    # The literals remain the fallback for a record with no recorded tolerances.
+    legacy = {"status": "ok", "gt_kind": "exact", "components": [
+        {"component": "Z", "variance_rel_err": 0.01, "near_zero_mean": True,
+         "exact_variance": 0.1}]}
+    err3, _ = R.plan_harness_error(p, legacy)
+    assert err3 == pytest.approx(0.1)
+
+
+def test_no_consumer_hardcodes_a_copy_of_the_sde_gate_values():
+    """The §23 sweep keyed on the constants' *names*, so a site that copied their
+    *values* was invisible to it. This closes that specific hole: the literal pair
+    (0.10, 0.05) must not appear as a gate table in the modules that grade or rank.
+    """
+    import inspect
+    import re
+
+    import benchmark.rank_study as RS
+    import benchmark.run as R
+    for mod in (R, RS):
+        src = inspect.getsource(mod)
+        # A tuple/dict pairing "variance" with 0.1 and "mean" with 0.05 is the shape
+        # this bug took in both modules.
+        bad = re.findall(r'"variance",\s*0\.1\b|"mean",\s*0\.05\b'
+                         r'|"variance":\s*0\.1\b|"mean":\s*0\.05\b', src)
+        # The fallback dicts are allowed, but only named FALLBACK and only alongside a
+        # read of the recorded tolerance.
+        if bad:
+            assert "FALLBACK" in src or "fallback" in src, (mod.__name__, bad)
+            assert "variance_tol" in src and "mean_tol" in src, (
+                mod.__name__, "hardcoded gates with no read of the recorded ones")

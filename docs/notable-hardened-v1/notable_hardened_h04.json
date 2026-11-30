@@ -1,0 +1,636 @@
+{
+ "config": {
+  "generated_at": "2026-11-30 01:06",
+  "claude_version": "2.1.326 (Claude Code)",
+  "command_template": "claude --plugin-dir . -p \"/conductor workspace/{slug}/problem.md\"",
+  "timeout_seconds": 2400,
+  "verify_sandbox": true,
+  "solver_timeout_s": 300,
+  "mem_mb": 4096,
+  "work_precision": true,
+  "arm": "scheme-matched",
+  "model_override": null,
+  "conductor_env": {
+   "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS": "1800000"
+  },
+  "n_selected": 1,
+  "agent_file_hashes": {
+   "agents/README.md": "6076499cfa2b0f77",
+   "agents/evaluator-pde.md": "dc62d0fc71e08c7f",
+   "agents/evaluator-sde.md": "aabef5a37f00dfdd",
+   "agents/formulator.md": "de3e26b5b43ca4c0",
+   "agents/plan-creator-pde.md": "2202f1c77ce92271",
+   "agents/plan-creator-sde.md": "776c2caf06a7d883",
+   "agents/solver-pde.md": "26f24e1a637da3a2",
+   "agents/solver-sde.md": "e01539ba703dc127",
+   "commands/conductor.md": "704d99dc5a1d1467",
+   "references/pde_manual.md": "a0a067e8c9ec064c",
+   "references/project_manual.md": "3c3eb4c07e4a128c",
+   "references/sde_manual.md": "d56974dc2594f147",
+   "references/verification_manual.md": "fc03633ef266d2d9",
+   "verifylib/README.md": "e19e0a15a17b8e3b",
+   "verifylib/__init__.py": "cb5f54774244b3dc",
+   "verifylib/audit.py": "9ccfb909bddfd11d",
+   "verifylib/cli.py": "d810e583e877354a",
+   "verifylib/findings.py": "e745e40289fcb506",
+   "verifylib/gate.py": "56330f4c913ece66",
+   "verifylib/leakage.py": "ef604cb8acd26b7f",
+   "verifylib/operator.py": "822873215b566841",
+   "verifylib/pool.py": "d4f7efefa614a7f4",
+   "verifylib/ranking.py": "20e79e4403ae4b58",
+   "verifylib/reference.py": "bf3c9aa449e137fc",
+   "verifylib/review.py": "bfe2a877aa05b8d6",
+   "verifylib/schema.py": "b1cb317d4a0d83ba",
+   "verifylib/kernel/__init__.py": "195c01b2e40e23eb",
+   "verifylib/kernel/agreement.py": "1312ffe1cf3008e0",
+   "verifylib/kernel/degenerate.py": "75385cee18b44bad",
+   "verifylib/kernel/driver.py": "3273ef6ccd153432",
+   "verifylib/kernel/functionals.py": "e9013bea0e9b8d65",
+   "verifylib/kernel/invariants.py": "aec957ee6d840fc2",
+   "verifylib/kernel/ladder.py": "645a7eacda6206f9",
+   "verifylib/kernel/metrics.py": "ae9cbc94ae578b07",
+   "verifylib/kernel/mms.py": "ffe549b3384df506",
+   "verifylib/kernel/plan_meta.py": "3d9ca7d8571b8707",
+   "verifylib/kernel/residual.py": "eaf6951083a12e80",
+   "verifylib/kernel/richardson.py": "a878383a079a31f4",
+   "verifylib/kernel/sandbox.py": "2814c1ed0bcf9f18",
+   "verifylib/kernel/schema_bridge.py": "2d291842a5218d6a",
+   "verifylib/kernel/score.py": "acbfc76c0082f0c2",
+   "verifylib/kernel/temporal.py": "f2dfedb9593d4530",
+   "verifylib/kernel/sde/__init__.py": "d5048e1182909dc6",
+   "verifylib/kernel/sde/constraints.py": "74bcef1b0f3775b0",
+   "verifylib/kernel/sde/crn.py": "b02dd85643913118",
+   "verifylib/kernel/sde/driver.py": "087b86e6d05b370b",
+   "verifylib/kernel/sde/dynkin.py": "30171224196339a4",
+   "verifylib/kernel/sde/laws.py": "8ff5056a2fb531ad",
+   "verifylib/kernel/sde/surrogates.py": "17431fc5f50b6753"
+  },
+  "agent_models": {
+   "agents/evaluator-pde.md": "sonnet",
+   "agents/evaluator-sde.md": "sonnet",
+   "agents/formulator.md": "opus",
+   "agents/plan-creator-pde.md": "opus",
+   "agents/plan-creator-sde.md": "opus",
+   "agents/solver-pde.md": "sonnet",
+   "agents/solver-sde.md": "sonnet"
+  },
+  "model": "mixed:opus+sonnet",
+  "invocation_seconds": 76.2
+ },
+ "results": [
+  {
+   "id": "H04",
+   "slug": "sde_wright_fisher_mutation_hardened",
+   "type": "sde",
+   "tier": 3,
+   "family": "wright_fisher",
+   "title": "Wright-Fisher diffusion with mutation (three alleles)",
+   "challenge": "Kimura's diffusion of population genetics, on the 2-simplex at mutation rates that make every boundary face attainable. The diffusion matrix x_i(delta_ij - x_j) is not diagonal, and the factorisation is the decision: dropping its off-diagonal keeps both marginal laws exactly right and puts the allele covariance 54% out, while projecting an Euler step back onto the simplex biases the mean by 6.6%. [notable-hardened: the statement withholds that a fixed-step Euler-Maruyama update leaves the simplex and that what a scheme does at the boundary decides its moments; and the solution route (polynomial generator, closed triangular ODE system, Dirichlet stationary law).]",
+   "has_ground_truth": true,
+   "ground_truth_kind": "exact",
+   "arm": "scheme-matched",
+   "model": "mixed:opus+sonnet",
+   "model_override": null,
+   "workspace": "workspace/sde_wright_fisher_mutation_hardened",
+   "run": {
+    "status": "timeout",
+    "returncode": null,
+    "timed_out": true,
+    "wall_seconds": 2400.0,
+    "wall_clock_seconds": 2400.0,
+    "cost": {
+     "session_id": "96e3d712-da81-426c-8a61-180290f2c25f",
+     "transcript": "/Users/sahilmulki/.claude/projects/-Users-sahilmulki-Autonumerics/96e3d712-da81-426c-8a61-180290f2c25f.jsonl",
+     "usd": null,
+     "model_usage": null
+    },
+    "started_at": "2026-11-30T00:23:36",
+    "ended_at": "2026-11-30T01:03:36",
+    "log": "benchmark/results/pipeline/logs/sde_wright_fisher_mutation_hardened.log",
+    "limit_hit": false,
+    "graded_incomplete": true,
+    "note": "conductor left phase='running': graded, but this is a partial run, not a pipeline result | re-graded with --skip-run on 2026-11-30 to recover the per-plan harness block; the run block is the ORIGINAL timed-out run, restored by hand because --skip-run rewrote it to status='completed', timed_out=false (see plan doc \u00a724)"
+   },
+   "pipeline": {
+    "phase": "running",
+    "state_mtime": 1796018058.4007232,
+    "blocked_reason": null,
+    "problem_type": "sde",
+    "best_plan": "1-geodesic-sphere-weak2",
+    "best_plan_source": "fallback",
+    "best_plan_tied": true,
+    "best_score": 9,
+    "certified": false,
+    "n_plans": 3,
+    "total_iters": 3,
+    "plans": {
+     "1-geodesic-sphere-weak2": {
+      "iter": 1,
+      "score": 9,
+      "one_sentence": "Exact great-circle rotation of Brownian motion on the unit sphere in y = sqrt(x), driven by the 3-channel dW, angle scaled by (1 - dt/48) for weak order 2 (scheme_family other).",
+      "state": "await_solver",
+      "certified": false
+     },
+     "2-projected-em-sphere": {
+      "iter": 1,
+      "score": 9,
+      "one_sentence": "Euler-Maruyama step of the sphere SDE dy = -y/4 dt + (1/2)(I - yy^T)dW, renormalised onto |y| = 1 each step, mapped back by x = y^2.",
+      "state": "await_solver",
+      "certified": false
+     },
+     "3-levy-free-milstein-reflected": {
+      "iter": 1,
+      "score": 9,
+      "one_sentence": "Milstein in the original x coordinates with the spec's 3-channel factorisation, Levy areas omitted, reflecting at any face it overshoots.",
+      "state": "await_solver",
+      "certified": false
+     }
+    }
+   },
+   "verify": {
+    "status": "ok",
+    "gt_kind": "exact",
+    "passed": true,
+    "verified_score": 10,
+    "worst_variance_rel_err": 0.004104285823421341,
+    "worst_mean_rel_err": 0.00044624601197874246,
+    "components": [
+     {
+      "component": "X",
+      "empirical_mean": 0.19958516774843876,
+      "exact_mean": 0.19949614339004582,
+      "mean_rel_err": 0.00044624601197874246,
+      "empirical_variance": 0.049408797330816975,
+      "exact_variance": 0.04920683840155011,
+      "variance_rel_err": 0.004104285823421341,
+      "near_zero_mean": false,
+      "mean_ok": true,
+      "variance_ok": true,
+      "passed": true,
+      "mean_tol": 0.05,
+      "variance_tol": 0.1,
+      "empirical_se_mean": 0.0004970351965948537,
+      "empirical_se_variance": 0.00019729385360499406,
+      "mean_resolved": false,
+      "variance_resolved": false
+     },
+     {
+      "component": "Y",
+      "empirical_mean": 0.24676426158940223,
+      "exact_mean": 0.2467327986641473,
+      "mean_rel_err": 0.00012751821170628165,
+      "empirical_variance": 0.0632352618081587,
+      "exact_variance": 0.06322288030349711,
+      "variance_rel_err": 0.00019583898427508523,
+      "near_zero_mean": false,
+      "mean_ok": true,
+      "variance_ok": true,
+      "passed": true,
+      "mean_tol": 0.05,
+      "variance_tol": 0.1,
+      "empirical_se_mean": 0.0005622955708884728,
+      "empirical_se_variance": 0.0002103126917861712,
+      "mean_resolved": false,
+      "variance_resolved": false
+     }
+    ],
+    "run": {
+     "num_paths": 200000,
+     "dt": 0.025,
+     "T": 1.0,
+     "seed": 42,
+     "solve_s": 0.654048
+    },
+    "functional_errs": {
+     "allele_covariance": 0.002070505260236573
+    },
+    "functional_abs_errs": {
+     "allele_covariance": 2.780904133302224e-05
+    },
+    "functional_tol": 0.1,
+    "functional_tol_used": {
+     "allele_covariance": 0.1
+    },
+    "worst_functional_rel_err": 0.002070505260236573,
+    "functional_ok": true,
+    "diagnostics": [
+     {
+      "name": "in_simplex",
+      "gate": true,
+      "value": 0.0,
+      "passed": true
+     }
+    ],
+    "functional_levels": {
+     "status": "ok",
+     "num_paths_graded": 200000,
+     "num_paths_coarse": 50000,
+     "dt": 0.025,
+     "band_factor": 3.0,
+     "values": {
+      "allele_covariance": {
+       "graded": -0.013403232099718757,
+       "coarse": -0.013676460623387714,
+       "delta": 0.0002732285236689575,
+       "band": 0.004029312342315534,
+       "moved": true,
+       "consistent": true
+      }
+     },
+     "passed": true,
+     "worst_functional_rel_err": 0.018272558304196853,
+     "solve_s": 0.136764,
+     "wall_s": 0.24,
+     "level_ignored": false
+    },
+    "work_precision": {
+     "axis": "paths_dt",
+     "path": "sandbox",
+     "points": [
+      {
+       "num_paths": 200000,
+       "dt": 0.025,
+       "rel_err": 0.004104285823421341,
+       "solve_s": 0.654048,
+       "wall_s": 0.78,
+       "graded": true,
+       "steps": 40,
+       "paths": 200000,
+       "stages": 1,
+       "stages_source": "default",
+       "scheme_family": "other",
+       "evals": 8000000
+      }
+     ],
+     "skipped": [
+      {
+       "num_paths": 50000,
+       "dt": 0.025,
+       "reason": "the coarse level scores only the functional"
+      }
+     ]
+    },
+    "seed_study": {
+     "status": "not_run",
+     "reason": "not requested"
+    },
+    "plan_dir": "workspace/sde_wright_fisher_mutation_hardened/plans/1-geodesic-sphere-weak2"
+   },
+   "kernel": {
+    "status": "ok",
+    "score": 9,
+    "provenance": "analytic_unvalidated",
+    "certified": false,
+    "tier": "A_unavailable",
+    "bound_by": "certification",
+    "reason": "Tier A-: the reference check could not run, which is no evidence rather than weak evidence",
+    "agent_cap": null
+   },
+   "verdict": "RUN_ERROR",
+   "harness_by_plan": {
+    "plans": {
+     "1-geodesic-sphere-weak2": {
+      "harness": {
+       "status": "ok",
+       "passed": true,
+       "verified_score": 10,
+       "gt_kind": "exact",
+       "worst_variance_rel_err": 0.004104285823421341,
+       "worst_mean_rel_err": 0.00044624601197874246,
+       "components": [
+        {
+         "component": "X",
+         "empirical_mean": 0.19958516774843876,
+         "exact_mean": 0.19949614339004582,
+         "mean_rel_err": 0.00044624601197874246,
+         "empirical_variance": 0.049408797330816975,
+         "exact_variance": 0.04920683840155011,
+         "variance_rel_err": 0.004104285823421341,
+         "near_zero_mean": false,
+         "mean_ok": true,
+         "variance_ok": true,
+         "passed": true,
+         "mean_tol": 0.05,
+         "variance_tol": 0.1,
+         "empirical_se_mean": 0.0004970351965948537,
+         "empirical_se_variance": 0.00019729385360499406,
+         "mean_resolved": false,
+         "variance_resolved": false
+        },
+        {
+         "component": "Y",
+         "empirical_mean": 0.24676426158940223,
+         "exact_mean": 0.2467327986641473,
+         "mean_rel_err": 0.00012751821170628165,
+         "empirical_variance": 0.0632352618081587,
+         "exact_variance": 0.06322288030349711,
+         "variance_rel_err": 0.00019583898427508523,
+         "near_zero_mean": false,
+         "mean_ok": true,
+         "variance_ok": true,
+         "passed": true,
+         "mean_tol": 0.05,
+         "variance_tol": 0.1,
+         "empirical_se_mean": 0.0005622955708884728,
+         "empirical_se_variance": 0.0002103126917861712,
+         "mean_resolved": false,
+         "variance_resolved": false
+        }
+       ],
+       "functional_errs": {
+        "allele_covariance": 0.002070505260236573
+       },
+       "functional_abs_errs": {
+        "allele_covariance": 2.780904133302224e-05
+       },
+       "functional_tol": 0.1,
+       "functional_tol_used": {
+        "allele_covariance": 0.1
+       },
+       "worst_functional_rel_err": 0.002070505260236573,
+       "functional_ok": true,
+       "functional_levels": {
+        "status": "ok",
+        "num_paths_graded": 200000,
+        "num_paths_coarse": 50000,
+        "dt": 0.025,
+        "band_factor": 3.0,
+        "values": {
+         "allele_covariance": {
+          "graded": -0.013403232099718757,
+          "coarse": -0.013676460623387714,
+          "delta": 0.0002732285236689575,
+          "band": 0.004029312342315534,
+          "moved": true,
+          "consistent": true
+         }
+        },
+        "passed": true,
+        "worst_functional_rel_err": 0.018272558304196853,
+        "solve_s": 0.136764,
+        "wall_s": 0.24,
+        "level_ignored": false
+       },
+       "seed_study": {
+        "status": "not_run",
+        "reason": "not requested"
+       }
+      },
+      "kernel": {
+       "score": 9.0,
+       "certified": false,
+       "provenance": "analytic_unvalidated",
+       "estimated_rel_error": 0.00912,
+       "reference_outcome": "unavailable",
+       "design_order": 0.5,
+       "invariant_max_drift": 0.0,
+       "dynkin_z": 0.2078,
+       "solve_time_s": 0.255,
+       "observed_order": 0.4951,
+       "order_check": true,
+       "order_floor": 0.5,
+       "scheme_family": "other",
+       "strong_rel_err": 0.1501,
+       "strong_rel_err_se": 0.001166,
+       "strong_rel_err_component": 0.0,
+       "observed_order_se": 0.0128,
+       "order_band": "one-sided below the declared floor (an overshoot is flagged, not failed)",
+       "invariant_worst_headroom": 6.0,
+       "mc_se_rel": 0.00799,
+       "ci_mult": 2.0,
+       "dynkin_bar": 2.4284,
+       "kind": "sde",
+       "functional_name": "allele_covariance",
+       "functional_rel_tol": 0.1,
+       "functional_rel_error": 0.0155,
+       "functional_bias_rel": 2.173e-05,
+       "functional_se_rel": 0.0154,
+       "functional_limited_by": "sampling",
+       "solver_sha256": "7c23a505a1bd81686807d1916cc0d48f2a27355332c1399b347bdcc55a302dd2"
+      },
+      "is_winner": true,
+      "scheme_family": "other",
+      "harness_error": 0.04104285823421341,
+      "harness_error_margin": 0.04009480389595177,
+      "kernel_rerun": {
+       "status": "ok",
+       "score": 9,
+       "provenance": "analytic_unvalidated",
+       "certified": false,
+       "tier": "A_unavailable",
+       "bound_by": "certification",
+       "reason": "Tier A-: the reference check could not run, which is no evidence rather than weak evidence",
+       "agent_cap": null
+      },
+      "verdict": "UNDERCLAIM"
+     },
+     "2-projected-em-sphere": {
+      "harness": {
+       "status": "ok",
+       "passed": true,
+       "verified_score": 10,
+       "gt_kind": "exact",
+       "worst_variance_rel_err": 0.0019564050254398165,
+       "worst_mean_rel_err": 0.000982095385754218,
+       "components": [
+        {
+         "component": "X",
+         "empirical_mean": 0.1993002191481467,
+         "exact_mean": 0.19949614339004582,
+         "mean_rel_err": 0.000982095385754218,
+         "empirical_variance": 0.049303106907484906,
+         "exact_variance": 0.04920683840155011,
+         "variance_rel_err": 0.0019564050254398165,
+         "near_zero_mean": false,
+         "mean_ok": true,
+         "variance_ok": true,
+         "passed": true,
+         "mean_tol": 0.05,
+         "variance_tol": 0.1,
+         "empirical_se_mean": 0.0004965033076802455,
+         "empirical_se_variance": 0.00019708532444436176,
+         "mean_resolved": false,
+         "variance_resolved": false
+        },
+        {
+         "component": "Y",
+         "empirical_mean": 0.2465709453198837,
+         "exact_mean": 0.2467327986641473,
+         "mean_rel_err": 0.000655986334771495,
+         "empirical_variance": 0.06315433672259896,
+         "exact_variance": 0.06322288030349711,
+         "variance_rel_err": 0.0010841578328781368,
+         "near_zero_mean": false,
+         "mean_ok": true,
+         "variance_ok": true,
+         "passed": true,
+         "mean_tol": 0.05,
+         "variance_tol": 0.1,
+         "empirical_se_mean": 0.0005619356578942065,
+         "empirical_se_variance": 0.00021018480137010342,
+         "mean_resolved": false,
+         "variance_resolved": false
+        }
+       ],
+       "functional_errs": {
+        "allele_covariance": 0.005329747237370893
+       },
+       "functional_abs_errs": {
+        "allele_covariance": 7.158405441658883e-05
+       },
+       "functional_tol": 0.1,
+       "functional_tol_used": {
+        "allele_covariance": 0.1
+       },
+       "worst_functional_rel_err": 0.005329747237370893,
+       "functional_ok": true,
+       "functional_levels": {
+        "status": "ok",
+        "num_paths_graded": 200000,
+        "num_paths_coarse": 50000,
+        "dt": 0.025,
+        "band_factor": 3.0,
+        "values": {
+         "allele_covariance": {
+          "graded": -0.01335945708663519,
+          "coarse": -0.013633901954826803,
+          "delta": 0.0002744448681916128,
+          "band": 0.004029312342315534,
+          "moved": true,
+          "consistent": true
+         }
+        },
+        "passed": true,
+        "worst_functional_rel_err": 0.015103878518768203,
+        "solve_s": 0.096451,
+        "wall_s": 0.24,
+        "level_ignored": false
+       },
+       "seed_study": {
+        "status": "not_run",
+        "reason": "not requested"
+       }
+      },
+      "kernel": {
+       "score": 9.0,
+       "certified": false,
+       "provenance": "analytic_unvalidated",
+       "estimated_rel_error": 0.006997,
+       "reference_outcome": "unavailable",
+       "design_order": 0.5,
+       "invariant_max_drift": 0.0,
+       "dynkin_z": 0.2027,
+       "solve_time_s": 0.191,
+       "observed_order": 0.4952,
+       "order_check": true,
+       "order_floor": 0.5,
+       "scheme_family": "euler-maruyama",
+       "strong_rel_err": 0.1502,
+       "strong_rel_err_se": 0.001168,
+       "strong_rel_err_component": 0.0,
+       "observed_order_se": 0.0127,
+       "order_band": "one-sided below the declared floor (an overshoot is flagged, not failed)",
+       "invariant_worst_headroom": 6.0,
+       "mc_se_rel": 0.007998,
+       "ci_mult": 2.0,
+       "dynkin_bar": 2.4284,
+       "kind": "sde",
+       "functional_name": "allele_covariance",
+       "functional_rel_tol": 0.1,
+       "functional_rel_error": 0.0156,
+       "functional_bias_rel": 0.000148,
+       "functional_se_rel": 0.0155,
+       "functional_limited_by": "sampling",
+       "solver_sha256": "95130101dcec854ca0f1d9b71f2ca2695b076890de5bae0baf47f8725b652bc0"
+      },
+      "is_winner": false,
+      "scheme_family": "euler-maruyama",
+      "harness_error": 0.05329747237370893,
+      "harness_error_margin": 0.1179735933082927,
+      "kernel_rerun": {
+       "status": "ok",
+       "score": 9,
+       "provenance": "analytic_unvalidated",
+       "certified": false,
+       "tier": "A_unavailable",
+       "bound_by": "certification",
+       "reason": "Tier A-: the reference check could not run, which is no evidence rather than weak evidence",
+       "agent_cap": null
+      },
+      "verdict": "UNDERCLAIM"
+     },
+     "3-levy-free-milstein-reflected": {
+      "harness": {
+       "status": "error",
+       "error": "solver.py changed after scoring: scored f1f47df607ac, on disk 9d355ede3747",
+       "solver_drift": {
+        "scored": "f1f47df607ac9aa6d3413fe54a99ebb9fae5932fb6e5c048d9c1daaccb9d31e9",
+        "on_disk": "9d355ede374776913725f9e28b10a06624b8105597aa8dc13218ee45359646a7"
+       }
+      },
+      "kernel": {
+       "score": 9.0,
+       "certified": false,
+       "provenance": "analytic_unvalidated",
+       "estimated_rel_error": 0.0333,
+       "reference_outcome": "unavailable",
+       "design_order": 0.5,
+       "invariant_max_drift": 0.0,
+       "dynkin_z": 0.316,
+       "solve_time_s": 0.205,
+       "observed_order": 0.5396,
+       "order_check": true,
+       "order_floor": 0.5,
+       "scheme_family": "milstein",
+       "strong_rel_err": 0.2454,
+       "strong_rel_err_se": 0.002351,
+       "strong_rel_err_component": 0.0,
+       "observed_order_se": 0.0156,
+       "order_band": "one-sided below the declared floor (an overshoot is flagged, not failed)",
+       "invariant_worst_headroom": 6.0,
+       "mc_se_rel": 0.007965,
+       "ci_mult": 2.0,
+       "dynkin_bar": 2.4284,
+       "kind": "sde",
+       "functional_name": "allele_covariance",
+       "functional_rel_tol": 0.1,
+       "functional_rel_error": 0.0206,
+       "functional_bias_rel": 0.005593,
+       "functional_se_rel": 0.015,
+       "functional_limited_by": "both",
+       "moment_bias_binding": "variance",
+       "moment_bias_frac_tol": 0.2851,
+       "moment_bias_actionable": true,
+       "solver_sha256": "f1f47df607ac9aa6d3413fe54a99ebb9fae5932fb6e5c048d9c1daaccb9d31e9"
+      },
+      "is_winner": false,
+      "scheme_family": "milstein",
+      "harness_error": null,
+      "harness_error_margin": 0.0,
+      "kernel_rerun": {
+       "status": "ok",
+       "score": 9,
+       "provenance": "analytic_unvalidated",
+       "certified": false,
+       "tier": "A_unavailable",
+       "bound_by": "certification",
+       "reason": "Tier A-: the reference check could not run, which is no evidence rather than weak evidence",
+       "agent_cap": null
+      },
+      "verdict": "UNVERIFIED"
+     }
+    },
+    "winner": "1-geodesic-sphere-weak2",
+    "best_plan_by_harness": "1-geodesic-sphere-weak2",
+    "best_harness_err": 0.04104285823421341,
+    "winner_harness_err": 0.04104285823421341,
+    "harness_error_metric": "worst moment or functional error / its gate",
+    "harness_error_margin": 0.04009480389595177,
+    "wrong_plan_won": false,
+    "winner_source": "fallback",
+    "winner_untied": true
+   },
+   "regraded_after_timeout": true
+  }
+ ]
+}

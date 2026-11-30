@@ -227,6 +227,18 @@ def compute_verdict(rec):
     # RUN_ERROR so a spec regression is never read as flaky infrastructure.
     if run.get("status") == "spec_blocked":
         return "SPEC_BLOCKED"
+    # A partial run is not a pipeline result, whatever `status` says. Step 3d of run.py
+    # stamps `graded_incomplete` when the conductor left a phase other than
+    # done/complete/blocked, and until now *nothing read it* -- the comment there said
+    # it was "what a table filters on" and no table did. That made the flag decorative
+    # and the verdict forgeable: re-grading a timed-out record with --skip-run rewrites
+    # `status` from "timeout" to "completed" (and `timed_out` true -> false, `wall` ->
+    # null), so a run that was killed mid-flight came back out as a clean UNDERCLAIM.
+    # Reading the flag here closes that for *every* path that writes a partial record,
+    # not just the one caught doing it, because the flag survives a re-grade while
+    # `status` does not.
+    if run.get("graded_incomplete"):
+        return "RUN_ERROR"
     if run.get("status") != "completed":
         return "RUN_ERROR"
 
