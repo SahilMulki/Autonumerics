@@ -391,3 +391,197 @@ def test_the_noise_dimension_does_not_change_the_generator():
     # ...and both are the hand-differentiated answer: L(X^2+Y^2) = 2*0.1*(X+Y) + 0.72
     want = 2.0 * 0.1 * (X[:, 0] + X[:, 1]) + 0.36 * 2.0
     assert np.max(np.abs(a - want)) < 1e-7
+
+
+# --- the resident-set watchdog ----------------------------------------------
+#
+# `DEFAULT_MEM_MB` is applied through `RLIMIT_AS`/`RLIMIT_DATA`, and Darwin enforces
+# neither for the allocations numpy makes. The declared ceiling was therefore a
+# ceiling on Linux and a comment on macOS, and the symptom was not a failed solve
+# but a machine that stopped responding while one child swapped through the whole
+# 300 s budget (measured on `sde_sabr_cev_call_i`, 5.12 GB on a 17.2 GB machine).
+#
+# These tests run at a 64 MB ceiling rather than 4096, because a test that has to
+# allocate 4 GB to prove a ceiling works is a test that takes a machine down to
+# say so.
+
+GROWS = """
+import numpy as np
+
+def solve_pde(N, override=None):
+    blocks = []
+    for _ in range(400):
+        # Written, not just reserved: an untouched `np.empty` is address space on
+        # Linux and resident nowhere, and the quantity under test is the resident
+        # set. 16 MB a block, so the ceiling is crossed inside a few polls.
+        blocks.append(np.ones(2 * 1024 * 1024, dtype=float))
+    return {"numerical_solution": blocks[0][:N], "grid": {"x": np.arange(N)},
+            "t_final": 1.0}
+"""
+
+
+def test_a_solver_that_outgrows_its_ceiling_is_killed_not_swapped(tmp_path):
+    """End to end, through `run`, which is the only path the kernel uses.
+
+    `oom` is the right reason either way round: on Linux `RLIMIT_AS` fires first and
+    the child dies of `MemoryError`; on Darwin nothing fires and the watchdog kills
+    it. The point of the assertion is that the verdict no longer depends on which
+    platform it ran on."""
+    got = sandbox.run(_write(tmp_path, GROWS), "pde", {"N": 9},
+                      timeout_s=60, mem_mb=64)
+    assert got["status"] == "crashed", got
+    assert got["reason"] == "oom", got.get("error")
+    assert got["wall_s"] < 30, "it must be killed while it allocates, not at the deadline"
+
+
+def test_the_watchdog_kills_an_allocator_the_address_space_limit_cannot(tmp_path):
+    """`supervise` on its own, against a child that has *no* rlimit set.
+
+    This is the Darwin case reproduced on any platform: the test child is plain
+    Python, so nothing but the watchdog is between it and the machine's memory. It
+    is what separates the test above from one that would pass on Linux by the rlimit
+    alone and tell us nothing about the platform the defect was on."""
+    import subprocess
+    import sys
+
+    script = tmp_path / "grow.py"
+    script.write_text(
+        "import time\n"
+        "held = []\n"
+        "for _ in range(2000):\n"
+        "    held.append(bytearray(16 * 1024 * 1024))\n"
+        "    time.sleep(0.02)\n"
+        "time.sleep(60)\n")
+    proc = subprocess.Popen([sys.executable, str(script)],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        verdict, peak, overhead = sandbox.supervise(proc, 60, 64)
+    finally:
+        if proc.poll() is None:          # a failed assertion must not leak it
+            proc.kill()
+            proc.wait()
+    assert verdict == "oom", (verdict, peak)
+    assert peak is not None and peak > 64.0, peak
+    # It forked `ps` to find that out, and said so.
+    assert overhead > 0.0, overhead
+
+
+def test_a_solver_inside_its_ceiling_keeps_reporting_the_child_s_own_peak(tmp_path):
+    """The watchdog's sampled figure must not replace `_self_peak_mb` on success.
+
+    A poll every 250 ms can miss a spike between two samples; the child's
+    `getrusage` cannot. So the number that reaches `score.certify` is still the
+    child's, and the watchdog's is reported only where the child never wrote one."""
+    got = sandbox.run(_write(tmp_path, SOLVER), "pde", {"N": 9}, mem_mb=64)
+    assert got["status"] == "ok", got
+    assert got["peak_mem_mb"] and got["peak_mem_mb"] < 64.0
+    assert got["mem_mb_limit"] == 64
+
+
+def test_an_unmeasurable_resident_set_degrades_to_the_timeout_alone(tmp_path):
+    """`ps` absent, or a pid that has already gone -- `tree_rss_mb` returns None.
+
+    The required behaviour is the behaviour from before the watchdog existed: the
+    wall clock still fires. A watchdog that fails the run it cannot measure would be
+    worse than no watchdog, since the thing it cannot measure is usually a solver
+    that is working."""
+    import subprocess
+    import sys
+
+    proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        verdict, peak, overhead = sandbox.supervise(
+            proc, 1, 64, rss=lambda pid: None)
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+    assert verdict == "timeout" and peak is None
+    # Not zero: the injected sampler forks nothing, but `_kill_tree` still reads the
+    # process table once to find descendants. One `ps`, not a poll's worth -- which
+    # is the point of billing it to the supervisor rather than to the solver.
+    assert 0.0 <= overhead < 0.5, overhead
+    assert proc.poll() is not None, "the child must be reaped, not left running"
+
+
+def test_a_forked_worker_counts_against_the_solver_that_forked_it():
+    """The ceiling is a tree total, not one process's.
+
+    A solver that forks four workers over a 3 GB array is the case that takes a
+    machine down, and each worker on its own is inside the ceiling. The walk is
+    asserted on pids rather than megabytes because the sum over a copy-on-write tree
+    is not a predictable number -- what has to be true is that the grandchild is in
+    the set at all."""
+    import contextlib
+    import os
+    import subprocess
+    import sys
+    import time
+
+    parent = subprocess.Popen(
+        [sys.executable, "-c",
+         "import subprocess, sys, time\n"
+         "kid = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)'])\n"
+         "print(kid.pid, flush=True)\n"
+         "time.sleep(30)\n"],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    try:
+        grandchild = int(parent.stdout.readline().strip())
+        table = sandbox._rss_table()
+        assert table, "ps gave nothing; the rest of this test measures nothing"
+        reached = sandbox._descendants(parent.pid, table)
+        assert grandchild in reached, (parent.pid, grandchild)
+        assert sandbox.tree_rss_mb(parent.pid, table) > 0.0
+        # And the whole tree goes, not only the process we hold a handle to.
+        sandbox._kill_tree(parent)
+        for _ in range(50):
+            if grandchild not in sandbox._rss_table():
+                break
+            time.sleep(0.1)
+        assert grandchild not in sandbox._rss_table(), (
+            f"pid {grandchild} outlived the solver it belonged to")
+    finally:
+        if parent.poll() is None:
+            parent.kill()
+            parent.wait()
+        with contextlib.suppress(OSError, ProcessLookupError):
+            os.kill(grandchild, 9)
+
+
+def test_the_sampling_is_not_billed_to_the_solver_as_cost(tmp_path):
+    """`cpu_s` is the `cost` axis every ranking reads, and it is a delta over
+    `RUSAGE_CHILDREN` -- which counts the watchdog's `ps` calls too.
+
+    Measured 2026-11-28: 12 `ps` calls cost 0.175 CPU seconds, against the 0.114 s a
+    3-second sleeping solver spends on its own interpreter and numpy import. Left
+    in, sampling would have been the majority of the recorded cost of a cheap solve,
+    biasing the axis against exactly the fast schemes it exists to reward.
+
+    Self-calibrating rather than asserting an absolute number: the test measures the
+    same raw delta `run` starts from, so it holds on a machine where `ps` is cheaper
+    or dearer than it is here."""
+    plan = _write(tmp_path, "import numpy as np, time\n"
+                            "def solve_pde(N, override=None):\n"
+                            "    time.sleep(2)\n"
+                            "    x = np.linspace(0.0, 1.0, N)\n"
+                            "    return {'numerical_solution': x, 'grid': {'x': x},\n"
+                            "            't_final': 1.0}\n")
+    before = sandbox._child_cpu()
+    got = sandbox.run(plan, "pde", {"N": 9}, timeout_s=30)
+    after = sandbox._child_cpu()
+    assert got["status"] == "ok", got
+    raw = after - before
+    assert got["cpu_s"] < raw, (got["cpu_s"], raw)
+    assert raw - got["cpu_s"] >= 0.005, (
+        f"nothing measurable was subtracted (raw {raw}, reported {got['cpu_s']}); "
+        f"either the accounting is gone or `ps` is free on this machine")
+
+
+def test_the_watchdog_is_the_ceiling_the_rlimits_declare():
+    """Two ceilings would be a worse defect than one unenforced one: a solver told
+    it fits in 4096 MB and killed at 2048 cannot act on either number."""
+    import inspect
+    source = inspect.getsource(sandbox.run)
+    assert "supervise(proc, timeout_s, mem_mb)" in source
+    assert sandbox.DEFAULT_MEM_MB == 4096

@@ -536,6 +536,12 @@ def evaluate_sde(spec, plan_dir, agent):
         m["summary"]["strong_rel_err_se"] = order_detail.get("strong_rel_err_se")
         m["summary"]["strong_rel_err_component"] = order_detail.get(
             "strong_rel_err_component")
+    bound = order_detail.get("graded_error_bound") or {}
+    if bound.get("rel_err") is not None:
+        m["summary"]["strong_rel_err_bound"] = bound["rel_err"]
+        m["summary"]["strong_rel_err_bound_order_used"] = bound.get("order_used")
+    elif bound.get("reason"):
+        m["summary"]["strong_rel_err_bound_reason"] = bound["reason"]
     if strong_tol is not None:
         m["summary"]["strong_rel_err_tol"] = strong_tol
     # F17. `ranking.order` needs a *design* rate to measure the observed one
@@ -831,15 +837,25 @@ def evaluate_sde(spec, plan_dir, agent):
                          or not metrics.is_skip(m["checks"]["orders_ok"])
                          or not metrics.is_skip(m["checks"]["dynkin_ok"])),
         "e_fine": e_fine, "rel_err_tol": var_tol,
-        # The declared gate, the kernel's own strong error, and -- separately --
-        # whether that error may decide the gate. It may not: `crn.strong_error` is a
-        # self-convergence estimate with a 2-4x bias, good enough to order a pool and
-        # not good enough to certify one. The flag stays False until the calibration
-        # work lands, so `score.certify` keeps capping, and the number still reaches
-        # `ranking` through the summary.
+        # The declared gate, the two numbers the ladder produces, and -- separately
+        # -- whether either may decide the gate.
+        #
+        # `strong_rel_err` may not, and that has not changed: `crn.strong_error` is a
+        # per-component point estimate in the wrong norm, good enough to order a pool
+        # and not good enough to certify one. It still reaches `ranking` through the
+        # summary.
+        #
+        # `strong_rel_err_bound` may, and this is where the calibration work landed
+        # (2026-11-28, `docs/plan-harden-notable.md` §15e). It is an upper bound in
+        # the norm the harness grades, so **one-sided**: below the tolerance it
+        # certifies the gate was cleared; above it, it decides nothing and the cap
+        # stays. Measured over 30 plans it never certified a plan that fails -- it
+        # refused one that passes, at 3.3x conservatism, which is the price of a
+        # bound.
         "strong_rel_err_tol": strong_tol,
         "strong_rel_err": (m["summary"] or {}).get("strong_rel_err"),
-        "strong_rel_err_gated": False,
+        "strong_rel_err_bound": (m["summary"] or {}).get("strong_rel_err_bound"),
+        "strong_rel_err_gated": _strong_gate_cleared(m["summary"], strong_tol),
         # The one PDE-side gate with no SDE counterpart: there is no declared
         # initial *field* to check the solver reproduces at t0.
         "ic_consistent": None,
@@ -883,6 +899,33 @@ def evaluate_sde(spec, plan_dir, agent):
 
 
 # --- helpers ------------------------------------------------------------------
+
+def _strong_gate_cleared(summary, strong_tol):
+    """Whether the pathwise gate was **evaluated and cleared**, for `score.certify`.
+
+    One-sided on purpose, and this is the whole semantics of the flag. The number it
+    reads is `crn.graded_error_bound`'s upper bound on the graded error, so:
+
+    * ``bound <= tol`` proves the graded error is below the tolerance. The gate is
+      cleared and the cap lifts.
+    * ``bound > tol`` proves **nothing**. A bound above the line is consistent with a
+      true error well below it -- measured, one plan of 30 had a bound of 0.143
+      against a 0.11 gate and a true error of 0.043 -- so this is not a failure, it is
+      an undecided gate, and the cap stays at 9 exactly as it did before this flag
+      could ever be True.
+    * no bound at all (the ladder abstained) is the same undecided case.
+
+    So flipping this flag can only ever *raise* a score, never lower one, which is
+    what made it safe to turn on without re-registering every verdict that depends on
+    it.
+    """
+    if strong_tol is None:
+        return False
+    bound = (summary or {}).get("strong_rel_err_bound")
+    if not isinstance(bound, (int, float)) or isinstance(bound, bool):
+        return False
+    return bool(bound == bound and float(bound) <= float(strong_tol))
+
 
 def _scaled_timeout(timeout_s, scale):
     """The wall-clock budget for a call that asks for ``scale`` times the graded work.
@@ -1528,6 +1571,16 @@ def _orders(plan_dir, solve, num_paths, dt0, T, levels, seed, expected_strong,
         detail["strong_rel_err_reason"] = (
             (per[0].get("strong_error") or {}).get("reason") if per else
             "the ladder produced no components")
+    # And the **bound**, which is a different statistic from the worst component's
+    # point estimate above and is the only one of the two that may certify. It is
+    # computed from the whole ladder at once rather than per component, because the
+    # quantity the harness grades is pooled over paths and components together
+    # (`verify._rel_l2_over_paths` takes `np.mean` over the whole array) -- so a
+    # worst-of-components reduction is not a conservative version of it, it is a
+    # different number. Measured on N01, the two differ by 1.8x in the direction that
+    # matters: the per-component estimate on U alone reads 0.0593 where the pooled
+    # error is 0.0360, because S is integrated exactly and dilutes the pool.
+    detail["graded_error_bound"] = crn.graded_error_bound(runs)
     if exact and binding not in exact:
         detail["exact_components"] = [e["component"] for e in exact]
         detail["exact_components_note"] = (

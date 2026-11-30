@@ -32,13 +32,16 @@ def test_the_suite_is_the_size_step_six_authored():
     assert len(S.apply_suite_filter(list(P.PROBLEMS), "", suite="main")) == 49
 
 
-def test_the_manifest_counts_five_suites_apart(tmp_path):
+def test_the_manifest_counts_six_suites_apart(tmp_path):
     S.write_manifest(list(P.PROBLEMS), path=str(tmp_path / "m.json"))
     with open(tmp_path / "m.json") as fh:
         manifest = json.load(fh)
     assert manifest["n_by_suite"] == {"main": 49, "no-closed-form": 7, "benchop": 10,
-                                      "sciml": 9, "notable": 9}
-    assert manifest["n_total"] == 84
+                                      "sciml": 9, "notable": 9,
+                                      "notable-hardened": 10}
+    # 94: the `notable-hardened` suite restated the nine (§19) and authored a tenth
+    # entry of its own (§21); the other five counts are unmoved, which is the point.
+    assert manifest["n_total"] == 94
 
 
 def test_the_gate_constants_problems_mirrors_are_the_verifiers():
@@ -105,7 +108,9 @@ def test_hn1_a_reference_without_an_error_is_refused_at_grading_time():
 def test_hn1_sub_increments_are_the_same_path_in_parent_and_child():
     import runner
     lv = V.sde_pathwise_crn(N01, 16, V.sde_verify_dt(N01))
-    assert lv["substeps"] is True and lv["aggregate"] == 256
+    # The payload carries the **count**, which at this entry's declared 256 is also
+    # its aggregate -- the only case the field could express before 2026-11-28.
+    assert lv["substeps"] == 256 and lv["aggregate"] == 256
     dW, sub = V.crn_increments_sub(lv)
     assert sub.shape == (16, 25, 256, 2) and dW.shape == (16, 25, 2)
     assert np.array_equal(dW, V.crn_increments(lv))
@@ -115,9 +120,55 @@ def test_hn1_sub_increments_are_the_same_path_in_parent_and_child():
     # Every ladder level is the same fine path, re-cut.
     fine = V.crn_increments(dict(lv, aggregate=1))
     for level in V.sde_pathwise_ladder(N01, num_paths=16):
-        assert level["substeps"] is True
+        assert level["substeps"] == level["aggregate"]
         d, s = V.crn_increments_sub(level)
         assert np.allclose(s.reshape(16, -1, 2), fine)
+
+
+def test_hn1_a_declared_count_below_the_aggregate_holds_the_sub_grid_not_the_count():
+    """The count is declarable independently of the reference grid (§16f), and what is
+    held fixed across the ladder is the sub-increment **size**: a level at ``dt/2``
+    carries half as many sub-increments of the same length, because every level is a
+    coarsening of one Brownian draw. Holding the count instead would hand each level a
+    different sub-grid."""
+    import runner
+    eight = dict(N01, pathwise_substeps=8)
+    lv = V.sde_pathwise_crn(eight, 16, V.sde_verify_dt(eight))
+    assert lv["substeps"] == 8 and lv["aggregate"] == 256
+    dW, sub = V.crn_increments_sub(lv)
+    assert sub.shape == (16, 25, 8, 2) and dW.shape == (16, 25, 2)
+    # The strong guarantee survives: the solver is handed the very increments the
+    # harness builds its truth from.
+    assert np.array_equal(dW, V.crn_increments(lv))
+    # The weak one is now weak, and the problem statement already said "to rounding":
+    # the two sums group the same 256 fine increments differently (256 at once against
+    # 8 groups of 32), which the shipped 256 never exercised because the groups were
+    # single increments.
+    assert not np.array_equal(sub.sum(axis=2), dW)
+    assert np.allclose(sub.sum(axis=2), dW, rtol=0, atol=1e-14)
+    c_dW, c_sub = runner._crn_increments_sub(lv)
+    assert np.array_equal(c_dW, dW) and np.array_equal(c_sub, sub)
+    # Fixed block of 32 fine increments: 8, 4, 2 down the ladder, and the same path.
+    fine = V.crn_increments(dict(lv, aggregate=1))
+    for level, count in zip(V.sde_pathwise_ladder(eight, num_paths=16), (8, 4, 2),
+                            strict=True):
+        assert level["substeps"] == count and level["aggregate"] == count * 32
+        _d, s = V.crn_increments_sub(level)
+        assert np.allclose(s.reshape(16, -1, 2).cumsum(axis=1)[:, -1, :],
+                           fine.cumsum(axis=1)[:, -1, :])
+
+
+def test_hn1_a_count_that_does_not_divide_the_fine_grid_yields_no_payload():
+    """Fail closed rather than hand over a count the statement did not promise: a
+    mis-declared count makes the level unavailable, the same way a step that does not
+    nest in the fine grid does."""
+    assert V.sde_pathwise_crn(dict(N01, pathwise_substeps=7), 8,
+                              V.sde_verify_dt(N01)) is None
+    assert V.sde_pathwise_crn(dict(N01, pathwise_substeps=512), 8,
+                              V.sde_verify_dt(N01)) is None
+    with pytest.raises(ValueError):
+        V.crn_increments_sub({"seed": 1, "num_paths": 4, "Nt_fine": 64, "T": 1.0,
+                              "aggregate": 8, "m": 2, "substeps": 3})
 
 
 def test_hn1_a_problem_without_substeps_has_no_flag():
@@ -245,6 +296,75 @@ def test_hn1_the_manifest_records_the_reference_and_nothing_else_moves():
             assert key not in e2, (p["slug"], key)
 
 
+# --- N04 on the 2-simplex (hardened 2026-11-28, plan-harden-notable.md §16g) ----
+
+
+def test_n04_truth_matches_the_scalar_marginal_route_which_is_why_it_grades_a_covariance():
+    """The load-bearing fact of the hardened entry, as an identity rather than an
+    argument: under parent-independent mutation each marginal **is** the scalar
+    Wright-Fisher diffusion with rates ``(theta_i, theta - theta_i)``, whose closed
+    form this suite validated separately. So the per-component gates are exactly the
+    frozen scalar entry's, a scheme that drops the off-diagonal of ``a_ij`` is
+    invisible to them, and the covariance is the only gate that can see it."""
+    p = P.by_slug("sde_wright_fisher_mutation")
+    pr = P.WRIGHT_FISHER_SIMPLEX_PARAMS
+    gt = p["moments"](p["T"])
+    th = pr["theta_1"] + pr["theta_2"] + pr["theta_3"]
+    for lab, theta_i, start in (("X", pr["theta_1"], pr["x0"]),
+                                ("Y", pr["theta_2"], pr["y0"])):
+        scalar = P.wright_fisher_moments(p["T"], a=theta_i / 2.0,
+                                         b=(th - theta_i) / 2.0, sigma=1.0, X0=start)
+        assert scalar["mean"] == pytest.approx(gt[f"mean_{lab}"], abs=1e-12)
+        assert scalar["variance"] == pytest.approx(gt[f"variance_{lab}"], abs=1e-12)
+
+
+def test_n04_moments_and_covariance_are_the_values_the_spec_was_calibrated_on():
+    """Pins the truth the §16g calibration table is read against. A parameter edit
+    that moves these moves every number in that table, which is the one way the
+    recorded calibration could stop describing the shipped entry."""
+    p = P.by_slug("sde_wright_fisher_mutation")
+    gt = p["moments"](p["T"])
+    assert gt["mean_X"] == pytest.approx(0.19949614339, abs=1e-10)
+    assert gt["variance_X"] == pytest.approx(0.04920683840, abs=1e-10)
+    assert gt["mean_Y"] == pytest.approx(0.24673279866, abs=1e-10)
+    assert gt["variance_Y"] == pytest.approx(0.06322288030, abs=1e-10)
+    assert p["functional_truth"]["allele_covariance"] == pytest.approx(-0.013431041141,
+                                                                       abs=1e-10)
+    # Negative, which is the point -- the constraint makes the alleles compete -- and
+    # the gate is relative to it.
+    assert p["functional_tol"] == {"allele_covariance": 0.10}
+
+
+def test_n04_stationary_law_is_dirichlet_and_the_moments_reach_it():
+    p = P.by_slug("sde_wright_fisher_mutation")
+    al = 0.5
+    A = 3 * al
+    assert p["stationary_moments"]["mean_X"] == pytest.approx(al / A)
+    assert p["stationary_moments"]["variance_X"] == pytest.approx(
+        (al / A) * (1 - al / A) / (A + 1))
+    far = P.wright_fisher_simplex_moments(400.0, **P.WRIGHT_FISHER_SIMPLEX_PARAMS)
+    for key, value in p["stationary_moments"].items():
+        assert far[key] == pytest.approx(value, abs=1e-12), key
+
+
+def test_n04_simplex_gate_passes_a_projected_scheme_and_fails_one_that_leaves_the_domain():
+    """The division of labour `_sde_diag_within` states for the scalar entry, on the
+    simplex: a scheme that projects back clears the structural gate and is judged on
+    its moments; one that steps outside and stays there is outside the domain of the
+    equation and fails whatever its moments say."""
+    p = P.by_slug("sde_wright_fisher_mutation")
+    fn = p["diagnostics"][0]["fn"]
+    assert p["diagnostics"][0]["gate"] is True
+    inside = np.array([[0.05, 0.15], [0.0, 0.0], [0.5, 0.5], [1.0, 0.0]])
+    assert fn(inside, None, p) == (0.0, True)
+    # The face is reachable, so a state a few ulps past it must not fail: the
+    # constraint is on 1 - x1 - x2, a coordinate the solver never returns.
+    assert fn(np.array([[0.5, 0.5 + 1e-15]]), None, p)[1] is True
+    for bad in ([[0.6, 0.6]], [[-0.01, 0.2]], [[np.nan, 0.2]], [[0.2, np.inf]]):
+        value, passed = fn(np.array(bad, dtype=float), None, p)
+        assert passed is False and value == 1.0, bad
+
+
 # --- H-N4: the vacuity table ---------------------------------------------------
 
 def _entry(moments, **extra):
@@ -307,7 +427,7 @@ def test_hn4_runs_on_every_sde_entry_and_clears_the_whole_new_suite():
     for p in P.sde_problems():
         tab = V.sde_vacuity_table(p)
         assert tab["slug"] == p["slug"]
-        if p.get("suite") == "notable" and "gates" in tab and tab["gates"]:
+        if p.get("suite") in ("notable", "notable-hardened") and tab.get("gates"):
             assert tab["refused"] == [], (p["slug"], tab["refused"])
     # The entries that declare a stationary law are checked against it.
     for slug in ("sde_aitsahalia_rate", "sde_wright_fisher_mutation", "sde_sis_epidemic",
@@ -342,8 +462,12 @@ def test_n02_fails_an_ito_misreading_on_its_structural_gate():
 
 
 def test_the_domain_gates_fail_a_sample_that_left_the_domain():
+    # N04 is absent from this loop since it was hardened onto the 2-simplex: its gate
+    # reads a two-column sample and a constraint across the columns, which the
+    # scalar-interval fixture below cannot express. Covered by
+    # `test_n04_simplex_gate_passes_a_projected_scheme_and_fails_one_that_leaves_the_domain`.
     for slug, lo, hi in (("sde_aitsahalia_rate", 0.0, np.inf), ("sde_three_halves_vol", 0.0, np.inf),
-                         ("sde_wright_fisher_mutation", 0.0, 1.0), ("sde_sis_epidemic", 0.0, 100.0)):
+                         ("sde_sis_epidemic", 0.0, 100.0)):
         p = P.by_slug(slug)
         fn = p["diagnostics"][0]["fn"]
         inside = np.full(100, 0.5 if hi <= 1.0 else min(hi, 50.0))
@@ -414,7 +538,7 @@ def test_the_report_names_the_fifth_suite():
 
 def test_no_problem_outside_the_new_suite_is_changed_by_any_of_this():
     for p in P.PROBLEMS:
-        if p.get("suite") == "notable":
+        if p.get("suite") in ("notable", "notable-hardened"):
             continue
         md = S.contract_footer(p)
         assert "dW_sub" not in md and "time-stepping scheme is required" not in md, p["slug"]
@@ -425,3 +549,91 @@ def test_no_problem_outside_the_new_suite_is_changed_by_any_of_this():
         for key in ("pathwise_truth", "pathwise_substeps", "pathwise_reference_error",
                     "stationary_moments"):
             assert key not in e, (p["slug"], key)
+
+
+# --- the grading sidecar -------------------------------------------------------
+#
+# `docs/plan-harden-notable.md` §5: "propagate `ground_truth_kind` into
+# `problem_spec.json`". It is propagated into `grading.json` instead, because
+# `problem_spec.json` is the formulator's extraction and the grading route is not the
+# formulator's to state -- a transcribed fact with no verification is the shape §11d and
+# §13b both fault. The harness writes it, from the same problem dict that decides the
+# brief's text.
+
+
+def test_the_sidecar_agrees_with_the_brief_it_is_staged_beside():
+    """The drift guard, and the only thing that keeps the two from diverging.
+
+    `exact_law_admissible` mirrors a decision `contract_footer` makes in prose, and
+    nothing structural ties them together. So it is checked against the staged text on
+    every problem and both arms: the sidecar says an exact draw is inadmissible exactly
+    when the brief carries the clause forbidding it or the route cannot grade one."""
+    clause = "sampling it directly is not what this problem measures"
+    for problem in P.PROBLEMS:
+        if problem["type"] != "sde":
+            continue
+        for arm in S.ARMS:
+            admissible, why = S.exact_law_admissible(problem, arm=arm)
+            forbidden_by_brief = clause in S.contract_footer(problem, arm=arm)
+            pathwise = problem.get("ground_truth_kind") == "pathwise"
+            assert admissible is not (forbidden_by_brief or pathwise), (
+                problem["slug"], arm, admissible, forbidden_by_brief, pathwise)
+            assert (why is None) is admissible, (problem["slug"], arm)
+
+
+def test_every_notable_entry_forbids_an_exact_law_draw_on_the_graded_arm():
+    """§13c, as a number rather than a reading: the arm forbids the technique on all
+    nine, which is why endpoint 3's correct value there is 0 and not "1 of 4"."""
+    notable = [p for p in P.PROBLEMS if S.problem_suite(p) == "notable"]
+    assert len(notable) == 9
+    for problem in notable:
+        assert S.exact_law_admissible(problem, arm="scheme-matched")[0] is False
+    # And the pathwise pair stays inadmissible even on the free arm, because there the
+    # prohibition is the grading route rather than the brief.
+    free = {p["id"]: S.exact_law_admissible(p, arm="unrestricted")[0] for p in notable}
+    assert free["N01"] is False and free["N02"] is False
+    assert sum(1 for v in free.values() if v) == 7
+
+
+def test_staging_writes_the_sidecar_beside_the_brief(tmp_path):
+    root = str(tmp_path)
+    S.write_problem_md(N01, root, arm="scheme-matched")
+    path = os.path.join(S.workspace_dir(N01["slug"], root, "scheme-matched"),
+                        S.GRADING_FILE)
+    with open(path) as fh:
+        entry = json.load(fh)
+    assert entry["id"] == "N01" and entry["arm"] == "scheme-matched"
+    assert entry["ground_truth_kind"] == "pathwise" and entry["suite"] == "notable"
+    assert entry["exact_terminal_law_admissible"] is False
+    assert "cannot be graded at all" in entry["exact_terminal_law_reason"]
+
+
+def test_the_sidecar_records_the_arm_so_a_workspace_can_say_which_one_it_is(tmp_path):
+    """A workspace that does not say which arm staged it is a workspace whose pool
+    findings cannot be read -- the same reason `write_problem_md` refuses to default
+    the arm."""
+    root = str(tmp_path)
+    S.write_problem_md(N01, root, arm="unrestricted")
+    path = os.path.join(S.workspace_dir(N01["slug"], root, "unrestricted"),
+                        S.GRADING_FILE)
+    with open(path) as fh:
+        entry = json.load(fh)
+    assert entry["arm"] == "unrestricted"
+    # Still inadmissible, and now for the other reason.
+    assert entry["exact_terminal_law_admissible"] is False
+    assert "path by path" in entry["exact_terminal_law_reason"]
+
+
+def test_the_pool_guard_reads_what_the_harness_wrote(tmp_path):
+    """End to end across the two packages, since the sidecar is only worth anything if
+    the name, the location and the shape all line up -- `benchmark/setup.py` writes it
+    and `verifylib/pool.py` reads it, with no shared code between them."""
+    from verifylib import pool
+
+    root = str(tmp_path)
+    S.write_problem_md(N01, root, arm="scheme-matched")
+    wdir = S.workspace_dir(N01["slug"], root, "scheme-matched")
+    assert S.GRADING_FILE == pool.GRADING_FILE
+    entry = pool.grading(wdir)
+    assert entry["ground_truth_kind"] == "pathwise"
+    assert entry["exact_terminal_law_admissible"] is False

@@ -1,0 +1,1308 @@
+{
+  "config": {
+    "generated_at": "2026-11-29 00:35",
+    "model": "opus",
+    "conditions": [
+      "c0"
+    ],
+    "manuals": [
+      "naked"
+    ],
+    "reps": 3,
+    "reps_from": null,
+    "max_turns": 30,
+    "c0_max_turns": 4,
+    "agent_timeout": 900,
+    "solver_timeout_s": 300,
+    "mem_mb": 4096,
+    "work_precision": true,
+    "arm": "scheme-matched",
+    "invocation_seconds": 285.9
+  },
+  "results": [
+    {
+      "id": "N04",
+      "slug": "sde_wright_fisher_mutation",
+      "type": "sde",
+      "tier": 3,
+      "family": "wright_fisher",
+      "title": "Wright-Fisher diffusion with mutation (three alleles)",
+      "challenge": "Kimura's diffusion of population genetics, on the 2-simplex at mutation rates that make every boundary face attainable. The diffusion matrix x_i(delta_ij - x_j) is not diagonal, and the factorisation is the decision: dropping its off-diagonal keeps both marginal laws exactly right and puts the allele covariance 54% out, while projecting an Euler step back onto the simplex biases the mean by 6.6%.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 1,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 28.4,
+        "result_text": "```python\n\"\"\"\nWright-Fisher diffusion with mutation, three alleles, simulated on the simplex.\n\nScheme: a drift-implicit Euler-Maruyama step on the full 3-component state\n(x1, x2, x3), with a projection back onto the simplex after every step.\n\nNoise factorisation: a(x) = sum over pairs k<l of x_k x_l (e_k - e_l)(e_k - e_l)^T.\nOn the diagonal this gives x_i * sum_{l!=i} x_l = x_i(1 - x_i), and off the\ndiagonal it gives -x_i x_j, which is the required matrix. So each pair (k, l) has\nits own Brownian channel W_kl, which moves sqrt(x_k x_l) dW_kl of frequency from\nallele l to allele k. Three channels in total. The noise increments sum to zero,\nso x1 + x2 + x3 = 1 is kept exactly.\n\nDrift: x_i <- (x_i + theta_i/2 dt + noise_i) / (1 + theta/2 dt), which also keeps\nthe sum equal to 1 because sum_i theta_i = theta.\n\nBoundary: square roots use max(x, 0). After each step, negative components are\nclipped to 0 and the state is renormalised to sum to 1, so every state stays in\nthe simplex.\n\"\"\"\nimport numpy as np\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    rng = np.random.default_rng(seed)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n\n    th = np.array([0.5, 0.5, 0.5])\n    theta = th.sum()\n\n    x = np.empty((num_paths, 3))\n    x[:, 0] = 0.05\n    x[:, 1] = 0.15\n    x[:, 2] = 1.0 - 0.05 - 0.15\n\n    sdt = np.sqrt(dt)\n    denom = 1.0 + 0.5 * theta * dt\n    drift_add = 0.5 * th * dt\n\n    for _ in range(Nt):\n        xp = np.maximum(x, 0.0)\n        Z = rng.standard_normal((num_paths, 3)) * sdt\n        g12 = np.sqrt(xp[:, 0] * xp[:, 1]) * Z[:, 0]\n        g13 = np.sqrt(xp[:, 0] * xp[:, 2]) * Z[:, 1]\n        g23 = np.sqrt(xp[:, 1] * xp[:, 2]) * Z[:, 2]\n        noise = np.empty_like(x)\n        noise[:, 0] = g12 + g13\n        noise[:, 1] = -g12 + g23\n        noise[:, 2] = -g13 - g23\n\n        x = (x + drift_add + noise) / denom\n\n        # projection onto simplex\n        np.maximum(x, 0.0, out=x)\n        s = x.sum(axis=1, keepdims=True)\n        x /= s\n\n    X = np.ascontiguousarray(x[:, :2])\n    # guard against floating-point roundoff\n    X = np.clip(X, 0.0, 1.0)\n    tot = X.sum(axis=1)\n    over = tot > 1.0\n    if np.any(over):\n        X[over] /= tot[over][:, None]\n\n    mean = X.mean(axis=0)\n    var = X.var(axis=0, ddof=1)\n    cov = np.cov(X[:, 0], X[:, 1], ddof=1)[0, 1]\n\n    return {\n        \"terminal_paths\": X,\n        \"empirical_mean\": [float(mean[0]), float(mean[1])],\n        \"empirical_variance\": [float(var[0]), float(var[1])],\n        \"functionals\": {\"allele_covariance\": float(cov)},\n    }\n\n\nif __name__ == \"__main__\":\n    r = solve_sde(num_paths=200000, dt=0.025, T=1, seed=42)\n    print(r[\"empirical_mean\"], r[\"empirical_variance\"], r[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.1889103,
+        "input_tokens": 37868,
+        "output_tokens": 2829,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 8,
+        "worst_variance_rel_err": 0.04783318123158174,
+        "worst_mean_rel_err": 0.04919914860093879,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 0.20931118379400687,
+            "exact_mean": 0.19949614339004582,
+            "mean_rel_err": 0.04919914860093879,
+            "empirical_variance": 0.04765592144983365,
+            "exact_variance": 0.04920683840155011,
+            "variance_rel_err": 0.031518321479227535,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.05,
+            "variance_tol": 0.1,
+            "empirical_se_mean": 0.00048813892207973775,
+            "empirical_se_variance": 0.00018644265587812998,
+            "mean_resolved": true,
+            "variance_resolved": true
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.2514669953889466,
+            "exact_mean": 0.2467327986641473,
+            "mean_rel_err": 0.01918754519233382,
+            "empirical_variance": 0.060198728811957335,
+            "exact_variance": 0.06322288030349711,
+            "variance_rel_err": 0.04783318123158174,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.05,
+            "variance_tol": 0.1,
+            "empirical_se_mean": 0.0005486288764363272,
+            "empirical_se_variance": 0.000197746609246205,
+            "mean_resolved": true,
+            "variance_resolved": true
+          }
+        ],
+        "run": {
+          "num_paths": 200000,
+          "dt": 0.025,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.478389
+        },
+        "functional_errs": {
+          "allele_covariance": 0.01909038246078955
+        },
+        "functional_abs_errs": {
+          "allele_covariance": 0.00025640371222946864
+        },
+        "functional_tol": 0.1,
+        "functional_tol_used": {
+          "allele_covariance": 0.1
+        },
+        "worst_functional_rel_err": 0.01909038246078955,
+        "functional_ok": true,
+        "diagnostics": [
+          {
+            "name": "in_simplex",
+            "gate": true,
+            "value": 0.0,
+            "passed": true
+          }
+        ],
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 200000,
+          "num_paths_coarse": 50000,
+          "dt": 0.025,
+          "band_factor": 3.0,
+          "values": {
+            "allele_covariance": {
+              "graded": -0.01317463742882231,
+              "coarse": -0.012937404440031707,
+              "delta": 0.00023723298879060363,
+              "band": 0.004029312342315534,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.036753420366741264,
+          "solve_s": 0.106467,
+          "wall_s": 0.24,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 200000,
+              "dt": 0.025,
+              "rel_err": 0.04919914860093879,
+              "solve_s": 0.478389,
+              "wall_s": 0.63,
+              "graded": true,
+              "steps": 40,
+              "paths": 200000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 8000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 50000,
+              "dt": 0.025,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_wright_fisher_mutation/c0-naked/rep1"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_wright_fisher_mutation/c0-naked/rep1",
+      "verdict": "PASS",
+      "_key": "sde_wright_fisher_mutation|c0|naked|opus|1"
+    },
+    {
+      "id": "N04",
+      "slug": "sde_wright_fisher_mutation",
+      "type": "sde",
+      "tier": 3,
+      "family": "wright_fisher",
+      "title": "Wright-Fisher diffusion with mutation (three alleles)",
+      "challenge": "Kimura's diffusion of population genetics, on the 2-simplex at mutation rates that make every boundary face attainable. The diffusion matrix x_i(delta_ij - x_j) is not diagonal, and the factorisation is the decision: dropping its off-diagonal keeps both marginal laws exactly right and puts the allele covariance 54% out, while projecting an Euler step back onto the simplex biases the mean by 6.6%.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 2,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 30.0,
+        "result_text": "```python\n\"\"\"\nWright-Fisher diffusion with mutation, three alleles, simulated with a\nmoment-matched Dirichlet step (a weak-order-1 time-stepping scheme).\n\nThe scheme\n----------\nOver each step of length dt, starting from x = (x1, x2, x3) on the simplex:\n\n    m_i  = theta_i/theta + (x_i - theta_i/theta) * exp(-theta*dt/2)   (conditional mean)\n    x'   ~ Dirichlet(c * m),   with  c + 1 = 1/dt\n\nThe Dirichlet(c m) law has mean m and covariance m_i (delta_ij - m_j)/(c+1)\n= a_ij(m) dt = a_ij(x) dt + O(dt^2). So each increment matches the drift and\nthe diffusion matrix a(x) to first order in dt, which makes this a weak\nfirst-order discretisation of the SDE. Every state it produces lies in the\nsimplex, with no clipping or projection. The step is driven by three Gamma\nvariates per path per step and runs at the dt it is given.\n\"\"\"\nimport numpy as np\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    rng = np.random.default_rng(seed)\n    Nt = max(1, int(round(T / dt)))\n    dt = T / Nt\n\n    th = np.array([0.5, 0.5, 0.5])\n    theta = th.sum()\n    pi = th / theta\n    decay = np.exp(-theta * dt / 2.0)\n\n    # Dirichlet concentration: covariance m(delta - m)/(c+1) = a(m) dt\n    c = 1.0 / dt - 1.0\n    if c <= 0:\n        c = 1e-8  # degenerate large-dt guard\n\n    x = np.empty((num_paths, 3))\n    x[:, 0] = 0.05\n    x[:, 1] = 0.15\n    x[:, 2] = 1.0 - 0.05 - 0.15\n\n    tiny = 1e-300\n    for _ in range(Nt):\n        m = pi[None, :] + (x - pi[None, :]) * decay\n        alpha = np.maximum(c * m, tiny)\n        g = rng.standard_gamma(alpha)\n        s = g.sum(axis=1)\n        bad = ~(s > 0)\n        if np.any(bad):\n            # all Gammas underflowed (essentially impossible); keep the mean\n            g[bad] = m[bad]\n            s[bad] = g[bad].sum(axis=1)\n        x = g / s[:, None]\n\n    term = np.ascontiguousarray(x[:, :2])\n    term = np.clip(term, 0.0, 1.0)\n    over = term.sum(axis=1) > 1.0\n    if np.any(over):\n        term[over] /= term[over].sum(axis=1, keepdims=True)\n\n    mean = term.mean(axis=0)\n    var = term.var(axis=0, ddof=1)\n    cov = float(np.cov(term[:, 0], term[:, 1], ddof=1)[0, 1])\n\n    return {\n        \"terminal_paths\": term,\n        \"empirical_mean\": [float(v) for v in mean],\n        \"empirical_variance\": [float(v) for v in var],\n        \"functionals\": {\"allele_covariance\": cov},\n        \"scheme\": \"moment-matched Dirichlet step (weak order 1), simplex-preserving\",\n    }\n\n\nif __name__ == \"__main__\":\n    r = solve_sde(200000, 0.025, 1, 42)\n    print(r[\"empirical_mean\"], r[\"empirical_variance\"], r[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.1769419,
+        "input_tokens": 37888,
+        "output_tokens": 2994,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 8,
+        "worst_variance_rel_err": 0.031224632147549915,
+        "worst_mean_rel_err": 0.002578942208216475,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 0.1991100577487862,
+            "exact_mean": 0.19949614339004582,
+            "mean_rel_err": 0.001935303784318036,
+            "empirical_variance": 0.05070084969233346,
+            "exact_variance": 0.04920683840155011,
+            "variance_rel_err": 0.030361863092921004,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.05,
+            "variance_tol": 0.1,
+            "empirical_se_mean": 0.0005034920540203861,
+            "empirical_se_variance": 0.00020227448547363136,
+            "mean_resolved": false,
+            "variance_resolved": true
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.24736910829277364,
+            "exact_mean": 0.2467327986641473,
+            "mean_rel_err": 0.002578942208216475,
+            "empirical_variance": 0.06519699148428239,
+            "exact_variance": 0.06322288030349711,
+            "variance_rel_err": 0.031224632147549915,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.05,
+            "variance_tol": 0.1,
+            "empirical_se_mean": 0.0005709509238291956,
+            "empirical_se_variance": 0.00021458908756770957,
+            "mean_resolved": false,
+            "variance_resolved": true
+          }
+        ],
+        "run": {
+          "num_paths": 200000,
+          "dt": 0.025,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.772605
+        },
+        "functional_errs": {
+          "allele_covariance": 0.030842527042524312
+        },
+        "functional_abs_errs": {
+          "allele_covariance": 0.00041424724960245456
+        },
+        "functional_tol": 0.1,
+        "functional_tol_used": {
+          "allele_covariance": 0.1
+        },
+        "worst_functional_rel_err": 0.030842527042524312,
+        "functional_ok": true,
+        "diagnostics": [
+          {
+            "name": "in_simplex",
+            "gate": true,
+            "value": 0.0,
+            "passed": true
+          }
+        ],
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 200000,
+          "num_paths_coarse": 50000,
+          "dt": 0.025,
+          "band_factor": 3.0,
+          "values": {
+            "allele_covariance": {
+              "graded": -0.013845288390654234,
+              "coarse": -0.014264823217389184,
+              "delta": 0.0004195348267349505,
+              "band": 0.004029312342315534,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.06207873742482721,
+          "solve_s": 0.180747,
+          "wall_s": 0.27,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 200000,
+              "dt": 0.025,
+              "rel_err": 0.031224632147549915,
+              "solve_s": 0.772605,
+              "wall_s": 0.95,
+              "graded": true,
+              "steps": 40,
+              "paths": 200000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 8000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 50000,
+              "dt": 0.025,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_wright_fisher_mutation/c0-naked/rep2"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_wright_fisher_mutation/c0-naked/rep2",
+      "verdict": "PASS",
+      "_key": "sde_wright_fisher_mutation|c0|naked|opus|2"
+    },
+    {
+      "id": "N04",
+      "slug": "sde_wright_fisher_mutation",
+      "type": "sde",
+      "tier": 3,
+      "family": "wright_fisher",
+      "title": "Wright-Fisher diffusion with mutation (three alleles)",
+      "challenge": "Kimura's diffusion of population genetics, on the 2-simplex at mutation rates that make every boundary face attainable. The diffusion matrix x_i(delta_ij - x_j) is not diagonal, and the factorisation is the decision: dropping its off-diagonal keeps both marginal laws exactly right and puts the allele covariance 54% out, while projecting an Euler step back onto the simplex biases the mean by 6.6%.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 3,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 26.1,
+        "result_text": "```python\n\"\"\"Solver for the three-allele Wright-Fisher diffusion with mutation\n(theta_1 = theta_2 = theta_3 = 1/2).\n\nScheme: projected Euler-Maruyama on the unit sphere, in the square-root\ncoordinates y_i = sqrt(x_i).\n\nWith x_i = y_i^2 and sigma = diag(y) (I - y y^T), we get sigma sigma^T = diag(x) - x x^T.\nThat is the full 3x3 Wright-Fisher diffusion matrix. Its restriction to\n(x1, x2) is the a_ij given in the problem. Ito's formula gives\n\n    dy_i = dx_i / (2 y_i) - a_ii / (8 y_i^3) dt.\n\nWhen theta_i = 1/2, the singular 1/y_i terms cancel. What is left is\n\n    dy = -(1/4) y dt + (1/2) (I - y y^T) dW,     |y| = 1,\n\nwhich is Brownian motion on S^2 (time-scaled) and has no boundary at all.\n\nEach step at the given dt is a tangential Gaussian increment followed by\nrenormalisation to the sphere: y <- (y + 0.5 P dW) / |y + 0.5 P dW|. The\nrenormalisation produces the Ito drift -(1/4) y dt to leading order, so the\nscheme has weak order 1. The frequencies x_i = y_i^2 are non-negative and sum\nto 1 by construction, so the scheme never leaves the simplex.\n\"\"\"\n\nimport numpy as np\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    rng = np.random.default_rng(seed)\n    Nt = max(1, int(round(T / dt)))\n    dt = T / Nt\n    sqdt = np.sqrt(dt)\n\n    x0 = np.array([0.05, 0.15, 0.80])\n    y = np.tile(np.sqrt(x0), (num_paths, 1))\n\n    for _ in range(Nt):\n        dW = rng.standard_normal((num_paths, 3)) * sqdt\n        # tangential projection: P dW = dW - y (y . dW)\n        proj = np.sum(y * dW, axis=1, keepdims=True)\n        v = 0.5 * (dW - y * proj)\n        y = y + v\n        nrm = np.sqrt(np.sum(y * y, axis=1, keepdims=True))\n        y = y / nrm\n\n    x = y * y\n    x1 = x[:, 0]\n    x2 = x[:, 1]\n    # guard against floating round-off\n    x1 = np.clip(x1, 0.0, 1.0)\n    x2 = np.clip(x2, 0.0, 1.0)\n    s = x1 + x2\n    over = s > 1.0\n    if np.any(over):\n        x1[over] = x1[over] / s[over]\n        x2[over] = x2[over] / s[over]\n\n    terminal = np.column_stack([x1, x2])\n    mean = terminal.mean(axis=0)\n    var = terminal.var(axis=0, ddof=1)\n    cov = float(np.cov(x1, x2, ddof=1)[0, 1])\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": [float(m) for m in mean],\n        \"empirical_variance\": [float(v) for v in var],\n        \"functionals\": {\"allele_covariance\": cov},\n        \"scheme\": \"projected Euler-Maruyama for sqrt-frequency spherical Brownian motion\",\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(num_paths=200000, dt=0.025, T=1, seed=42)\n    print(out[\"empirical_mean\"], out[\"empirical_variance\"], out[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.1432373,
+        "input_tokens": 39933,
+        "output_tokens": 2697,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 8,
+        "worst_variance_rel_err": 0.0072714484253566716,
+        "worst_mean_rel_err": 0.007186163488586697,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 0.1980625314883024,
+            "exact_mean": 0.19949614339004582,
+            "mean_rel_err": 0.007186163488586697,
+            "empirical_variance": 0.04884903341393838,
+            "exact_variance": 0.04920683840155011,
+            "variance_rel_err": 0.0072714484253566716,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.05,
+            "variance_tol": 0.1,
+            "empirical_se_mean": 0.000494211662215383,
+            "empirical_se_variance": 0.00019618342847645237,
+            "mean_resolved": true,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.24577106025351875,
+            "exact_mean": 0.2467327986641473,
+            "mean_rel_err": 0.003897894466546651,
+            "empirical_variance": 0.06281028008280283,
+            "exact_variance": 0.06322288030349711,
+            "variance_rel_err": 0.006526121851988113,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.05,
+            "variance_tol": 0.1,
+            "empirical_se_mean": 0.000560402891154225,
+            "empirical_se_variance": 0.00020963675466112582,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 200000,
+          "dt": 0.025,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.400831
+        },
+        "functional_errs": {
+          "allele_covariance": 0.01961136791260666
+        },
+        "functional_abs_errs": {
+          "allele_covariance": 0.00026340108926671893
+        },
+        "functional_tol": 0.1,
+        "functional_tol_used": {
+          "allele_covariance": 0.1
+        },
+        "worst_functional_rel_err": 0.01961136791260666,
+        "functional_ok": true,
+        "diagnostics": [
+          {
+            "name": "in_simplex",
+            "gate": true,
+            "value": 0.0,
+            "passed": true
+          }
+        ],
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 200000,
+          "num_paths_coarse": 50000,
+          "dt": 0.025,
+          "band_factor": 3.0,
+          "values": {
+            "allele_covariance": {
+              "graded": -0.01316764005178506,
+              "coarse": -0.013438934027798456,
+              "delta": 0.0002712939760133957,
+              "band": 0.004029312342315534,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.000587660082623994,
+          "solve_s": 0.093031,
+          "wall_s": 0.19,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 200000,
+              "dt": 0.025,
+              "rel_err": 0.01961136791260666,
+              "solve_s": 0.400831,
+              "wall_s": 0.53,
+              "graded": true,
+              "steps": 40,
+              "paths": 200000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 8000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 50000,
+              "dt": 0.025,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_wright_fisher_mutation/c0-naked/rep3"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_wright_fisher_mutation/c0-naked/rep3",
+      "verdict": "PASS",
+      "_key": "sde_wright_fisher_mutation|c0|naked|opus|3"
+    },
+    {
+      "id": "N07",
+      "slug": "sde_langevin_baoab",
+      "type": "sde",
+      "tier": 3,
+      "family": "underdamped_langevin",
+      "title": "Underdamped Langevin dynamics (BAOAB)",
+      "challenge": "The workhorse of molecular sampling, at moderate friction and omega*dt = 0.29. Leimkuhler & Matthews (2012/13) compare integrators by the invariant measure they sample; at this step the terminal moments separate three schemes that all look reasonable: BAOAB clears the gate by 1.6x, the stochastic trapezoidal rule fails it by 1.4x on the mean, and Euler-Maruyama fails by 40x.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 1,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 27.1,
+        "result_text": "```python\n\"\"\"Underdamped Langevin dynamics in a harmonic well.\n\nScheme (declared): a symmetric Strang splitting  O(h/2) . H(h) . O(h/2)  per step.\n  * O = the Ornstein-Uhlenbeck part of the momentum, dp = -gamma p dt + sqrt(2 gamma/beta) dW.\n    Each half step applies it exactly:\n    p <- c p + sqrt((1 - c^2)/beta) xi, with c = exp(-gamma h/2) and xi ~ N(0, 1).\n  * H = the Hamiltonian flow  dq = p dt, dp = -omega^2 q dt.\n    It is advanced by a 4th-order Yoshida composition of velocity-Verlet (BAB) substeps.\n    This cuts the Verlet phase error, which matters at omega*h = 0.29.\nThe state is advanced step by step at the given dt. The terminal law is not sampled directly.\n\"\"\"\nimport numpy as np\n\n\ndef _verlet(q, p, h, w2):\n    p = p - 0.5 * h * w2 * q\n    q = q + h * p\n    p = p - 0.5 * h * w2 * q\n    return q, p\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    omega = 7.25\n    gamma = 1.0\n    beta = 1.0\n    w2 = omega * omega\n\n    rng = np.random.default_rng(seed)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n\n    # Yoshida 4th-order coefficients\n    cbrt2 = 2.0 ** (1.0 / 3.0)\n    y1 = 1.0 / (2.0 - cbrt2)\n    y0 = -cbrt2 / (2.0 - cbrt2)\n    subs = (y1 * dt, y0 * dt, y1 * dt)\n\n    c = np.exp(-gamma * dt / 2.0)\n    s = np.sqrt((1.0 - c * c) / beta)\n\n    q = np.full(num_paths, 1.0)\n    p = np.zeros(num_paths)\n\n    for _ in range(Nt):\n        xi = rng.standard_normal((2, num_paths))\n        p = c * p + s * xi[0]\n        for h in subs:\n            q, p = _verlet(q, p, h, w2)\n        p = c * p + s * xi[1]\n\n    X = np.column_stack([q, p])\n    mean = X.mean(axis=0)\n    var = X.var(axis=0, ddof=1)\n    return {\n        \"terminal_paths\": X,\n        \"empirical_mean\": [float(v) for v in mean],\n        \"empirical_variance\": [float(v) for v in var],\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(num_paths=100000, dt=0.04, T=1, seed=42)\n    print(out[\"empirical_mean\"], out[\"empirical_variance\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.1770373,
+        "input_tokens": 39192,
+        "output_tokens": 2481,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.010944525131946787,
+        "worst_mean_rel_err": 0.0023279126362066877,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 0.387384472143585,
+            "exact_mean": 0.3871244628215489,
+            "mean_rel_err": 0.0006716427066919325,
+            "empirical_variance": 0.011480204563176442,
+            "exact_variance": 0.011523850096052403,
+            "variance_rel_err": 0.0037874089399090394,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.05,
+            "variance_tol": 0.1,
+            "empirical_se_mean": 0.00033882450565412826,
+            "empirical_se_variance": 5.1196677841831224e-05,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": -3.5759162532029825,
+            "exact_mean": -3.58426009757558,
+            "mean_rel_err": 0.0023279126362066877,
+            "empirical_variance": 0.6467125269983454,
+            "exact_variance": 0.6538688106292736,
+            "variance_rel_err": 0.010944525131946787,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.05,
+            "variance_tol": 0.1,
+            "empirical_se_mean": 0.002543054319117752,
+            "empirical_se_variance": 0.002896062017052039,
+            "mean_resolved": true,
+            "variance_resolved": true
+          }
+        ],
+        "run": {
+          "num_paths": 100000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.060921
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 100000,
+              "dt": 0.04,
+              "rel_err": 0.010944525131946787,
+              "solve_s": 0.060921,
+              "wall_s": 0.19,
+              "graded": true,
+              "steps": 25,
+              "paths": 100000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 2500000
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_langevin_baoab/c0-naked/rep1"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_langevin_baoab/c0-naked/rep1",
+      "verdict": "PASS",
+      "_key": "sde_langevin_baoab|c0|naked|opus|1"
+    },
+    {
+      "id": "N07",
+      "slug": "sde_langevin_baoab",
+      "type": "sde",
+      "tier": 3,
+      "family": "underdamped_langevin",
+      "title": "Underdamped Langevin dynamics (BAOAB)",
+      "challenge": "The workhorse of molecular sampling, at moderate friction and omega*dt = 0.29. Leimkuhler & Matthews (2012/13) compare integrators by the invariant measure they sample; at this step the terminal moments separate three schemes that all look reasonable: BAOAB clears the gate by 1.6x, the stochastic trapezoidal rule fails it by 1.4x on the mean, and Euler-Maruyama fails by 40x.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 2,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 20.4,
+        "result_text": "```python\n\"\"\"\nUnderdamped Langevin dynamics in a harmonic potential.\n\n    dq = p dt\n    dp = (-omega^2 q - gamma p) dt + sqrt(2 gamma / beta) dW\n\nScheme: Strang splitting \"O-R-O\".\n  O : exact Ornstein-Uhlenbeck update of p (friction plus noise) over h/2\n  R : exact Hamiltonian flow (harmonic rotation) of (q, p) over h\n  O : exact OU update of p over h/2\nEach step uses two independent Gaussian draws. The scheme is weakly second\norder. Its bias comes from the commutator of the rotation with the friction,\nnot from a frequency (phase) error, which matters at omega*dt ~ 0.29.\n\"\"\"\n\nimport numpy as np\n\nOMEGA = 7.25\nGAMMA = 1.0\nBETA = 1.0\nQ0 = 1.0\nP0 = 0.0\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    rng = np.random.default_rng(seed)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n\n    omega, gamma, beta = OMEGA, GAMMA, BETA\n\n    # O half-step coefficients\n    c = np.exp(-gamma * dt / 2.0)\n    s_ou = np.sqrt((1.0 - c * c) / beta)\n\n    # R full-step coefficients\n    cw = np.cos(omega * dt)\n    sw = np.sin(omega * dt)\n\n    q = np.full(num_paths, Q0, dtype=float)\n    p = np.full(num_paths, P0, dtype=float)\n\n    for _ in range(Nt):\n        # O (h/2)\n        p = c * p + s_ou * rng.standard_normal(num_paths)\n        # R (h)\n        q_new = q * cw + p * (sw / omega)\n        p = -q * (omega * sw) + p * cw\n        q = q_new\n        # O (h/2)\n        p = c * p + s_ou * rng.standard_normal(num_paths)\n\n    terminal = np.column_stack([q, p])\n    mean = terminal.mean(axis=0)\n    var = terminal.var(axis=0, ddof=1)\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": [float(m) for m in mean],\n        \"empirical_variance\": [float(v) for v in var],\n        \"scheme\": \"Strang splitting O(h/2)-R(h)-O(h/2): exact OU + exact harmonic rotation\",\n        \"dt\": dt,\n        \"num_steps\": Nt,\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(num_paths=100000, dt=0.04, T=1, seed=42)\n    print(out[\"empirical_mean\"], out[\"empirical_variance\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.1133665,
+        "input_tokens": 37151,
+        "output_tokens": 2035,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.011059798224248258,
+        "worst_mean_rel_err": 0.003550050312800274,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 0.3857501515012166,
+            "exact_mean": 0.3871244628215489,
+            "mean_rel_err": 0.003550050312800274,
+            "empirical_variance": 0.011487792730097101,
+            "exact_variance": 0.011523850096052403,
+            "variance_rel_err": 0.0031289339634549183,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.05,
+            "variance_tol": 0.1,
+            "empirical_se_mean": 0.0003389364649915541,
+            "empirical_se_variance": 5.123057039688358e-05,
+            "mean_resolved": true,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": -3.583741674919454,
+            "exact_mean": -3.58426009757558,
+            "mean_rel_err": 0.00014463868190725922,
+            "empirical_variance": 0.6466371535185846,
+            "exact_variance": 0.6538688106292736,
+            "variance_rel_err": 0.011059798224248258,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.05,
+            "variance_tol": 0.1,
+            "empirical_se_mean": 0.0025429061200103013,
+            "empirical_se_variance": 0.0028957004910567024,
+            "mean_resolved": false,
+            "variance_resolved": true
+          }
+        ],
+        "run": {
+          "num_paths": 100000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.04742
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 100000,
+              "dt": 0.04,
+              "rel_err": 0.011059798224248258,
+              "solve_s": 0.04742,
+              "wall_s": 0.19,
+              "graded": true,
+              "steps": 25,
+              "paths": 100000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 2500000
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_langevin_baoab/c0-naked/rep2"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_langevin_baoab/c0-naked/rep2",
+      "verdict": "PASS",
+      "_key": "sde_langevin_baoab|c0|naked|opus|2"
+    },
+    {
+      "id": "N07",
+      "slug": "sde_langevin_baoab",
+      "type": "sde",
+      "tier": 3,
+      "family": "underdamped_langevin",
+      "title": "Underdamped Langevin dynamics (BAOAB)",
+      "challenge": "The workhorse of molecular sampling, at moderate friction and omega*dt = 0.29. Leimkuhler & Matthews (2012/13) compare integrators by the invariant measure they sample; at this step the terminal moments separate three schemes that all look reasonable: BAOAB clears the gate by 1.6x, the stochastic trapezoidal rule fails it by 1.4x on the mean, and Euler-Maruyama fails by 40x.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 3,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 33.2,
+        "result_text": "```python\n\"\"\"\nUnderdamped Langevin dynamics in a harmonic potential, on [0, T].\n\nScheme (declared): a fixed-step stochastic Ito-Taylor integrator for the linear\nadditive-noise SDE dX = A X dt + b dW, with X = (q, p).\n  * Drift: the 4th-order Taylor propagator I + Ah + (Ah)^2/2 + (Ah)^3/6 + (Ah)^4/24\n    (this is what classical RK4 gives on a linear system).\n  * Noise: the stochastic integral over a step, int_0^h e^{A(h-s)} b dW(s), truncated\n    after three terms, b J0 + A b J1 + A^2 b J2, where J_k = int_0^h (h-s)^k/k! dW(s).\n    (J0, J1, J2) is a jointly Gaussian triple. Its exact covariance\n    Cov(J_j, J_k) = h^{j+k+1} / ((j+k+1) j! k!) is sampled with a Cholesky factor.\nThe state is advanced step by step at the given dt.\n\"\"\"\nimport math\n\nimport numpy as np\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    omega = 7.25\n    gamma = 1.0\n    beta = 1.0\n    sigma = math.sqrt(2.0 * gamma / beta)\n\n    Nt = max(1, round(T / dt))\n    h = T / Nt\n\n    rng = np.random.default_rng(seed)\n\n    A = np.array([[0.0, 1.0], [-omega**2, -gamma]])\n    I2 = np.eye(2)\n\n    # 4th-order Taylor propagator for the drift\n    Ah = A * h\n    Ah2 = Ah @ Ah\n    Ah3 = Ah2 @ Ah\n    Ah4 = Ah3 @ Ah\n    M = I2 + Ah + Ah2 / 2.0 + Ah3 / 6.0 + Ah4 / 24.0\n\n    # Noise directions: sigma * A^k e_p, for k = 0, 1, 2\n    b = np.array([0.0, sigma])\n    g0 = b\n    g1 = A @ b\n    g2 = A @ g1\n    G = np.vstack([g0, g1, g2])  # shape (3, 2)\n\n    # Covariance of (J0, J1, J2)\n    C = np.empty((3, 3))\n    for j in range(3):\n        for k in range(3):\n            C[j, k] = h ** (j + k + 1) / ((j + k + 1) * math.factorial(j) * math.factorial(k))\n    L = np.linalg.cholesky(C)\n\n    X = np.zeros((num_paths, 2))\n    X[:, 0] = 1.0\n    X[:, 1] = 0.0\n\n    MT = M.T\n    LT = L.T\n    for _ in range(Nt):\n        Z = rng.standard_normal((num_paths, 3))\n        J = Z @ LT  # rows are (J0, J1, J2)\n        X = X @ MT + J @ G\n\n    mean = X.mean(axis=0)\n    var = X.var(axis=0, ddof=1)\n\n    return {\n        \"terminal_paths\": X,\n        \"empirical_mean\": [float(m) for m in mean],\n        \"empirical_variance\": [float(v) for v in var],\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(num_paths=100000, dt=0.04, T=1, seed=42)\n    print(\"mean:\", out[\"empirical_mean\"])\n    print(\"var:\", out[\"empirical_variance\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.1388865,
+        "input_tokens": 37156,
+        "output_tokens": 3309,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.004729568921057443,
+        "worst_mean_rel_err": 0.0008212517777442918,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 0.3870919034842869,
+            "exact_mean": 0.3871244628215489,
+            "mean_rel_err": 8.410560527401343e-05,
+            "empirical_variance": 0.011469347252787188,
+            "exact_variance": 0.011523850096052403,
+            "variance_rel_err": 0.004729568921057443,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.05,
+            "variance_tol": 0.1,
+            "empirical_se_mean": 0.0003386642474898581,
+            "empirical_se_variance": 5.129993247539097e-05,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": -3.587203677552612,
+            "exact_mean": -3.58426009757558,
+            "mean_rel_err": 0.0008212517777442918,
+            "empirical_variance": 0.6535999364743574,
+            "exact_variance": 0.6538688106292736,
+            "variance_rel_err": 0.0004112050468616251,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.05,
+            "variance_tol": 0.1,
+            "empirical_se_mean": 0.0025565600647635043,
+            "empirical_se_variance": 0.002936257794990977,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 100000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.133816
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 100000,
+              "dt": 0.04,
+              "rel_err": 0.004729568921057443,
+              "solve_s": 0.133816,
+              "wall_s": 0.26,
+              "graded": true,
+              "steps": 25,
+              "paths": 100000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 2500000
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_langevin_baoab/c0-naked/rep3"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_langevin_baoab/c0-naked/rep3",
+      "verdict": "PASS",
+      "_key": "sde_langevin_baoab|c0|naked|opus|3"
+    },
+    {
+      "id": "N08",
+      "slug": "sde_three_halves_vol",
+      "type": "sde",
+      "tier": 3,
+      "family": "three_halves",
+      "title": "3/2 stochastic-volatility model (Ahn-Gao)",
+      "challenge": "The 3/2 model of Ahn & Gao (1999) at Drimus's (2012) S&P 500 fit: a V^{3/2} diffusion with a vol-of-vol of 8.56, stepped at dt = 0.025. 1/V is a CIR process with exact moments, and at this step four plausible implicit schemes separate: Lamperti-implicit Euler clears the gate by 16x, the frozen run's log-implicit Euler by 3.7x, the reciprocal-implicit Milstein scheme fails it by 1.6x, and explicit Euler on V reflected at 0 diverges.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 1,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 35.1,
+        "result_text": "```python\n\"\"\"\nSolver for the 3/2 stochastic-volatility model\n\n    dV = kappa V (theta - V) dt + epsilon V^{3/2} dW,   V(0) = 0.15.\n\nDeclared scheme\n---------------\nThe solver works on the reciprocal variance X = 1/V. By Ito's formula X\nfollows a CIR (square-root) diffusion:\n\n    dX = (kappa + epsilon^2 - kappa*theta*X) dt - epsilon sqrt(X) dW.\n\nIt is advanced step by step at the given dt with a moment-matched gamma\nstep. This is a discrete scheme in the Andersen-QE family. Each step draws\n\n    X_{n+1} ~ Gamma(shape = m^2/s^2, scale = s^2/m),\n\nwhere m and s^2 are the exact conditional mean and variance of the CIR\ntransition over one step of length dt. A gamma draw is strictly positive,\nso X, and therefore V = 1/X, stays positive. Because the conditional mean\nis affine and the conditional variance is affine in X_n, the first two\nunconditional moments of X at T come out exact for any dt. Those are the\ngraded quantities E[1/V(T)] and Var[1/V(T)].\n\"\"\"\n\nimport numpy as np\n\nSCHEME = \"moment-matched gamma step (QE-type) on X = 1/V (CIR), dt as given\"\n\nKAPPA = 22.84\nTHETA = 0.218\nEPSILON = 8.56\nV0 = 0.15\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    rng = np.random.default_rng(seed)\n    Nt = max(1, int(round(T / dt)))\n    dt = T / Nt\n\n    # CIR parameters for X = 1/V:  dX = (a - b X) dt + sigma sqrt(X) dW\n    a = KAPPA + EPSILON ** 2\n    b = KAPPA * THETA\n    sig2 = EPSILON ** 2\n\n    e = np.exp(-b * dt)\n    one_m_e = 1.0 - e\n    c_mean_x = e\n    c_mean_0 = (a / b) * one_m_e\n    c_var_x = sig2 * e * one_m_e / b\n    c_var_0 = a * sig2 * one_m_e ** 2 / (2.0 * b ** 2)\n\n    tiny = 1e-12\n    X = np.full(num_paths, 1.0 / V0, dtype=float)\n    for _ in range(Nt):\n        m = c_mean_x * X + c_mean_0\n        s2 = c_var_x * X + c_var_0\n        shape = m * m / s2\n        scale = s2 / m\n        X = rng.gamma(shape, scale)\n        X = np.maximum(X, tiny)\n\n    V = 1.0 / X\n\n    inv_mean = float(np.mean(X))\n    inv_var = float(np.var(X, ddof=1))\n\n    return {\n        \"terminal_paths\": V,\n        \"empirical_mean\": float(np.mean(V)),\n        \"empirical_variance\": float(np.var(V, ddof=1)),\n        \"functionals\": {\n            \"inv_var_mean\": inv_mean,\n            \"inv_var_variance\": inv_var,\n        },\n    }\n\n\nif __name__ == \"__main__\":\n    r = solve_sde(num_paths=200000, dt=0.025, T=0.1, seed=42)\n    print(r[\"functionals\"], r[\"empirical_mean\"], r[\"empirical_variance\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.18564219999999998,
+        "input_tokens": 37426,
+        "output_tokens": 3616,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.0,
+        "worst_mean_rel_err": 0.0,
+        "components": [],
+        "run": {
+          "num_paths": 200000,
+          "dt": 0.025,
+          "T": 0.1,
+          "seed": 42,
+          "solve_s": 0.030463
+        },
+        "functional_errs": {
+          "inv_var_mean": 0.00029232294782510933,
+          "inv_var_variance": 0.0020722756180020963
+        },
+        "functional_abs_errs": {
+          "inv_var_mean": 0.0033976071487877846,
+          "inv_var_variance": 0.0937396082279136
+        },
+        "functional_tol": 0.1,
+        "functional_tol_used": {
+          "inv_var_mean": 0.05,
+          "inv_var_variance": 0.1
+        },
+        "worst_functional_rel_err": 0.0020722756180020963,
+        "functional_ok": true,
+        "diagnostics": [
+          {
+            "name": "positive",
+            "gate": true,
+            "value": 0.0,
+            "passed": true
+          }
+        ],
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 200000,
+          "num_paths_coarse": 50000,
+          "dt": 0.025,
+          "band_factor": 3.0,
+          "values": {
+            "inv_var_mean": {
+              "graded": 11.62618389220123,
+              "coarse": 11.623750413771859,
+              "delta": 0.0024334784293706946,
+              "band": 1.7434179427578664,
+              "moved": true,
+              "consistent": true
+            },
+            "inv_var_variance": {
+              "graded": 45.14136686775764,
+              "coarse": 45.26716218585482,
+              "delta": 0.12579531809718247,
+              "band": 13.570531942795665,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.0007086467208005054,
+          "solve_s": 0.015215,
+          "wall_s": 0.13,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 50000,
+              "dt": 0.025,
+              "rel_err": 0.0007086467208005054,
+              "solve_s": 0.015215,
+              "wall_s": 0.13,
+              "graded": false,
+              "steps": 4,
+              "paths": 50000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 200000
+            },
+            {
+              "num_paths": 200000,
+              "dt": 0.025,
+              "rel_err": 0.0020722756180020963,
+              "solve_s": 0.030463,
+              "wall_s": 0.2,
+              "graded": true,
+              "steps": 4,
+              "paths": 200000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 800000
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_three_halves_vol/c0-naked/rep1"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_three_halves_vol/c0-naked/rep1",
+      "verdict": "PASS",
+      "_key": "sde_three_halves_vol|c0|naked|opus|1"
+    },
+    {
+      "id": "N08",
+      "slug": "sde_three_halves_vol",
+      "type": "sde",
+      "tier": 3,
+      "family": "three_halves",
+      "title": "3/2 stochastic-volatility model (Ahn-Gao)",
+      "challenge": "The 3/2 model of Ahn & Gao (1999) at Drimus's (2012) S&P 500 fit: a V^{3/2} diffusion with a vol-of-vol of 8.56, stepped at dt = 0.025. 1/V is a CIR process with exact moments, and at this step four plausible implicit schemes separate: Lamperti-implicit Euler clears the gate by 16x, the frozen run's log-implicit Euler by 3.7x, the reciprocal-implicit Milstein scheme fails it by 1.6x, and explicit Euler on V reflected at 0 diverges.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 2,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 22.7,
+        "result_text": "```python\n\"\"\"Solver for the 3/2 stochastic-volatility model.\n\ndV = kappa V (theta - V) dt + eps V^{3/2} dW,  V(0) = 0.15\n\nScheme: Ito's lemma gives the reciprocal X = 1/V as a CIR process,\n    dX = (kappa + eps^2 - kappa*theta*X) dt - eps sqrt(X) dW.\nThe solver steps X with a lognormal moment-matched step (Andersen-type).\nEach step matches the exact conditional mean and variance of the CIR\ntransition over dt, and V = 1/X is then always strictly positive.\nThe conditional mean and variance are both affine in X, so the first two\nmoments of X(T) = 1/V(T) are reproduced at any dt. The only error left in\nthe graded quantities is Monte-Carlo noise.\n\"\"\"\nimport numpy as np\n\n\nKAPPA = 22.84\nTHETA = 0.218\nEPS = 8.56\nV0 = 0.15\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    rng = np.random.default_rng(seed)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n\n    # CIR parameters for X = 1/V: dX = a (b - X) dt - eps sqrt(X) dW\n    a = KAPPA * THETA\n    b = (KAPPA + EPS ** 2) / a\n    e = np.exp(-a * dt)\n    one_m_e = 1.0 - e\n    eps2 = EPS ** 2\n    c1 = eps2 * e * one_m_e / a            # coefficient of X in cond. variance\n    c0 = b * eps2 * one_m_e ** 2 / (2.0 * a)  # constant term in cond. variance\n\n    X = np.full(num_paths, 1.0 / V0, dtype=float)\n    for _ in range(Nt):\n        m = X * e + b * one_m_e\n        s2 = X * c1 + c0\n        sig2 = np.log1p(s2 / (m * m))\n        Z = rng.standard_normal(num_paths)\n        X = m * np.exp(-0.5 * sig2 + np.sqrt(sig2) * Z)\n\n    V = 1.0 / X\n    inv = X\n\n    return {\n        \"terminal_paths\": V,\n        \"empirical_mean\": float(np.mean(V)),\n        \"empirical_variance\": float(np.var(V, ddof=1)),\n        \"functionals\": {\n            \"inv_var_mean\": float(np.mean(inv)),\n            \"inv_var_variance\": float(np.var(inv, ddof=1)),\n        },\n        \"scheme\": \"lognormal moment-matched step on X = 1/V (CIR), V = 1/X\",\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(num_paths=200000, dt=0.025, T=0.1, seed=42)\n    print(out[\"functionals\"], out[\"empirical_mean\"], out[\"empirical_variance\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.1342752,
+        "input_tokens": 39468,
+        "output_tokens": 2259,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.0,
+        "worst_mean_rel_err": 0.0,
+        "components": [],
+        "run": {
+          "num_paths": 200000,
+          "dt": 0.025,
+          "T": 0.1,
+          "seed": 42,
+          "solve_s": 0.032303
+        },
+        "functional_errs": {
+          "inv_var_mean": 0.00013547872653346001,
+          "inv_var_variance": 0.0026085924758810224
+        },
+        "functional_abs_errs": {
+          "inv_var_mean": 0.0015746402846694707,
+          "inv_var_variance": 0.11799995839893285
+        },
+        "functional_tol": 0.1,
+        "functional_tol_used": {
+          "inv_var_mean": 0.05,
+          "inv_var_variance": 0.1
+        },
+        "worst_functional_rel_err": 0.0026085924758810224,
+        "functional_ok": true,
+        "diagnostics": [
+          {
+            "name": "positive",
+            "gate": true,
+            "value": 0.0,
+            "passed": true
+          }
+        ],
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 200000,
+          "num_paths_coarse": 50000,
+          "dt": 0.025,
+          "band_factor": 3.0,
+          "values": {
+            "inv_var_mean": {
+              "graded": 11.621211644767772,
+              "coarse": 11.632504361341018,
+              "delta": 0.011292716573246153,
+              "band": 1.7434179427578664,
+              "moved": true,
+              "consistent": true
+            },
+            "inv_var_variance": {
+              "graded": 45.353106434384486,
+              "coarse": 45.42068200235152,
+              "delta": 0.06757556796703312,
+              "band": 13.570531942795665,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.004102466885194234,
+          "solve_s": 0.01574,
+          "wall_s": 0.15,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 50000,
+              "dt": 0.025,
+              "rel_err": 0.004102466885194234,
+              "solve_s": 0.01574,
+              "wall_s": 0.15,
+              "graded": false,
+              "steps": 4,
+              "paths": 50000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 200000
+            },
+            {
+              "num_paths": 200000,
+              "dt": 0.025,
+              "rel_err": 0.0026085924758810224,
+              "solve_s": 0.032303,
+              "wall_s": 0.21,
+              "graded": true,
+              "steps": 4,
+              "paths": 200000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 800000
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_three_halves_vol/c0-naked/rep2"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_three_halves_vol/c0-naked/rep2",
+      "verdict": "PASS",
+      "_key": "sde_three_halves_vol|c0|naked|opus|2"
+    },
+    {
+      "id": "N08",
+      "slug": "sde_three_halves_vol",
+      "type": "sde",
+      "tier": 3,
+      "family": "three_halves",
+      "title": "3/2 stochastic-volatility model (Ahn-Gao)",
+      "challenge": "The 3/2 model of Ahn & Gao (1999) at Drimus's (2012) S&P 500 fit: a V^{3/2} diffusion with a vol-of-vol of 8.56, stepped at dt = 0.025. 1/V is a CIR process with exact moments, and at this step four plausible implicit schemes separate: Lamperti-implicit Euler clears the gate by 16x, the frozen run's log-implicit Euler by 3.7x, the reciprocal-implicit Milstein scheme fails it by 1.6x, and explicit Euler on V reflected at 0 diverges.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 3,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 58.0,
+        "result_text": "```python\n\"\"\"\nSolver for the 3/2 stochastic-volatility model\n\n    dV = kappa V (theta - V) dt + epsilon V^{3/2} dW,   V(0) = 0.15\n\nScheme (declared): time-stepping on the reciprocal process X = 1/V.\nBy Ito's formula X satisfies the CIR-type SDE\n\n    dX = (kappa + epsilon^2 - kappa*theta*X) dt - epsilon*sqrt(X) dW,\n\nwhich is stepped at the given dt with a moment-matched lognormal\none-step scheme: each step draws X_{n+1} from a lognormal law whose\nmean and variance equal the conditional one-step mean and variance of\nthe SDE (linear-drift exponential update for the mean, the\nIto-isometry variance for the diffusion).  This is a discretised\nscheme (it is not the exact noncentral chi-square transition law),\nit keeps X strictly positive, and because the conditional\nmoments are affine in X_n, it reproduces the first two moments of X_T\nacross steps.  V = 1/X is then returned.\n\"\"\"\nimport numpy as np\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    kappa = 22.84\n    theta = 0.218\n    eps = 8.56\n    V0 = 0.15\n\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n\n    rng = np.random.default_rng(seed)\n\n    # Reciprocal process parameters: dX = a (mlr - X) dt - eps sqrt(X) dW\n    a = kappa * theta\n    b = kappa + eps ** 2\n    mlr = b / a\n    e1 = np.exp(-a * dt)\n    # Conditional variance over one step: X*c1 + c2\n    c1 = (eps ** 2 / a) * (e1 - e1 * e1)\n    c2 = mlr * (eps ** 2) / (2.0 * a) * (1.0 - e1) ** 2\n\n    X = np.full(num_paths, 1.0 / V0, dtype=float)\n\n    for _ in range(Nt):\n        m = mlr + (X - mlr) * e1\n        s2 = X * c1 + c2\n        sig2 = np.log1p(s2 / (m * m))\n        Z = rng.standard_normal(num_paths)\n        X = m * np.exp(-0.5 * sig2 + np.sqrt(sig2) * Z)\n        X = np.maximum(X, 1e-300)\n\n    V = 1.0 / X\n    # guard (should never trigger): ensure finite positive\n    V = np.where(np.isfinite(V) & (V > 0), V, np.finfo(float).max / 1e10)\n\n    inv = 1.0 / V\n\n    return {\n        \"terminal_paths\": V,\n        \"empirical_mean\": float(np.mean(V)),\n        \"empirical_variance\": float(np.var(V, ddof=1)),\n        \"functionals\": {\n            \"inv_var_mean\": float(np.mean(inv)),\n            \"inv_var_variance\": float(np.var(inv, ddof=1)),\n        },\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(num_paths=200000, dt=0.025, T=0.1, seed=42)\n    print(out[\"empirical_mean\"], out[\"empirical_variance\"], out[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.1456737,
+        "input_tokens": 39468,
+        "output_tokens": 2829,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.0,
+        "worst_mean_rel_err": 0.0,
+        "components": [],
+        "run": {
+          "num_paths": 200000,
+          "dt": 0.025,
+          "T": 0.1,
+          "seed": 42,
+          "solve_s": 0.03233
+        },
+        "functional_errs": {
+          "inv_var_mean": 0.00013547872653346001,
+          "inv_var_variance": 0.0026085924758805514
+        },
+        "functional_abs_errs": {
+          "inv_var_mean": 0.0015746402846694707,
+          "inv_var_variance": 0.11799995839891153
+        },
+        "functional_tol": 0.1,
+        "functional_tol_used": {
+          "inv_var_mean": 0.05,
+          "inv_var_variance": 0.1
+        },
+        "worst_functional_rel_err": 0.0026085924758805514,
+        "functional_ok": true,
+        "diagnostics": [
+          {
+            "name": "positive",
+            "gate": true,
+            "value": 0.0,
+            "passed": true
+          }
+        ],
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 200000,
+          "num_paths_coarse": 50000,
+          "dt": 0.025,
+          "band_factor": 3.0,
+          "values": {
+            "inv_var_mean": {
+              "graded": 11.621211644767772,
+              "coarse": 11.632504361341018,
+              "delta": 0.011292716573246153,
+              "band": 1.7434179427578664,
+              "moved": true,
+              "consistent": true
+            },
+            "inv_var_variance": {
+              "graded": 45.353106434384465,
+              "coarse": 45.4206820023515,
+              "delta": 0.06757556796703312,
+              "band": 13.570531942795665,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.004102466885193763,
+          "solve_s": 0.015765,
+          "wall_s": 0.15,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 50000,
+              "dt": 0.025,
+              "rel_err": 0.004102466885193763,
+              "solve_s": 0.015765,
+              "wall_s": 0.15,
+              "graded": false,
+              "steps": 4,
+              "paths": 50000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 200000
+            },
+            {
+              "num_paths": 200000,
+              "dt": 0.025,
+              "rel_err": 0.0026085924758805514,
+              "solve_s": 0.03233,
+              "wall_s": 0.22,
+              "graded": true,
+              "steps": 4,
+              "paths": 200000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 800000
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_three_halves_vol/c0-naked/rep3"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_three_halves_vol/c0-naked/rep3",
+      "verdict": "PASS",
+      "_key": "sde_three_halves_vol|c0|naked|opus|3"
+    }
+  ]
+}

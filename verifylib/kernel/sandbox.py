@@ -4,8 +4,10 @@
 The kernel imports and executes solver code up a three-level ladder -- in 3-D the
 top level is 32x the base -- so it runs behind the same isolation
 ``benchmark/runner.py`` gives the one-shot baseline: a wall-clock timeout, a
-best-effort address-space/CPU rlimit, an import policy matching what the solver
-agents are allowed, and a leakage scan before import. A hung top-level solve
+best-effort address-space/CPU rlimit, a resident-set watchdog that enforces the
+same ceiling where the rlimit does not (``supervise``, which ``runner.py`` now
+imports from here), an import policy matching what the solver agents are allowed,
+and a leakage scan before import. A hung top-level solve
 otherwise burns the whole turn budget with nothing to show for it, which is the
 measured failure the guardrails work already hit once with an unbounded Stop hook.
 
@@ -80,6 +82,46 @@ DEFAULT_TIMEOUT_S = 300
 #: harness, which is the point -- the finding arrives as `reason: "oom"` from the
 #: plan's own evaluation, where the solver agent can act on it.
 DEFAULT_MEM_MB = 4096
+
+#: How often the parent samples the child's resident set, in seconds.
+#:
+#: `DEFAULT_MEM_MB` above is set through `RLIMIT_AS`/`RLIMIT_DATA`, and **on Darwin
+#: neither is enforced** for the allocations numpy makes -- the comment at
+#: `_crn_increments` records the measurement: `sde_sabr_cev_call_i`'s finest ladder
+#: level asked for 5.12 GB on a 17.2 GB machine and nothing failed fast. It swapped,
+#: took the entire 300 s budget, returned `unavailable`, and made every *other*
+#: process on the machine slow for the duration. That is the failure this samples
+#: for: a declared ceiling that only Linux honours is not a ceiling, and the
+#: observed symptom is the machine freezing rather than the solve failing.
+#:
+#: Four samples a second is a `ps` call each. That is cheap in wall time and *not*
+#: cheap in CPU relative to a cheap solve -- measured here 2026-11-28, 12 calls cost
+#: 0.175 CPU seconds, against the 0.114 s a 3 s sleeping solver spends on its own
+#: interpreter and numpy import. Hence `supervise` returning its own cost and `run`
+#: subtracting it: left in, the sampling would have been 60% of the recorded cost of
+#: a solve that did nothing, and `cost` is a ranking axis. It is also why this is
+#: 0.25 and not 0.05.
+#:
+#: What the interval buys is a bound on the *overshoot*, roughly the allocation rate
+#: times the interval: a solver filling memory at ~6 GB/s (a `np.ones` loop, measured)
+#: crosses a 64 MB ceiling and is first seen at ~1.5 GB. So the ceiling is not a
+#: hard wall, and this does not claim to be one -- it converts a 300-second swap
+#: into a sub-second spike, which is the difference between a machine that freezes
+#: and a solve that fails.
+#:
+#: What this is *not*: a replacement for the child's own `_self_peak_mb`. A sampled
+#: high-water mark can miss a spike between two polls, so the number reported on a
+#: successful run is still the child's `getrusage`, and the watchdog's figure is
+#: reported only where the child never got to write one -- under its own key,
+#: `sampled_peak_mem_mb`, and **not** under `peak_mem_mb`. That separation is
+#: load-bearing rather than tidy: `peak_mem_mb` is what the two drivers accumulate
+#: into `mem_fraction_used`, which is a scoring input (`score.py`'s memory cap), and
+#: they read it off crashed runs as well as completed ones. Writing a sampled figure
+#: there would have changed what that cap fires on without anyone registering the
+#: change -- an oom-killed run would newly cap itself at 4 by a number measured from
+#: outside the process. The diagnosis is in the error string, where it is read by a
+#: human and a solver agent rather than by an axis.
+RSS_POLL_S = 0.25
 
 #: Library parity with the solver agents, so the kernel measures the same code the
 #: pipeline runs. ``solver-pde.md`` grants numpy + scipy.sparse; ``solver-sde.md``
@@ -625,6 +667,165 @@ def _scratch():
     return os.environ.get("VERIFYLIB_SCRATCH") or os.environ.get("TMPDIR") or "/tmp"
 
 
+def _rss_table():
+    """``{pid: (ppid, rss_mb)}`` for every process on the machine, or ``{}``.
+
+    One ``ps`` call, because the quantity wanted is a *tree* total and the tree has
+    to be walked from a consistent snapshot: sampling each pid separately lets a
+    fork appear between two reads and be counted under neither parent. ``ps`` rather
+    than ``/proc`` so there is one implementation for the two platforms this runs on
+    -- Linux has ``/proc`` and Darwin does not, and the whole point of this watchdog
+    is that the Darwin path is the one that was unprotected.
+
+    ``rss=`` is kilobytes on both. Returns ``{}`` rather than raising on anything:
+    a watchdog that can fail the run it is supervising is worse than no watchdog,
+    and an empty table degrades the supervisor to the wall clock alone, which is
+    exactly the behaviour that was there before it.
+    """
+    try:
+        out = subprocess.run(["ps", "-A", "-o", "pid=,ppid=,rss="],
+                             capture_output=True, text=True, timeout=5, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    table = {}
+    for line in (out.stdout or "").splitlines():
+        parts = line.split()
+        if len(parts) < 3:
+            continue
+        try:
+            pid, ppid, rss_kb = int(parts[0]), int(parts[1]), float(parts[2])
+        except ValueError:
+            continue
+        table[pid] = (ppid, rss_kb / 1024.0)
+    return table
+
+
+def _descendants(pid, table):
+    """``pid`` and every process reachable from it through ``ppid``.
+
+    Walked breadth-first with a visited set, because a ``ppid`` table read from a
+    live machine is not guaranteed to be a tree: a pid can be reused and a reaped
+    process reparented while the snapshot is being taken, and a cycle in the walk
+    would hang the supervisor.
+    """
+    children = {}
+    for child, (parent, _) in table.items():
+        children.setdefault(parent, []).append(child)
+    seen, queue = set(), [pid]
+    while queue:
+        node = queue.pop()
+        if node in seen:
+            continue
+        seen.add(node)
+        queue.extend(children.get(node, ()))
+    return seen
+
+
+def tree_rss_mb(pid, table=None):
+    """Resident megabytes held by ``pid`` and its descendants, or None.
+
+    Descendants are **summed**, which double-counts pages a forked worker still
+    shares copy-on-write with the solver that forked it. That is deliberate and in
+    the conservative direction: a solver that forks four workers over a 3 GB array
+    is the case that takes a machine down, and over-counting it kills it sooner. The
+    kernel's own children never fork, so this only ever matters for solver code.
+
+    None, not 0.0, when the pid is not in the table -- the process exited between
+    the poll and the sample, and a 0 would read as "it is using no memory".
+    """
+    table = _rss_table() if table is None else table
+    if not table:
+        return None
+    pids = _descendants(pid, table) & set(table)
+    if not pids:
+        return None
+    return sum(table[q][1] for q in pids)
+
+
+def _kill_tree(proc):
+    """SIGKILL ``proc`` and anything it spawned, then reap it.
+
+    Descendants first and from a snapshot taken before the parent dies: killing the
+    parent first orphans its children to pid 1, where nothing in this process knows
+    their pids any more and an allocating grandchild would go on allocating after
+    the run it belonged to was recorded as crashed.
+    """
+    import signal
+    table = _rss_table()
+    for pid in sorted(_descendants(proc.pid, table) - {proc.pid}):
+        with contextlib.suppress(OSError, ProcessLookupError):
+            os.kill(pid, signal.SIGKILL)
+    with contextlib.suppress(OSError, ProcessLookupError):
+        proc.kill()
+    with contextlib.suppress(OSError, subprocess.SubprocessError):
+        proc.wait(timeout=10)
+
+
+def supervise(proc, timeout_s, mem_mb, *, poll_s=RSS_POLL_S, rss=tree_rss_mb):
+    """Wait for ``proc``, killing it if it outlives ``timeout_s`` or outgrows ``mem_mb``.
+
+    Returns ``(verdict, peak_mb, overhead_cpu_s)``: verdict is None if the child
+    exited on its own, ``"timeout"``, or ``"oom"``; ``peak_mb`` is the largest tree
+    total sampled, or None where the resident set could not be measured at all.
+
+    ``overhead_cpu_s`` is the **supervisor's own** CPU, and it exists because
+    sampling is not free of the thing it is measured alongside: every ``ps`` call is
+    a child of this process, so its CPU lands in ``RUSAGE_CHILDREN``, which is
+    precisely where `_child_cpu` reads the solver's cost from. Four samples a second
+    over a 300 s solve is ~1200 forks, and unsubtracted they would inflate the
+    `cost` component every ranking reads -- by a few percent on a long solve and
+    proportionally more on a short one, which is a bias in the direction of
+    *penalising fast schemes*, the one direction that axis exists to reward. It is
+    measured as a `RUSAGE_CHILDREN` delta around each sample, so it is zero with an
+    injected sampler that forks nothing.
+
+    The ceiling is the same ``mem_mb`` the rlimits declare, not a looser one, and
+    that choice is what makes this safe to switch on: on Linux ``RLIMIT_AS`` already
+    kills at ``mem_mb`` of *address space*, which a process reaches before it
+    resides that much, so an RSS ceiling at the same number is strictly more
+    permissive than the limit Linux has been enforcing all along. It cannot newly
+    fail a solver that passes on Linux today; it can only newly fail one that was
+    passing on Darwin *by swapping*, which is the solver this exists to stop.
+
+    ``poll_s`` and ``rss`` are injectable so the two behaviours can be tested apart:
+    the kill decision without waiting on a real 4 GB allocation, and the degraded
+    path -- ``rss`` returning None, as it does where ``ps`` is absent -- without
+    uninstalling ``ps``.
+    """
+    import time
+
+    deadline = time.monotonic() + timeout_s
+    peak = None
+    overhead = 0.0
+
+    def billed(call):
+        """Run `call`, charging whatever it forked to the supervisor, not the solver."""
+        nonlocal overhead
+        before = _child_cpu()
+        out = call()
+        after = _child_cpu()
+        if before is not None and after is not None:
+            overhead += max(0.0, after - before)
+        return out
+
+    while True:
+        try:
+            proc.wait(timeout=poll_s)
+            return None, peak, overhead
+        except subprocess.TimeoutExpired:
+            pass
+        if time.monotonic() >= deadline:
+            billed(lambda: _kill_tree(proc))
+            return "timeout", peak, overhead
+        if mem_mb:
+            now = billed(lambda: rss(proc.pid))
+            if now is not None:
+                peak = now if peak is None else max(peak, now)
+                if now > float(mem_mb):
+                    billed(lambda: _kill_tree(proc))
+                    return "oom", peak, overhead
+
+
 def run(plan_dir, kind, call, *, override=None, crn=None, observables=None,
         in_arrays=None, timeout_s=DEFAULT_TIMEOUT_S, mem_mb=DEFAULT_MEM_MB,
         scan_leakage=True):
@@ -652,7 +853,8 @@ def run(plan_dir, kind, call, *, override=None, crn=None, observables=None,
     scratch = _scratch()
     os.makedirs(scratch, exist_ok=True)
     base = os.path.join(scratch, f"kernel_{uuid.uuid4().hex}")
-    paths = [base + ".spec.json", base + ".meta.json", base + ".npz"]
+    err_path = base + ".err"
+    paths = [base + ".spec.json", base + ".meta.json", base + ".npz", err_path]
 
     if in_arrays:
         paths.append(base + ".in.npz")
@@ -668,23 +870,47 @@ def run(plan_dir, kind, call, *, override=None, crn=None, observables=None,
 
     started = time.monotonic()
     cpu_before = _child_cpu()
-    stderr, timed_out = "", False
-    try:
-        proc = subprocess.run([sys.executable, os.path.abspath(__file__), "--child", paths[0]],
-                              capture_output=True, text=True, timeout=timeout_s, check=False)
-        stderr = (proc.stderr or "")[-2000:]
-    except subprocess.TimeoutExpired:
-        timed_out = True
+    # stderr to a file rather than a pipe, because the parent no longer waits in a
+    # single call: `supervise` polls, and a pipe nobody is draining fills its buffer
+    # and blocks the child forever -- a chatty solver would hang here and be
+    # recorded as a timeout it did not cause. stdout is discarded, as it was before
+    # (nothing has ever read it), and keeping the two apart is what lets the
+    # `MemoryError` test below stay a test of the child's traceback rather than of
+    # anything the solver chose to print.
+    with open(err_path, "w") as errfh:
+        proc = subprocess.Popen(
+            [sys.executable, os.path.abspath(__file__), "--child", paths[0]],
+            stdout=subprocess.DEVNULL, stderr=errfh, text=True)
+        verdict, watchdog_peak, watchdog_cpu = supervise(proc, timeout_s, mem_mb)
+    stderr = ""
+    with contextlib.suppress(OSError), open(err_path, errors="replace") as fh:
+        stderr = fh.read()[-2000:]
     wall = round(time.monotonic() - started, 3)
     cpu = _child_cpu()
-    cpu = round(cpu - cpu_before, 3) if (cpu is not None
-                                         and cpu_before is not None) else None
+    # Minus the supervisor's own sampling: `RUSAGE_CHILDREN` counts every child this
+    # process reaped in the window, and since the watchdog arrived that includes
+    # ~4 `ps` calls a second as well as the solver. `max(0.0, ...)` because the two
+    # getrusage reads bracketing a sample are not atomic, so the subtraction can
+    # overshoot by a scheduler tick on a solve whose own CPU is near zero.
+    cpu = (round(max(0.0, cpu - cpu_before - watchdog_cpu), 3)
+           if (cpu is not None and cpu_before is not None) else None)
 
     try:
-        if timed_out:
+        if verdict == "oom":
+            return {"status": "crashed", "reason": "oom",
+                    "error": (f"solver's resident set reached "
+                              f"{watchdog_peak:.0f} MB against a {mem_mb} MB ceiling "
+                              f"and it was killed at {wall}s. The address-space "
+                              f"rlimit did not stop it, which is expected on macOS; "
+                              f"this is the sampled resident set, not the rlimit."),
+                    "wall_s": wall, "cpu_s": cpu, "mem_mb_limit": mem_mb,
+                    "sampled_peak_mem_mb": round(watchdog_peak, 1)}
+        if verdict == "timeout":
             return {"status": "crashed", "reason": "timeout",
                     "error": f"solver exceeded the {timeout_s}s wall-clock budget",
-                    "wall_s": wall, "cpu_s": cpu, "mem_mb_limit": mem_mb}
+                    "wall_s": wall, "cpu_s": cpu, "mem_mb_limit": mem_mb,
+                    "sampled_peak_mem_mb": (round(watchdog_peak, 1)
+                                            if watchdog_peak is not None else None)}
         if not os.path.exists(paths[1]):
             return {"status": "crashed",
                     "reason": "oom" if "MemoryError" in stderr else "exception",

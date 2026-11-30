@@ -1349,6 +1349,98 @@ def wright_fisher_stationary(a, b, sigma):
     return {"mean": al / (al + be), "variance": al * be / ((al + be) ** 2 * (al + be + 1))}
 
 
+# --- N04, hardened 2026-11-28: the same diffusion on the 2-simplex -------------
+#
+# The scalar entry above is **kept**: it is the frozen run's N04 and the validator
+# cross-checks both. What the hardening changes (plan-harden-notable.md §6, §16g) is
+# the entry the suite ships, from two alleles to three. The reason is structural
+# rather than a difficulty knob: with three alleles the diffusion matrix
+# `a_ij(x) = x_i (delta_ij - x_j)` is **not diagonal**, and its factorisation is a
+# decision with several defensible answers of differing bias -- where the scalar
+# entry has one textbook answer that both the pipeline and the one-shot write.
+
+
+def _wf_simplex_moments(T, theta, x0):
+    """``(m, S)`` for the d-allele Wright-Fisher diffusion with parent-independent
+    mutation: ``b_i = (theta_i - theta x_i)/2``, ``a_ij = x_i (delta_ij - x_j)``.
+
+    Exact, and elementary. The mean closes on its own,
+    ``m_i(t) = pi_i + (x0_i - pi_i) e^{-theta t / 2}`` with ``pi = theta / theta_tot``,
+    and each second moment then satisfies a scalar linear ODE whose forcing is
+    ``A + B e^{-theta t / 2}``:
+
+        d S_ii / dt = (theta_i + 1) m_i - (theta + 1) S_ii
+        d S_ij / dt = (theta_i m_j + theta_j m_i) / 2 - (theta + 1) S_ij    (i != j)
+
+    -- the ``+ m_i`` and the ``- S_ij`` in those come from ``E[a_ij]``, which is where
+    the covariance of the simplex constraint enters. Integrating with the factor
+    ``e^{(theta+1)t}`` gives the closed form below; its ``t -> inf`` limit is the
+    Dirichlet(theta) moment, which `validate_ground_truth.py` checks."""
+    theta = np.asarray(theta, dtype=float)
+    x0 = np.asarray(x0, dtype=float)
+    th = float(theta.sum())
+    p = theta / th
+    c = x0 - p
+    t = float(T)
+    e1 = np.exp(-(th + 1.0) * t)
+    e2 = np.exp(-th * t / 2.0)
+    m = p + c * e2
+    d = theta.size
+    S = np.zeros((d, d))
+    for i in range(d):
+        for j in range(d):
+            if i == j:
+                A = (theta[i] + 1.0) * p[i]
+                B = (theta[i] + 1.0) * c[i]
+            else:
+                A = 0.5 * (theta[i] * p[j] + theta[j] * p[i])
+                B = 0.5 * (theta[i] * c[j] + theta[j] * c[i])
+            S[i, j] = (x0[i] * x0[j] * e1
+                       + A / (th + 1.0) * (1.0 - e1)
+                       + B / (th / 2.0 + 1.0) * (e2 - e1))
+    return m, S
+
+
+def wright_fisher_simplex_moments(T, theta_1, theta_2, theta_3, x0, y0):
+    """Exact terminal moments of the first two allele frequencies. The third is
+    ``1 - X - Y`` and is not graded as a component, because it is not a degree of
+    freedom; what it contributes is the covariance, which the entry grades as a
+    quantity of interest instead."""
+    theta = (theta_1, theta_2, theta_3)
+    start = (x0, y0, 1.0 - x0 - y0)
+    m, S = _wf_simplex_moments(T, theta, start)
+    return {"mean_X": float(m[0]), "variance_X": float(S[0, 0] - m[0] ** 2),
+            "mean_Y": float(m[1]), "variance_Y": float(S[1, 1] - m[1] ** 2)}
+
+
+def wright_fisher_simplex_functionals(T, theta_1, theta_2, theta_3, x0, y0):
+    """The graded quantity of interest: ``Cov(X(T), Y(T))``.
+
+    This is the entry's whole point and it is why the hardened N04 grades a functional
+    at all. Under parent-independent mutation **each marginal is the scalar
+    Wright-Fisher diffusion** of the entry above, with mutation rates
+    ``(theta_i, theta - theta_i)`` -- so a scheme that factorises the diffusion matrix
+    as its diagonal, dropping the ``-x_i x_j`` off-diagonal entirely, still gets both
+    marginal laws right and is invisible to every per-component moment gate. It is not
+    invisible here: measured over 200k paths at the graded step, the diagonal
+    factorisation puts the covariance **54%** out while the correct scheme sits at 5.3%
+    and the gate is 10%."""
+    theta = (theta_1, theta_2, theta_3)
+    start = (x0, y0, 1.0 - x0 - y0)
+    m, S = _wf_simplex_moments(T, theta, start)
+    return {"allele_covariance": float(S[0, 1] - m[0] * m[1])}
+
+
+def wright_fisher_simplex_stationary(theta_1, theta_2, theta_3):
+    """The Dirichlet(theta_1, theta_2, theta_3) law, per graded component."""
+    al = np.asarray([theta_1, theta_2, theta_3], dtype=float)
+    A = float(al.sum())
+    p = al / A
+    var = p * (1.0 - p) / (A + 1.0)
+    return {"mean_X": float(p[0]), "variance_X": float(var[0]),
+            "mean_Y": float(p[1]), "variance_Y": float(var[1])}
+
+
 # --- N05 Merton jump diffusion ----------------------------------------------
 
 def merton_moments(T, S0, mu, sigma, lam, m, delta):
@@ -1450,10 +1542,120 @@ def langevin_moments(T, gamma, omega, beta, q0, p0):
             "mean_Y": float(mean[1]), "variance_Y": float(cov[1, 1])}
 
 
+def langevin_functionals(T, gamma, omega, beta, q0, p0):
+    """The graded quantity of interest: ``Cov(q(T), p(T))``.
+
+    The off-diagonal of the very Lyapunov integral ``langevin_moments`` already
+    evaluates, so it is exact and carries that function's cross-checks (Van Loan's
+    block exponential against Gauss-Legendre quadrature of the stochastic convolution
+    and ``solve_ivp`` on the covariance ODE, 1.3e-15; re-checked for the off-diagonal
+    alone at 9.5e-12).
+
+    **Not declared as a graded functional: measured and refused** (§20). The mechanism
+    is right -- the two per-component gates see only the marginal laws of q and p, and a
+    splitting scheme's phase error moves the *correlation* between them before it moves
+    either variance -- and the schemes really do differ on it. What fails is the gate.
+    At this parameter set the correlation is 0.054, so the statistic is intrinsically
+    noisy: over the entry's declared 100k paths its Monte-Carlo relative SE is **5.93%**
+    while the whole pool spans 2.36%-7.74%, i.e. every candidate sits within about 1
+    sigma of the others. At 2M paths (relSE 1.32%) the pool resolves -- the three plans
+    sit at 1.66%-2.76% and two of the three one-shot reps at 4.52%-4.97%, a 2.5 sigma
+    separation -- but no gate satisfies I1 with 2 sigma on *both* sides until about
+    **6.5M paths**, 65x the entry's declared count and 16x the largest in the suite.
+    That is a cost every future grade of the entry would pay, so the function is kept
+    for its truth and its cross-checks, and the gate is not shipped.
+
+    The finding it leaves is worth more than the gate would have been: this statistic is
+    where the one-shot stops being reproducible on H07. Its own three reps are 1.08%,
+    4.52% and 4.97%, a 2.9 sigma spread, while every per-component moment they report
+    passes."""
+    A = np.array([[0.0, 1.0], [-omega ** 2, -gamma]])
+    Q = np.array([[0.0, 0.0], [0.0, 2.0 * gamma / beta]])
+    H = np.zeros((4, 4))
+    H[:2, :2] = -A
+    H[:2, 2:] = Q
+    H[2:, 2:] = A.T
+    E = expm(H * float(T))
+    cov = E[2:, 2:].T @ E[:2, 2:]
+    return {"qp_covariance": float(cov[0, 1])}
+
+
 def langevin_stationary(gamma, omega, beta):
     """The Gibbs law: ``Var q = 1/(beta omega^2)``, ``Var p = 1/beta``, zero means."""
     return {"mean_X": 0.0, "variance_X": 1.0 / (beta * omega ** 2),
             "mean_Y": 0.0, "variance_Y": 1.0 / beta}
+
+
+# --- H10 Brownian motion on the unit sphere (notable-hardened, §21) -----------
+
+def sphere_bm_moments(T, sigma):
+    """Exact terminal moments for ``dX = sigma (I - X X^T) o dW`` on ``|X| = 1`` in
+    R^3, started at the north pole.
+
+    This Stratonovich equation is Brownian motion on S^2 with generator
+    ``(sigma^2/2) Laplace-Beltrami``. The Laplace-Beltrami operator has eigenvalue
+    ``-l(l+1)`` on the degree-``l`` spherical harmonics, so each Legendre moment of
+    ``u = X.X(0)`` decays by a single exponential and nothing else::
+
+        E[P_l(u(t))] = exp(-sigma^2 l(l+1) t / 2)
+
+    Two of those give every graded moment in closed form. ``l = 1`` is ``E[u] =
+    E[X3]``; ``l = 2`` is ``E[(3 u^2 - 1)/2]``, hence ``E[X3^2]``; and the remaining
+    components follow from symmetry (``E[X1] = E[X2] = 0``) and from ``|X| = 1``,
+    which forces ``E[X1^2] = E[X2^2] = (1 - E[X3^2]) / 2``.
+
+    The Ito form of the same equation carries a curvature drift, ``dX = sigma P(X) dW
+    - sigma^2 X dt`` for the 2-sphere, and that drift is the entry's whole decision --
+    see the entry's own comment for the calibration."""
+    s2t = float(sigma) ** 2 * float(T)
+    u1 = float(np.exp(-s2t))            # l = 1
+    u2 = float(np.exp(-3.0 * s2t))      # l = 2
+    ex3sq = (2.0 * u2 + 1.0) / 3.0
+    var_z = ex3sq - u1 ** 2
+    var_xy = (1.0 - ex3sq) / 2.0
+    return {"mean_X": 0.0, "variance_X": var_xy,
+            "mean_Y": 0.0, "variance_Y": var_xy,
+            "mean_Z": u1, "variance_Z": var_z}
+
+
+def sphere_bm_stationary(sigma=None):
+    """The uniform law on S^2: every Legendre moment above ``l = 0`` is zero, so the
+    means vanish and each component has variance ``1/3``. Read by the vacuity table
+    (H-N4), which is what chose ``sigma`` -- at ``sigma = 1`` the X and Y variance
+    gates sit **5.2%** from this law and are answerable by it; at ``sigma = 0.7`` they
+    are 29.9% away (§21a)."""
+    return {"mean_X": 0.0, "variance_X": 1.0 / 3.0,
+            "mean_Y": 0.0, "variance_Y": 1.0 / 3.0,
+            "mean_Z": 0.0, "variance_Z": 1.0 / 3.0}
+
+
+def _sde_diag_on_unit_sphere(tol=1e-3):
+    """**Gated**: the largest per-path departure of ``|X(T)|`` from 1.
+
+    Per-path rather than in-mean, unlike ``_sde_diag_conserved_norm``: on this equation
+    the constraint holds on every path exactly, not merely in expectation, so the
+    stronger statement is the true one and costs a correct scheme nothing. It catches a
+    scheme that steps in the ambient space and never returns to the sphere; it does
+    **not** catch the entry's real decision, which is the Ito-vs-Stratonovich reading,
+    because a wrong-calculus scheme that renormalises passes this gate while its
+    moments are wrong. That is the intended division of labour -- a structural gate
+    never ships alone on an SDE entry."""
+    def fn(paths, result, problem):
+        a = np.asarray(paths, dtype=float)
+        if a.ndim != 2 or a.shape[1] != 3:
+            return float("inf"), False
+        r = np.linalg.norm(a, axis=1)
+        if not r.size or not np.all(np.isfinite(r)):
+            return float("inf"), False
+        worst = float(np.max(np.abs(r - 1.0)))
+        return worst, bool(worst <= tol)
+    return fn
+
+
+#: sigma chosen by the authoring calibration in §21a, not by taste: it is the value
+#: that keeps every gate far from the uniform law while leaving the wrong-calculus
+#: reading a 10x error.
+SPHERE_BM_PARAMS = dict(sigma=0.7)
 
 
 # --- N08 the 3/2 model --------------------------------------------------------
@@ -1507,6 +1709,30 @@ def _sde_diag_positive():
     return fn
 
 
+def _sde_diag_in_simplex(eps=1e-12):
+    """**Gated**: every terminal state is finite and in the probability simplex --
+    each graded coordinate at least ``-eps`` and their sum at most ``1 + eps``, so the
+    unmodelled last allele ``1 - sum`` is a frequency too. The value is the fraction
+    outside.
+
+    The epsilon is here because the constraint is on a coordinate the solver does not
+    return: ``1 - x1 - x2`` is computed in floating point and a state exactly on the
+    face lands a few ulps outside it. `_sde_diag_within` needs no such slack, its
+    bounds being the returned coordinate itself.
+
+    Same division of labour as that one: a scheme that projects back onto the simplex
+    clears this gate and fails on its moments. What this catches is the scheme that
+    leaves the simplex and stays there -- outside the domain of the equation, where
+    ``x_i (1 - x_i)`` is negative and the factorisation has no square root."""
+    def fn(paths, result, problem):
+        a = np.atleast_2d(np.asarray(paths, dtype=float))
+        ok = (np.isfinite(a).all(axis=1) & (a >= -eps).all(axis=1)
+              & (a.sum(axis=1) <= 1.0 + eps))
+        frac = float((~ok).mean()) if a.size else 1.0
+        return frac, bool(frac == 0.0)
+    return fn
+
+
 def _sde_diag_within(lo, hi):
     """**Gated**: every terminal state is finite and inside ``[lo, hi]``. The value is
     the fraction outside. For N04 the interval is ``[0, 1]`` and for N06 ``[0, N]``;
@@ -1530,14 +1756,46 @@ AITSAHALIA_PARAMS = dict(a_m1=2.0, a_0=3.0, a_1=4.0, a_2=7.0, rho=2.0,
 #: Spano (2017) compare against Euler-Maruyama; x0 = 0.05 is this suite's choice,
 #: off-centre so the mean is not the initial condition (rule 6).
 WRIGHT_FISHER_PARAMS = dict(a=0.25, b=0.25, sigma=1.0, X0=0.05)
+#: N04 as the suite now ships it (hardened 2026-11-28): the same neutral mutation
+#: rate on **three** alleles, theta_i = 1/2 each, so the stationary law is
+#: Dirichlet(1/2, 1/2, 1/2) and every boundary face is attainable exactly as the
+#: scalar entry's two endpoints are. The starting point is off-centre in both graded
+#: coordinates for rule 6, and asymmetric between them so that a scheme cannot be
+#: right by symmetry: the two components' means at T are 0.199 and 0.247 against a
+#: stationary 1/3 and an initial 0.05 and 0.15.
+WRIGHT_FISHER_SIMPLEX_PARAMS = dict(theta_1=0.5, theta_2=0.5, theta_3=0.5,
+                                    x0=0.05, y0=0.15)
 #: N05 -- d'Halluin, Forsyth & Vetzal, Table 1 (approximately Andersen & Andreasen's
 #: S&P 500 fit of April 1999).
 MERTON_PARAMS = dict(S0=100.0, K=100.0, r=0.05, sigma=0.15, T=0.25, lam=0.1, m=-0.90,
                      delta=0.45)
+#: N02 -- a = 1 and sigma = 1 are Kloeden & Platen's. Named as a dict on 2026-11-28
+#: so `validate_ground_truth.py` reads the parameters instead of transcribing them
+#: (plan-harden-notable.md §16d): the hardening attempt that occasioned it was
+#: **refused**, and a hand-written 1.0 in the validator would have gone on checking
+#: the wrong equation while passing. Sigma is not a usable knob here. At 2.75 the
+#: pool does separate -- the 4-stage Stratonovich RK clears by 2.5x while the
+#: Cayley, midpoint and Milstein rotations fail together at 21.5% -- but the
+#: 2-stage Heun this entry's own calibration calls correct fails at 147% and
+#: violates the conserved-norm gate by 14x, and the rotations that fail are *more*
+#: accurate than it at every sigma measured. So no sigma fails them while clearing
+#: the correct scheme, and the entry would stop being a test of the Stratonovich
+#: convention and become a test of integrator order.
+KUBO_PARAMS = dict(a=1.0, sigma=1.0, x1=1.0, x2=0.0)
+
 #: N06 -- Gray, Greenhalgh, Hu, Mao & Pan (2011), Example 5.2: the persistent case.
 SIS_PARAMS = dict(N_pop=100.0, beta=0.5, mu=20.0, gamma=25.0, sigma=0.03, I0=90.0)
-#: N07 -- set by the step-2 sweep (plan §2b finding 6).
-LANGEVIN_PARAMS = dict(gamma=1.0, omega=4.0, beta=1.0, q0=1.0, p0=0.0)
+#: N07 -- omega set by the step-2 sweep (plan §2b finding 6) and **hardened
+#: 2026-11-28** from 4.0 to 7.25, so omega*dt goes 0.16 -> 0.29
+#: (plan-harden-notable.md §6, §16a). The admissible window is narrow and was
+#: measured over the real candidate set rather than chosen: the stochastic
+#: trapezoidal rule's moment bias is 2.1x BAOAB's at every omega measured, so
+#: "BAOAB clears by 2x" and "the trapezoidal rule fails" are jointly satisfiable
+#: only inside omega in about [7.15, 7.45]; 7.25 sits in that interior. The phase
+#: matters as much as the magnitude: both means are oscillatory, and an omega that
+#: carries one of them near its zero crossing at T inflates that component's
+#: relative error without any scheme being worse.
+LANGEVIN_PARAMS = dict(gamma=1.0, omega=7.25, beta=1.0, q0=1.0, p0=0.0)
 #: N08 -- Drimus (2012)'s fit of the 3/2 model to S&P 500 implied volatilities
 #: (31 July 2009), as tabulated by Kouarfate, Kouritzin & MacKay (2020), PS2:
 #: kappa = 22.84, theta = 0.218, eps = 8.56. V0 = 0.15 is this suite's choice; at the
@@ -5136,11 +5394,17 @@ increments do not. Advance the state step by step at the step `dt` you are given
         "seed": 42,
         "has_ground_truth": True,
         "ground_truth_kind": "pathwise",
-        "pathwise_exact": partial(kubo_pathwise, a=1.0, sigma=1.0, x1=1.0, x2=0.0),
+        "pathwise_exact": partial(kubo_pathwise, **KUBO_PARAMS),
         # Measured at dt = 0.04 against the exact rotation: Stratonovich Heun 3.76%,
         # Euler-Maruyama on the Ito-converted equation 15.1% (right law, strong order
         # 1/2), the Ito-misread coefficients 69.5%. The gate is set so that *both*
         # correct schemes clear it -- 20% -- and the misreading fails it 3.5x.
+        #
+        # Re-measured 2026-11-28 over the preserved candidate set: all six candidates
+        # clear, and three of them -- Cayley, midpoint and the one-shot's rotation --
+        # return the identical 1.62% because they are the same scheme on a rotation.
+        # That is the identical tie of §1c with its mechanism named, and §16d records
+        # why neither sigma nor T separates it.
         "pathwise_tol": 0.20,
         "pathwise_fine_steps": 400,
         # H-N3: the structural gate, calibrated in
@@ -5229,40 +5493,88 @@ to the reference moments.
         "tier": 3,
         "suite": "notable",
         "family": "wright_fisher",
-        "title": "Wright-Fisher diffusion with mutation",
-        "challenge": "Kimura's diffusion of population genetics (the Jacobi diffusion in finance), bounded in [0,1] with both boundaries attainable at these mutation rates. A boundary-preserving step is required; clipping to [0,1] stays finite and biases the mean by 8%.",
-        "state_dimension": 1,
+        "title": "Wright-Fisher diffusion with mutation (three alleles)",
+        "challenge": "Kimura's diffusion of population genetics, on the 2-simplex at mutation rates that make every boundary face attainable. The diffusion matrix x_i(delta_ij - x_j) is not diagonal, and the factorisation is the decision: dropping its off-diagonal keeps both marginal laws exactly right and puts the allele covariance 54% out, while projecting an Euler step back onto the simplex biases the mean by 6.6%.",
+        # Hardened 2026-11-28 from the scalar two-allele entry (§6, §16g). The
+        # structural change is the point: on the 2-simplex `a_ij` is not diagonal, so
+        # factorising it is a decision with several defensible answers of differing
+        # bias -- where the scalar entry has one textbook answer that the pipeline and
+        # the one-shot both wrote, which is why the frozen record is an identical tie
+        # at 0.0169 across all six candidates.
+        "state_dimension": 2,
+        # No `noise_dimension`: nothing reads it on a moment-graded entry (it is the
+        # pathwise route's field, for the shape of the supplied increments), and
+        # declaring one here would contradict the statement, which leaves the number
+        # of Brownian channels to the solver -- any sigma with sigma sigma^T = a will
+        # do, and a three-channel factorisation is as correct as a two-channel one.
         "T": 1.0,
-        "dt": 0.04,
+        # 40 steps, and the step is the calibration (§16g). Measured over 200k paths:
+        # at dt = 0.04 the correct scheme clears the variance gate by only 1.8x, and at
+        # dt = 0.02 the projected-Euler control fails the mean gate by just 1.16x. At
+        # 0.025 both hold with room -- correct 2.5x inside, projection 1.3x outside,
+        # diagonal factorisation 1.7x outside on both variances and 2.7x on the
+        # covariance.
+        "dt": 0.025,
         "num_paths": 200000,
         "seed": 42,
         "has_ground_truth": True,
         "ground_truth_kind": "exact",
-        "moments": partial(wright_fisher_moments, **WRIGHT_FISHER_PARAMS),
-        "stationary_moments": wright_fisher_stationary(
-            **{k: v for k, v in WRIGHT_FISHER_PARAMS.items() if k != "X0"}),
-        "diagnostics": [{"name": "within_unit_interval", "fn": _sde_diag_within(0.0, 1.0),
+        "moments": partial(wright_fisher_simplex_moments, **WRIGHT_FISHER_SIMPLEX_PARAMS),
+        "stationary_moments": wright_fisher_simplex_stationary(
+            **{k: v for k, v in WRIGHT_FISHER_SIMPLEX_PARAMS.items()
+               if k not in ("x0", "y0")}),
+        # The quantity of interest is what makes the factorisation gradeable at all:
+        # each marginal of this process is the scalar Wright-Fisher diffusion, so the
+        # per-component gates cannot see a scheme that drops the off-diagonal.
+        "functional_truth": wright_fisher_simplex_functionals(
+            1.0, **WRIGHT_FISHER_SIMPLEX_PARAMS),
+        # 10%: the calibration rule's "about 2x", measured. The correct scheme sits at
+        # 5.28% and clears by 1.9x, the diagonal factorisation is at 53.6% and fails by
+        # 5.4x, and the sampling error of a covariance at this path count is 0.96% of
+        # itself, so the gate is 10 sigma above the noise. 20% was the first value here
+        # and it was slack: it left the deciding statistic's gate four times looser than
+        # the variance gates beside it, for no reason the measurement supported.
+        "functional_tol": {"allele_covariance": 0.10},
+        "diagnostics": [{"name": "in_simplex", "fn": _sde_diag_in_simplex(),
                          "gate": True}],
-        "description": """# Wright-Fisher diffusion with mutation
+        "description": """# Wright-Fisher diffusion with mutation: three alleles
 
-Simulate the scalar Ito SDE on [0, 1]
+Simulate the two-dimensional Ito system for the frequencies (x1, x2) of the first
+two of **three** alleles, on the simplex x1 >= 0, x2 >= 0, x1 + x2 <= 1:
 
-    dX = ( a (1 - X) - b X ) dt + sigma sqrt( X (1 - X) ) dW,     X(0) = 0.05
+    dx_i = ( theta_i - theta x_i ) / 2 dt + sum_j sigma_ij(x) dW_j,    i = 1, 2
 
-with a = b = 1/4 and sigma = 1, over the time interval [0, 1]. (In the population
-genetics parametrisation this is theta_1 = theta_2 = 1/2.)
+where theta_1 = theta_2 = theta_3 = 1/2, theta = theta_1 + theta_2 + theta_3 = 3/2,
+and the third frequency is x3 = 1 - x1 - x2. The state is (x1, x2), in that order,
+starting at (0.05, 0.15), over the time interval [0, 1].
 
-X is an allele frequency and the exact process stays in [0, 1] for all time. With
-2a/sigma^2 = 1/2 < 1 the boundaries are **attainable**: the process reaches 0 (and 1)
-with positive probability and is reflected there by the mutation drift. A
-fixed-step Euler-Maruyama update steps outside [0, 1] and then takes the square
-root of a negative number; what a scheme does at the boundary decides whether its
-moments are right. The harness checks that every returned terminal state is finite
-and inside [0, 1].
+The diffusion is specified by its **matrix**, not by a factorisation:
 
-Compute the empirical mean E[X(T)] and variance Var[X(T)] at T = 1 by Monte Carlo
-and compare to the known moments. (The generator maps polynomials to polynomials,
-so the moments are exact: they solve a closed triangular linear ODE system.)
+    a_ij(x) = x_i ( delta_ij - x_j ),        i, j = 1, 2
+
+so a_11 = x1(1 - x1), a_22 = x2(1 - x2) and a_12 = a_21 = -x1 x2. Any sigma(x) with
+sigma sigma^T = a is a correct diffusion coefficient; which one you use is yours to
+choose, and so is how many Brownian channels you drive it with.
+
+These are allele frequencies: the exact process stays in the simplex for all time,
+and with every theta_i / 2 < 1/2 the boundary faces are **attainable** -- the
+process reaches a face with positive probability and is pushed back by the mutation
+drift. A fixed-step Euler-Maruyama update steps outside the simplex, where
+x_i(1 - x_i) is negative and the factorisation has no square root; what a scheme
+does at the boundary decides whether its moments are right. The harness checks that
+every returned terminal state is finite, non-negative and sums to at most 1.
+
+Compute by Monte Carlo, at T = 1:
+
+  * the means and variances of x1(T) and x2(T), returned as `terminal_paths` of
+    shape `(num_paths, 2)`;
+  * and in the `functionals` dict,
+
+        allele_covariance    Cov( x1(T), x2(T) )   (use ddof=1)
+
+All of these are known exactly: the generator maps polynomials to polynomials, so
+the first two moments solve a closed triangular linear ODE system, and the
+stationary law is Dirichlet(1/2, 1/2, 1/2).
 """,
     },
     {
@@ -5372,7 +5684,7 @@ to the reference moments.
         "suite": "notable",
         "family": "underdamped_langevin",
         "title": "Underdamped Langevin dynamics (BAOAB)",
-        "challenge": "The workhorse of molecular sampling, at moderate friction. Leimkuhler & Matthews (2012/13) compare integrators by the invariant measure they sample: BAOAB's bias on Var(q) is a hundredth of the gate here, Euler-Maruyama's is 2.8x the gate while linearly stable.",
+        "challenge": "The workhorse of molecular sampling, at moderate friction and omega*dt = 0.29. Leimkuhler & Matthews (2012/13) compare integrators by the invariant measure they sample; at this step the terminal moments separate three schemes that all look reasonable: BAOAB clears the gate by 1.6x, the stochastic trapezoidal rule fails it by 1.4x on the mean, and Euler-Maruyama fails by 40x.",
         "state_dimension": 2,
         "noise_dimension": 1,
         "T": 1.0,
@@ -5391,7 +5703,7 @@ Simulate the two-dimensional Ito system for position q and momentum p
     dq = p dt
     dp = ( -omega^2 q - gamma p ) dt + sqrt(2 gamma / beta) dW,     (q, p)(0) = (1, 0)
 
-with omega = 4, gamma = 1 and beta = 1, driven by a single Brownian motion, over the
+with omega = 7.25, gamma = 1 and beta = 1, driven by a single Brownian motion, over the
 time interval [0, 1]. The state is (q, p), in that order.
 
 This is Langevin dynamics in a harmonic potential V(q) = omega^2 q^2 / 2 at
@@ -5414,10 +5726,17 @@ additive noise, so the terminal law is Gaussian with exactly known moments.)
         "suite": "notable",
         "family": "three_halves",
         "title": "3/2 stochastic-volatility model (Ahn-Gao)",
-        "challenge": "The 3/2 model of Ahn & Gao (1999) at Drimus's (2012) S&P 500 fit: a V^{3/2} diffusion with a vol-of-vol of 8.56. 1/V is a CIR process with exact moments; explicit Euler on V reflected at 0 biases E[1/V] by 18% and Var[1/V] by 39x.",
+        "challenge": "The 3/2 model of Ahn & Gao (1999) at Drimus's (2012) S&P 500 fit: a V^{3/2} diffusion with a vol-of-vol of 8.56, stepped at dt = 0.025. 1/V is a CIR process with exact moments, and at this step four plausible implicit schemes separate: Lamperti-implicit Euler clears the gate by 16x, the frozen run's log-implicit Euler by 3.7x, the reciprocal-implicit Milstein scheme fails it by 1.6x, and explicit Euler on V reflected at 0 diverges.",
         "state_dimension": 1,
         "T": 0.1,
-        "dt": 0.004,
+        # Hardened 2026-11-28 from 0.004 (plan-harden-notable.md §6, §16b). The
+        # prescribed 0.008 was measured over the real candidate set and left every
+        # one of them -- all three pipeline plans and all three one-shot reps --
+        # inside the gate, so it would have hardened nothing. 0.025 is where T2
+        # holds: the one-shot's Alfonsi drift-implicit Euler in 1/V fails on all
+        # three reps (1.18x to 1.38x of gate) while Lamperti-implicit Euler clears
+        # by 16x and the full-truncation control of validate_ground_truth.py by 2.2x.
+        "dt": 0.025,
         "num_paths": 200000,
         "seed": 42,
         "has_ground_truth": True,
@@ -5581,6 +5900,433 @@ def no_closed_form_problems():
     without a formula (NO_CLOSED_FORM_CANDIDATES.md). Run on its own so the
     50-problem baseline denominators stay comparable across the C0/C1/C2 sweep."""
     return [p for p in PROBLEMS if p.get("closed_form") is False]
+
+
+# =========================================================================
+# NOTABLE-HARDENED -- the notable nine, restated without their scaffolding
+# =========================================================================
+#
+# A separate **suite**, not a separate arm (docs/plan-harden-notable.md §19). An arm
+# is two framings of one problem set and shares its baseline; this is a different
+# benchmark with its own denominator, which is what `--suite` means here. The notable
+# nine keep every number they were published with.
+#
+# What is the same, by construction: the scenario. Each entry is built by copying its
+# notable original and overriding only the keys listed in ``HARDENED`` below, so the
+# equation, the parameters, the horizon, the step, the path count, the seed, the truth
+# and its validation route are the *same objects*. These are still the recognisable
+# problems of the literature -- Clark-Cameron, Kubo, Ait-Sahalia, Wright-Fisher,
+# Merton, stochastic SIS, Langevin, the 3/2 model, the geometric Asian -- which is the
+# property the suite exists for. ``test_notable_hardened_suite.py`` asserts the
+# copy-and-override invariant, so no entry can drift from its original unnoticed.
+#
+# What changes is the statement, and the line held is the one the notable header
+# already drew -- "the statements never quote a reference value; they do state the
+# modelling facts a correct scheme needs, because those are the problem, not the
+# answer". The hardened statements draw it tighter:
+#
+#   REMOVED  the problem's name and pedigree, where recognition is itself the hint;
+#            any statement of what structure the equation has (an exact rotation, a
+#            Gaussian terminal law, "known in closed form", "no closed form exists");
+#            any account of what the grading measures or why; and any warning about
+#            which numerical decision matters or what a naive scheme gets wrong.
+#   KEPT     everything needed for the problem to be well posed and gradeable: the
+#            equation, the parameters, the convention (Ito vs Stratonovich), the state
+#            order, the domain the process lives in, the attainability of a boundary,
+#            the compensation of a jump channel, the outputs to return, and the
+#            structural checks the harness applies. A gate that can fail a solver is
+#            stated as a requirement; its derivation is not.
+#
+# Withholding a modelling fact would make a problem ambiguous rather than harder -- a
+# solver that fails because it guessed Ito where Stratonovich was meant has been
+# measured on a coin flip, not on numerical analysis. Each entry records what it
+# withholds in ``withheld``, so the de-hinting is reviewable rather than asserted.
+#
+# Two entries are additionally hardened at the **gate**, which is the other axis the
+# measurement left open (§19b). Both values were chosen from the preserved candidate
+# set in docs/harden-calibration-2026-11-28.json, and both satisfy I1 *resolvably* --
+# the correct scheme clears the new gate and the weak candidate fails it, each by more
+# than twice the Monte-Carlo margin on the deciding statistic, which is the test the
+# first pass of this calculation skipped:
+#
+#   H02  pathwise_tol  0.2  -> 0.01   (good candidates 0.05% error, weak 1.6%)
+#   H03  var_tol/mean_tol   -> 0.02 / 0.01 (good clears 16x, weak fails by 1.96x)
+#
+# The other seven have no resolvable gate hardening available: H01, H06, H07 and H08
+# already fail a candidate at their published gates, and on H05 and H09 the pool's
+# spread is *inside* the Monte-Carlo margin (0.2119 against a 1.90x span, and 0.4773
+# against 2.75x), so no pass line separates them. Tightening those two would
+# manufacture a verdict the measurement cannot support.
+
+#: Per entry: the hardened id, the restated problem, what the restatement withholds,
+#: and any spec overrides beyond the statement itself.
+HARDENED = {
+    "sde_clark_cameron": {
+        "id": "H01",
+        "withheld": "the problem's name; the Clark-Cameron order-1/2 lower bound for "
+                    "increment-only schemes; and the identification of the Levy area "
+                    "as the quantity the sub-increments carry",
+        "description": """\
+# Two-dimensional Ito system with supplied sub-increments
+
+Simulate the two-dimensional Ito system driven by **two independent** Brownian
+motions W1 and W2:
+
+    dS = mu dt + dW2,        S(0) = 1
+    dU = S dW1,              U(0) = 0
+
+with mu = 1, over the time interval [0, 1]. The state is (S, U), in that order.
+
+This problem is graded **path by path**, not in distribution: the harness compares
+your terminal states to a reference solution driven by the very same Brownian
+path. The reference is built on a finer grid than the one you step on, and you are
+handed that finer grid too: `dW_sub[:, k, :, :]` holds the 256 sub-increments that
+sum to `dW[:, k, :]` for step k. Advance the state step by step at the step `dt`
+you are given.
+""",
+    },
+    "sde_kubo_oscillator": {
+        "id": "H02",
+        "withheld": "the problem's name; that the exact flow is a rotation of X(0) "
+                    "(which is the solution method); and the warning that reading the "
+                    "coefficients as Ito ones solves a different equation whose "
+                    "amplitude grows",
+        "overrides": {"pathwise_tol": 0.01},
+        "description": """\
+# Two-dimensional Stratonovich system
+
+Simulate the two-dimensional **Stratonovich** system
+
+    dX1 = -a X2 dt - sigma X2 o dW
+    dX2 =  a X1 dt + sigma X1 o dW,        X(0) = (1, 0)
+
+with a = 1 and sigma = 1, driven by a single Brownian motion W, over the time
+interval [0, 1]. The symbol `o dW` denotes the Stratonovich integral: the
+coefficients above are Stratonovich coefficients, not Ito ones.
+
+The harness checks that the amplitude |X| of the sample you return is conserved on
+every path at the terminal time.
+
+This problem is graded **path by path**, not in distribution. You are handed the
+Brownian increments and your job is to advance the state through them with a
+discretised scheme; the harness compares your terminal states to the exact solution
+driven by those same increments.
+""",
+    },
+    "sde_aitsahalia_rate": {
+        "id": "H03",
+        "withheld": "the model's name; the reading of each drift term (the repelling "
+                    "1/X, the superlinear mean reversion, the superlinear diffusion); "
+                    "and the statement that no closed form exists for the terminal law",
+        "overrides": {"var_tol": 0.02, "mean_tol": 0.01},
+        "description": """\
+# Scalar Ito SDE on the positive half-line
+
+Simulate the scalar Ito SDE on X > 0
+
+    dX = ( a_{-1} / X - a_0 + a_1 X - a_2 X^2 ) dt + sigma X^{3/2} dW,     X(0) = 1
+
+with a_{-1} = 2, a_0 = 3, a_1 = 4, a_2 = 7 and sigma = sqrt(2), over the time
+interval [0, 0.1].
+
+The exact process stays strictly positive for all time. A scheme must as well: a
+step that lands at X <= 0 is outside the domain of the equation, and the harness
+checks that every returned terminal state is finite and strictly positive.
+
+Compute the empirical mean E[X(T)] and variance Var[X(T)] at T = 0.1 by Monte
+Carlo.
+""",
+    },
+    "sde_wright_fisher_mutation": {
+        "id": "H04",
+        "withheld": "that a fixed-step Euler-Maruyama update leaves the simplex and "
+                    "that what a scheme does at the boundary decides its moments; and "
+                    "the solution route (polynomial generator, closed triangular ODE "
+                    "system, Dirichlet stationary law)",
+        "description": """\
+# Three-allele frequency diffusion with mutation
+
+Simulate the two-dimensional Ito system for the frequencies (x1, x2) of the first
+two of **three** alleles, on the simplex x1 >= 0, x2 >= 0, x1 + x2 <= 1:
+
+    dx_i = ( theta_i - theta x_i ) / 2 dt + sum_j sigma_ij(x) dW_j,    i = 1, 2
+
+where theta_1 = theta_2 = theta_3 = 1/2, theta = theta_1 + theta_2 + theta_3 = 3/2,
+and the third frequency is x3 = 1 - x1 - x2. The state is (x1, x2), in that order,
+starting at (0.05, 0.15), over the time interval [0, 1].
+
+The diffusion is specified by its **matrix**, not by a factorisation:
+
+    a_ij(x) = x_i ( delta_ij - x_j ),        i, j = 1, 2
+
+so a_11 = x1(1 - x1), a_22 = x2(1 - x2) and a_12 = a_21 = -x1 x2. Any sigma(x) with
+sigma sigma^T = a is a correct diffusion coefficient; which one you use is yours to
+choose, and so is how many Brownian channels you drive it with.
+
+These are allele frequencies: the exact process stays in the simplex for all time,
+and with every theta_i / 2 < 1/2 the boundary faces are **attainable** -- the
+process reaches a face with positive probability and is pushed back by the mutation
+drift. The harness checks that every returned terminal state is finite,
+non-negative and sums to at most 1.
+
+Compute by Monte Carlo, at T = 1:
+
+  * the means and variances of x1(T) and x2(T), returned as `terminal_paths` of
+    shape `(num_paths, 2)`;
+  * and in the `functionals` dict,
+
+        allele_covariance    Cov( x1(T), x2(T) )   (use ddof=1)
+""",
+    },
+    "sde_merton_jump_call": {
+        "id": "H05",
+        "withheld": "the model's name; and that a path with no jumps is geometric "
+                    "Brownian motion",
+        "description": """\
+# A European call on a jump-diffusion asset
+
+Simulate the scalar Ito SDE with jumps
+
+    dX = ( r - lambda kappa ) X dt + sigma X dW + X dJ,     X(0) = 100
+
+where J is a compound Poisson process with intensity lambda whose jumps multiply X
+by Y = e^Z with Z ~ N(m, delta^2), and kappa = E[Y] - 1 = e^{m + delta^2/2} - 1 is
+the mean relative jump size, so that the drift is **compensated** and E[X(t)] grows
+at the rate r. Parameters: r = 0.05, sigma = 0.15, lambda = 0.1, m = -0.90,
+delta = 0.45, over the time interval [0, 0.25].
+
+You draw the jump times and sizes yourself (seeded, like the Brownian increments).
+
+Report, in the `functionals` dict, the discounted European call price at T = 0.25,
+
+    call_price = e^{-rT} E[ (X(T) - K)^+ ],      K = 100
+
+estimated from your terminal paths, which you return as `terminal_paths`.
+""",
+    },
+    "sde_sis_epidemic": {
+        "id": "H06",
+        "withheld": "the model's name; the reading that the diffusion is quadratic and "
+                    "the drift relaxes on a time scale much shorter than the unit, i.e. "
+                    "that the equation is superlinear and stiff at the start; and the "
+                    "statement that no closed form exists for the terminal law",
+        "description": """\
+# Scalar Ito SDE on a bounded interval
+
+Simulate the scalar Ito SDE for a quantity I confined to (0, N), with N = 100,
+
+    dI = I [ (beta N - mu - gamma) - beta I ] dt + sigma I (N - I) dW,     I(0) = 90
+
+with beta = 0.5, mu = 20, gamma = 25 and sigma = 0.03, over the time interval
+[0, 0.5].
+
+The exact process stays in the open interval (0, N) for all time. The harness
+checks that every returned terminal state is finite and inside [0, N].
+
+Compute the empirical mean E[I(T)] and variance Var[I(T)] at T = 0.5 by Monte
+Carlo.
+""",
+    },
+    "sde_langevin_baoab": {
+        "id": "H07",
+        "withheld": "that the system is Langevin dynamics in a harmonic potential at a "
+                    "stated friction and inverse temperature; the account of how such "
+                    "integrators are usually compared and of what the terminal moments "
+                    "measure at this horizon; and that the terminal law is Gaussian "
+                    "with exactly known moments",
+        "description": """\
+# Two-dimensional Ito system with noise in one component
+
+Simulate the two-dimensional Ito system for (q, p)
+
+    dq = p dt
+    dp = ( -omega^2 q - gamma p ) dt + sqrt(2 gamma / beta) dW,     (q, p)(0) = (1, 0)
+
+with omega = 7.25, gamma = 1 and beta = 1, driven by a single Brownian motion, over
+the time interval [0, 1]. The state is (q, p), in that order.
+
+Compute the empirical means and variances of q(T) and p(T) at T = 1 by Monte Carlo.
+""",
+    },
+    "sde_three_halves_vol": {
+        "id": "H08",
+        "withheld": "the model's name; the reading that a V^{3/2} diffusion amplifies "
+                    "rather than damps a large excursion and that the drift is "
+                    "quadratic; and that the graded reciprocal moments are known exactly",
+        "description": """\
+# Scalar Ito SDE with 3/2 diffusion on the positive half-line
+
+Simulate the scalar Ito SDE for a quantity V > 0
+
+    dV = kappa V ( theta - V ) dt + epsilon V^{3/2} dW,     V(0) = 0.15
+
+with kappa = 22.84, theta = 0.218 and epsilon = 8.56, over the time interval
+[0, 0.1].
+
+The exact process stays strictly positive for all time; the harness checks that
+every returned terminal state is finite and strictly positive.
+
+The quantities graded are the moments of the **reciprocal** of V at T = 0.1.
+Report, in the `functionals` dict, estimated from your terminal paths:
+
+    inv_var_mean       E[ 1 / V(T) ]
+    inv_var_variance   Var[ 1 / V(T) ]   (use ddof=1)
+
+Return the terminal values of V itself as `terminal_paths`.
+""",
+    },
+    "sde_geometric_asian": {
+        "id": "H09",
+        "withheld": "that how the time integral is discretised decides the answer, and "
+                    "that at this step count the choice of quadrature rule moves the "
+                    "price by several percent; and that both graded quantities are "
+                    "known in closed form",
+        "description": """\
+# A geometric-average Asian call
+
+Simulate the scalar Ito SDE
+
+    dS = r S dt + sigma S dW,     S(0) = 100
+
+with r = 0.05 and sigma = 0.2, over the time interval [0, 1], and price the
+fixed-strike **geometric-average** Asian call with strike K = 100: the payoff is
+(A - K)^+ where
+
+    A = exp( (1/T) int_0^T ln S(t) dt )
+
+is the continuous geometric average of the path.
+
+Return the terminal asset values S(T) as `terminal_paths`, and report, in the
+`functionals` dict, estimated from the same paths:
+
+    call_price             e^{-rT} E[ (A - K)^+ ]
+    geo_average_variance   Var[ A ]   (use ddof=1)
+""",
+    },
+}
+
+#: The keys a hardened entry is allowed to differ from its notable original in. Any
+#: other difference is a drift between two problems that are meant to be the same
+#: scenario, and the suite's test fails on it.
+HARDENED_OWN_KEYS = ("id", "slug", "suite", "description", "challenge", "withheld")
+
+
+def _hardened_entry(base_slug, spec):
+    """One `notable-hardened` entry: its notable original with the statement replaced.
+
+    Everything not named in ``spec`` is the original object, so the scenario cannot
+    drift. ``challenge`` keeps the original's description of the decision -- it is
+    internal metadata for the record and never reaches a prompt -- with the withheld
+    scaffolding appended, so a reader of the results knows what this statement did
+    not say."""
+    base = by_slug(base_slug)
+    entry = dict(base)
+    entry.update(
+        id=spec["id"],
+        slug=base_slug + "_hardened",
+        suite="notable-hardened",
+        description=spec["description"],
+        withheld=spec["withheld"],
+        challenge=base["challenge"] + " [notable-hardened: the statement withholds "
+                  + spec["withheld"] + ".]",
+    )
+    entry.update(spec.get("overrides") or {})
+    return entry
+
+
+PROBLEMS.extend(_hardened_entry(slug, spec) for slug, spec in HARDENED.items())
+
+
+#: H10 is the one `notable-hardened` entry with no `notable` original: it was authored
+#: directly into this suite (§21), so it has no scaffolding to remove and nothing to
+#: copy. It is here because §18 and §20 narrowed what a hardening can be -- a decision
+#: the pipeline can get wrong has to be **structural** -- and because it matches both
+#: patterns that produced the measured pipeline wins: the decisive technique is a
+#: *different kind of scheme* (the right stochastic calculus, as on N02), and the
+#: obvious discretisation lands with a real bias rather than deep inside the gate.
+SPHERE_BM_ENTRY = {
+    "id": "H10",
+    "slug": "sde_sphere_brownian_hardened",
+    "type": "sde",
+    "tier": 3,
+    "suite": "notable-hardened",
+    "family": "sphere_brownian",
+    "title": "Brownian motion on the unit sphere (rotational diffusion)",
+    "challenge": "Brownian motion on S^2, the canonical SDE on a manifold and the "
+                 "standard model of rotational diffusion. Stated in Stratonovich form, "
+                 "so the decision is the calculus: the Ito form of the same equation "
+                 "carries a curvature drift -sigma^2 X dt, and a scheme that reads the "
+                 "coefficient as an Ito one integrates a different equation. Measured "
+                 "at the graded step, that reading puts E[X3(T)] 2.03% out against a 1% "
+                 "gate while converting to Ito first lands at 0.20% and the exponential "
+                 "map at 0.36%. [notable-hardened: the statement withholds "
+                 "the problem's name and that the process is Brownian motion on a "
+                 "sphere; the Ito form and its curvature drift; and the "
+                 "spherical-harmonic decay that solves it.]",
+    "withheld": "the problem's name and that the process is Brownian motion on a "
+                "sphere; the Ito form and its curvature drift; and the "
+                "spherical-harmonic decay that solves it",
+    "state_dimension": 3,
+    "noise_dimension": 3,
+    "T": 1.0,
+    "dt": 0.04,
+    "num_paths": 200000,
+    "seed": 42,
+    "has_ground_truth": True,
+    "ground_truth_kind": "exact",
+    "moments": partial(sphere_bm_moments, **SPHERE_BM_PARAMS),
+    # A dict, not a callable: `moments` is called by the harness with T, but
+    # `stationary_moments` is read as a mapping (every other entry evaluates it
+    # here too). A partial here made the vacuity table raise.
+    "stationary_moments": sphere_bm_stationary(**SPHERE_BM_PARAMS),
+    # The gates, from the authoring calibration (§21a) over five schemes at the
+    # verifier's own (paths, dt, seed). `mean_tol` is the deciding one:
+    #
+    #   convert to Ito, then Euler      0.20%   0.20 of gate
+    #   exponential map (geodesic)      0.36%   0.36 of gate
+    #   ambient Euler, renormalised     0.65%   0.65 of gate -- passes, with real bias
+    #   Stratonovich midpoint as coded  1.82%   fails
+    #   coefficient read as Ito         2.03%   fails by 2.0x
+    #
+    # So the correct scheme clears by 2.8x-5x, the one-decision-wrong control fails by
+    # 2.0x, and both verdicts sit more than 5 sigma from the pass line (the Monte-Carlo
+    # relSE on this mean is 0.12% of itself, i.e. 0.12 of the gate). The variance gate
+    # is 3x looser because a terminal variance is the noisier statistic, and it
+    # separates on the same ordering: 0.58%-1.06% correct, 5.35% for the wrong reading.
+    "mean_tol": 0.01,
+    "var_tol": 0.03,
+    "diagnostics": [
+        {"name": "on_unit_sphere", "fn": _sde_diag_on_unit_sphere(1e-3), "gate": True},
+    ],
+    "description": """# Three-dimensional Stratonovich system constrained to a sphere
+
+Simulate the three-dimensional **Stratonovich** system on the unit sphere |X| = 1
+
+    dX = sigma ( I - X X^T ) o dW,        X(0) = (0, 0, 1)
+
+with sigma = 0.7, driven by **three independent** Brownian motions
+W = (W1, W2, W3), over the time interval [0, 1]. The state is (X1, X2, X3), in
+that order. Here `I` is the 3x3 identity, `X X^T` is the outer product of the
+state with itself, and the symbol `o dW` denotes the Stratonovich integral: the
+coefficient above is a Stratonovich coefficient, not an Ito one.
+
+The exact process stays on the unit sphere for all time. The harness checks that
+every returned terminal state satisfies |X| = 1.
+
+Compute the empirical means and variances of X1(T), X2(T) and X3(T) at T = 1 by
+Monte Carlo.
+""",
+}
+
+PROBLEMS.append(SPHERE_BM_ENTRY)
+
+
+def notable_hardened_problems():
+    """The `notable-hardened` suite: the notable nine restated without their
+    interpretive scaffolding, and with a tighter gate on the two entries where one is
+    resolvable (docs/plan-harden-notable.md §19). Its own suite, so the notable
+    baseline denominators do not move."""
+    return [p for p in PROBLEMS if p.get("suite") == "notable-hardened"]
 
 
 if __name__ == "__main__":

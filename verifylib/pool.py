@@ -35,6 +35,14 @@ three plans if they are three *schemes* (:func:`duplicate_statistics`).
 **All of these are warnings.** A thin pool is not an invalid artifact and must not
 block a run; it is a fact about what the run established, and the point is that it is
 *said* rather than discovered later by re-reading thirty SOLUTION.md files.
+
+**Two of them are conditioned on how the problem is graded** (2026-11-28). An
+obligation to contain a plan that draws an exact law is incoherent where the brief
+forbids such a plan, or where the grading route cannot score one; measured over the
+frozen notable run, three of the seven live findings were exactly that, and the
+conductor declined each by hand. :func:`grading` reads the harness's own statement of
+the route and the arm, and the two checks stand down where they cannot be met. The file
+is optional, and its absence restores the unconditional behaviour.
 """
 
 from __future__ import annotations
@@ -235,6 +243,30 @@ def conditionally_tractable(generator, state_dimension):
 EXACT_LAW_FAMILY = "exact-transition"
 
 
+#: The harness-authored sidecar that says how a staged problem is graded, written by
+#: `benchmark/setup.py` beside `problem.md`. See `setup.GRADING_FILE` for why it is not
+#: part of `problem_spec.json`.
+GRADING_FILE = "grading.json"
+
+
+def grading(problem_dir):
+    """``{...}`` from `GRADING_FILE`, or ``{}`` where there is none.
+
+    Absent is the normal case outside this repo: `verifylib/` ships in the plugin
+    without `benchmark/`, so on a user's own problem there is no harness, no arm and no
+    graded route. ``{}`` therefore has to mean "behave as before this file existed",
+    which is also the conservative reading -- the obligations below are reported rather
+    than suppressed.
+    """
+    path = os.path.join(problem_dir, GRADING_FILE)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            found = json.load(fh)
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return found if isinstance(found, dict) else {}
+
+
 def _exactly_sampled(plans):
     """``{component: [plan names]}`` over the pool's declared exact components.
 
@@ -261,15 +293,29 @@ def _exact_law(plans):
     return out
 
 
-def check_terminal_law(spec, plans) -> list[Finding]:
+def check_terminal_law(spec, plans, grade=None) -> list[Finding]:
     """A declared closed-form transition that no plan in the pool draws from.
 
     ``plan-creator-sde.md`` rule 0 is supposed to key on this field, and it did --
     as prose, competing with other prose. The pool that ignored it is 15x behind the
     pool that did not, on the same problem class under the same code.
+
+    **Silent where the answer it asks for is inadmissible.** ``grade`` is the staging's
+    `GRADING_FILE`, and ``exact_terminal_law_admissible: false`` means the brief forbids
+    an exact-law draw (the scheme-matched arm) or the grading route cannot score one at
+    all (pathwise). Asking a pool to contain a plan nobody is allowed to write is not a
+    pool defect, and measured over the frozen notable run it was three of the seven
+    live findings -- one on N01 and two on N07 -- each of which the conductor read,
+    diagnosed and declined, recording the same reason by hand every time.
+
+    This is not the obligation weakening. It is the obligation applying where it can be
+    met: stage the same problem with ``--arm unrestricted`` and it fires again, which is
+    exactly the comparison that arm exists to draw.
     """
     laws = ((spec.get("verification") or {}).get("terminal_law"))
     if not isinstance(laws, list):
+        return []
+    if (grade or {}).get("exact_terminal_law_admissible") is False:
         return []
     exact = _exact_law(plans)
     approximating = _exactly_sampled(plans)
@@ -303,8 +349,24 @@ def check_terminal_law(spec, plans) -> list[Finding]:
     return found
 
 
-def check_conditioning(spec, plans) -> list[Finding]:
-    """A conditionally tractable component that no plan integrates out."""
+def check_conditioning(spec, plans, grade=None) -> list[Finding]:
+    """A conditionally tractable component that no plan integrates out.
+
+    **Silent on a pathwise route**, and for a reason specific to this check rather than
+    the one above. Conditional Monte Carlo integrates a component out by replacing its
+    sampling with its exact conditional law -- which means replacing the path the
+    harness supplied with fresh randomness of its own. On a problem graded path by path
+    that is not a worse answer, it is an ungradeable one. Measured: N01's `generator`
+    finding, which the conductor declined with exactly that reading.
+
+    Keyed on the **route** and not on `exact_terminal_law_admissible`, which is the
+    narrower condition the arm clause sets. The scheme-matched brief forbids sampling an
+    exact *terminal law*; it says nothing about Rao-Blackwellising a component of a
+    scheme that still steps at the given ``dt``, and inventing a prohibition the briefs
+    do not state would be worse than the false positive it removed.
+    """
+    if (grade or {}).get("ground_truth_kind") == "pathwise":
+        return []
     verification = spec.get("verification") or {}
     components = conditionally_tractable(verification.get("generator"),
                                          spec.get("state_dimension"))
@@ -441,8 +503,15 @@ def check_pool_diversity(plans) -> list[Finding]:
     return found
 
 
-def check_problem(problem_dir) -> list[Finding]:
-    """Every pool-level check over one problem directory, or ``[]`` if it is not one."""
+def check_problem(problem_dir, grade=None) -> list[Finding]:
+    """Every pool-level check over one problem directory, or ``[]`` if it is not one.
+
+    ``grade`` overrides the on-disk `GRADING_FILE`, for a replay over a workspace staged
+    before that file existed: the route, the suite and the arm are properties of the
+    problem and the run's configuration, not of the directory, so they can be
+    reconstructed without writing a file into a frozen artifact that never had one.
+    `benchmark/pool_study.py` is the caller that does it.
+    """
     spec_path = os.path.join(problem_dir, "problem_spec.json")
     if not os.path.isfile(spec_path):
         return []
@@ -458,7 +527,8 @@ def check_problem(problem_dir) -> list[Finding]:
     plans = _plans(problem_dir)
     if not plans:
         return []
-    return [*check_terminal_law(spec, plans),
-            *check_conditioning(spec, plans),
+    grade = grading(problem_dir) if grade is None else grade
+    return [*check_terminal_law(spec, plans, grade),
+            *check_conditioning(spec, plans, grade),
             *check_boundary_facts(spec, plans),
             *check_pool_diversity(plans)]

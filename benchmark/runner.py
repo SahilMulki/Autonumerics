@@ -9,9 +9,16 @@ log-Heston / multichannel moment problems). This module runs a solver in a fresh
 subprocess with:
 
   * a wall-clock timeout -- the hard guarantee that a runaway is killed;
-  * a best-effort address-space / CPU rlimit -- reliable on Linux; on macOS the
-    address-space limit is commonly ignored, so the wall-clock timeout is what
-    actually bounds memory-blowing code there;
+  * a best-effort address-space / CPU rlimit -- reliable on Linux, commonly
+    ignored on macOS;
+  * a resident-set watchdog, which is what actually bounds memory-blowing code on
+    macOS: the parent samples the child's whole process tree four times a second
+    and kills it at the same ``mem_mb`` the rlimit declares, so an allocation the
+    rlimit lets through fails as ``oom`` in a second instead of swapping for the
+    full wall-clock budget. The ceiling is shared with the kernel's sandbox
+    (``verifylib.kernel.sandbox.supervise``), since a solver graded under one
+    ceiling and evaluated under another is not being told the truth about where it
+    fits;
   * an import blocker enforcing the same "numpy + Python stdlib only" rule the
     pipeline solvers follow, plus a few never-needed network / subprocess modules.
 
@@ -138,6 +145,23 @@ def _apply_rlimits(mem_mb, cpu_s):
                 continue
 
 
+def _supervise(proc, timeout_s, mem_mb):
+    """Wait for ``proc`` under both ceilings. See ``verifylib.kernel.sandbox.supervise``.
+
+    Imported here, by the same path dance ``_scan_for_leakage`` uses below, for the
+    same reason: this module is also executed as a script with ``benchmark/`` as
+    ``sys.path[0]``, where the repo root is not importable yet. The direction of the
+    dependency is deliberate -- ``benchmark/`` may read ``verifylib/``, never the
+    reverse, because ``verifylib/`` is what ships in the plugin.
+    """
+    repo_root = os.path.dirname(HERE)
+    if repo_root not in sys.path:
+        sys.path.insert(0, repo_root)
+    from verifylib.kernel.sandbox import supervise
+
+    return supervise(proc, timeout_s, mem_mb)
+
+
 def _scan_for_leakage(solver_path):
     """The sandbox half of the leakage gate. The import blocker stops a solver
     *importing* the answer key; this stops it reading the files by path, and stops
@@ -233,13 +257,20 @@ def _crn_increments(payload):
 
 def _crn_increments_sub(payload):
     """``(dW, dW_sub)`` -- the child's copy of ``verify.crn_increments_sub`` (H-N1):
-    the fine grid reshaped to ``(paths, Nt, aggregate, [m])`` and its sum over the
-    sub-step axis, which is bit-identical to ``_crn_increments(payload)``."""
+    the fine grid aggregated into ``payload["substeps"]`` sub-increments per step, and
+    ``dW`` summed over the whole step, which is bit-identical to
+    ``_crn_increments(payload)``. The count defaults to ``aggregate``, which is what
+    it always was before it became a declarable number."""
+    agg = max(int(payload["aggregate"]), 1)
+    k = int(payload.get("substeps") or 0) or agg
+    if k < 1 or agg % k:
+        raise ValueError(f"{k} sub-increments do not divide an aggregate of {agg}")
     fine = _crn_increments(dict(payload, aggregate=1))
     paths, nf = fine.shape[0], fine.shape[1]
-    agg = max(int(payload["aggregate"]), 1)
-    sub = fine.reshape(paths, nf // agg, agg, *fine.shape[2:])
-    return sub.sum(axis=2), sub
+    nt = nf // agg
+    sub = fine.reshape(paths, nt, k, agg // k, *fine.shape[2:]).sum(axis=3)
+    dW = fine.reshape(paths, nt, agg, *fine.shape[2:]).sum(axis=2)
+    return dW, sub
 
 
 def _extract_sde(res):
@@ -470,6 +501,11 @@ def _child_main(spec_path):
             if spec.get("crn"):
                 meta["run_meta"]["crn"] = {
                     k: spec["crn"][k] for k in ("seed", "Nt_fine", "aggregate", "m")}
+                # The sub-increment count, where there is one: it is a number the
+                # statement promises the solver, and a record that does not carry it
+                # cannot show which number was handed over.
+                if spec["crn"].get("substeps"):
+                    meta["run_meta"]["crn"]["substeps"] = int(spec["crn"]["substeps"])
 
         np.savez(out_base + ".npz", **arrays)
         meta.update(status="ok", reason=None, scalars=scalars,
@@ -590,23 +626,53 @@ def run_solver(plan_dir, problem, timeout_s=120, mem_mb=4096, scratch_dir=None, 
 
     cmd = [sys.executable, os.path.abspath(__file__), "--child", spec_path]
     t0 = time.monotonic()
-    timed_out = False
     stderr_tail = ""
-    try:
-        proc = subprocess.run(cmd, cwd=HERE, capture_output=True, text=True,
-                              timeout=timeout_s, check=False)
-        stderr_tail = (proc.stderr or "")[-2000:]
-    except subprocess.TimeoutExpired:
-        timed_out = True
+    err_path = out_base + ".err"
+    # The resident-set watchdog, shared with the kernel's sandbox rather than
+    # written twice (`verifylib/kernel/sandbox.py`; the dependency runs this way
+    # round already -- `_scan_for_leakage` imports `verifylib.leakage`). This is the
+    # side the docstring's own caveat was about: "on macOS the address-space limit
+    # is commonly ignored, so the wall-clock timeout is what actually bounds
+    # memory-blowing code there". A wall clock does not bound memory. It bounds how
+    # long the machine spends swapping before the run is recorded as a timeout,
+    # which is why a 16 GB allocation on `sde_heston_call_feller` looked like a slow
+    # solver instead of one that could not run at the graded size.
+    #
+    # stderr goes to a file, not a pipe: the parent polls now instead of waiting in
+    # one call, and an undrained pipe would deadlock a solver that writes enough to
+    # fill it.
+    with open(err_path, "w") as errfh:
+        proc = subprocess.Popen(cmd, cwd=HERE, stdout=subprocess.DEVNULL,
+                                stderr=errfh, text=True)
+        # The third element is the supervisor's own sampling CPU, which the kernel
+        # subtracts from its `cpu_s`. Nothing here reads CPU -- `wall_s` and
+        # `solve_s` are the two clocks this module reports -- so it is dropped.
+        verdict, watchdog_peak, _sampling_cpu = _supervise(proc, timeout_s, mem_mb)
+    with contextlib.suppress(OSError), open(err_path, errors="replace") as fh:
+        stderr_tail = fh.read()[-2000:]
+    timed_out = verdict == "timeout"
     wall = round(time.monotonic() - t0, 2)
 
     meta_path = out_base + ".meta.json"
     npz_path = out_base + ".npz"
     try:
+        if verdict == "oom":
+            return {"status": "crashed", "reason": "oom",
+                    "error": (f"solver's resident set reached {watchdog_peak:.0f} MB "
+                              f"against a {mem_mb} MB ceiling and it was killed at "
+                              f"{wall}s (sampled resident set, not the rlimit -- "
+                              f"the rlimit is not enforced on macOS)"),
+                    "wall_s": wall,
+                    # `sampled_peak_mem_mb`, not `peak_mem_mb`: parent-side sampling
+                    # must not reach the drivers' `mem_fraction_used`, which is a
+                    # scoring input fed by the child's own `getrusage`.
+                    "sampled_peak_mem_mb": round(watchdog_peak, 1)}
         if timed_out:
             return {"status": "crashed", "reason": "timeout",
                     "error": f"solver exceeded {timeout_s}s wall-clock budget",
-                    "wall_s": wall}
+                    "wall_s": wall,
+                    "sampled_peak_mem_mb": (round(watchdog_peak, 1)
+                                            if watchdog_peak is not None else None)}
         if not os.path.exists(meta_path):
             reason = "oom" if "MemoryError" in stderr_tail else "exception"
             return {"status": "crashed", "reason": reason,
@@ -628,7 +694,7 @@ def run_solver(plan_dir, problem, timeout_s=120, mem_mb=4096, scratch_dir=None, 
                 "solve_s": run_meta.get("solve_s"),
                 "accepted_resolution": run_meta.get("accepted_resolution")}
     finally:
-        for p in (spec_path, meta_path, npz_path):
+        for p in (spec_path, meta_path, npz_path, err_path):
             with contextlib.suppress(OSError):
                 os.remove(p)
 

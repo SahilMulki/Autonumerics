@@ -26,11 +26,14 @@ HESTON = {
 }
 
 
-def _write(tmp_path, spec, plans):
-    """A problem directory: one spec, and ``{plan_name: frontmatter_text}``."""
+def _write(tmp_path, spec, plans, grading=None):
+    """A problem directory: one spec, ``{plan_name: frontmatter_text}``, and -- where
+    the staging is what is under test -- the harness's `grading.json` sidecar."""
     problem = tmp_path / "sde_probe"
     (problem / "plans").mkdir(parents=True)
     (problem / "problem_spec.json").write_text(json.dumps(spec))
+    if grading is not None:
+        (problem / pool.GRADING_FILE).write_text(json.dumps(grading))
     for name, front in plans.items():
         directory = problem / "plans" / name
         directory.mkdir()
@@ -326,3 +329,112 @@ def test_the_live_corpus_is_reported_exactly_where_the_technique_is_missing():
                     f"{exact[i]} and was reported anyway")
     if not checked:
         pytest.skip("no staged SDE spec declares a terminal_law")
+
+
+# --- the staging the obligations are conditioned on ----------------------------
+#
+# `docs/plan-harden-notable.md` §13b: three of the seven live findings on the frozen
+# notable run asked a pool to contain a plan nobody was allowed to write, and the
+# conductor read, diagnosed and declined each one by hand. The guard had no way to know
+# how the problem was staged. `grading.json` is that way, written by
+# `benchmark/setup.py` next to the brief it stages.
+
+_PATHWISE = {"ground_truth_kind": "pathwise",
+             "exact_terminal_law_admissible": False,
+             "exact_terminal_law_reason": "graded path by path"}
+_SCHEME_MATCHED = {"ground_truth_kind": "exact", "arm": "scheme-matched",
+                   "exact_terminal_law_admissible": False,
+                   "exact_terminal_law_reason": "the brief requires a discretised scheme"}
+_UNRESTRICTED = {"ground_truth_kind": "exact", "arm": "unrestricted",
+                 "exact_terminal_law_admissible": True}
+
+
+def test_a_law_nobody_may_draw_is_not_a_pool_defect(tmp_path):
+    """N07's shape: two declared normal transition laws, a brief that forbids sampling
+    them, and two findings telling the pool to do it anyway."""
+    plans = {"1-baoab": _plan(family="splitting"), "2-euler": _plan(family="euler-maruyama")}
+    unconditioned = pool.check_problem(_write(tmp_path / "a", _LAW_SPEC, plans))
+    assert [f.path for f in unconditioned] == ["verification.terminal_law[1]"]
+    conditioned = pool.check_problem(
+        _write(tmp_path / "b", _LAW_SPEC, plans, grading=_SCHEME_MATCHED))
+    assert conditioned == []
+
+
+def test_the_unrestricted_arm_restores_the_obligation(tmp_path):
+    """The check standing down is not the obligation weakening -- it is the obligation
+    applying where it can be met. Stage the same problem on the arm that permits an
+    exact draw and it fires again, which is the comparison that arm exists to draw."""
+    plans = {"1-euler": _plan(family="euler-maruyama")}
+    found = pool.check_problem(
+        _write(tmp_path, _LAW_SPEC, plans, grading=_UNRESTRICTED))
+    assert [f.path for f in found] == ["verification.terminal_law[1]"]
+
+
+def test_a_pathwise_route_silences_both_obligations_that_ask_for_fresh_randomness(tmp_path):
+    """N01's two findings. A terminal-law draw is a fresh sample of the right
+    distribution on the wrong path; conditional Monte Carlo replaces the supplied path
+    with its own randomness. Neither scores badly -- neither can be graded."""
+    spec = {"state_dimension": 2,
+            "verification": {"terminal_law": [None, {"law": "normal"}],
+                             "generator": HESTON}}
+    plans = {"1-milstein": _plan(family="milstein"),
+             "2-euler": _plan(family="euler-maruyama")}
+    unconditioned = pool.check_problem(_write(tmp_path / "a", spec, plans))
+    assert {f.path for f in unconditioned} == {"verification.terminal_law[1]",
+                                               "verification.generator"}
+    conditioned = pool.check_problem(
+        _write(tmp_path / "b", spec, plans, grading=_PATHWISE))
+    assert conditioned == []
+
+
+def test_conditioning_keys_on_the_route_and_not_on_the_arm(tmp_path):
+    """Deliberately narrower than the law check. The scheme-matched brief forbids
+    sampling an exact *terminal law*; it says nothing about Rao-Blackwellising a
+    component of a scheme that still steps at the given dt. Inventing a prohibition the
+    briefs do not state would be a worse defect than the false positive it removed."""
+    spec = {"state_dimension": 2, "verification": {"generator": HESTON}}
+    plans = {"1-euler": _plan(family="euler-maruyama")}
+    found = pool.check_problem(
+        _write(tmp_path, spec, plans, grading=_SCHEME_MATCHED))
+    assert [f.path for f in found] == ["verification.generator"]
+
+
+def test_no_sidecar_means_the_behaviour_from_before_it_existed(tmp_path):
+    """`verifylib/` ships in the plugin without `benchmark/`, so on a user's own problem
+    there is no harness, no arm and no graded route. Absent has to mean unconditioned,
+    which is also the conservative direction: the obligation is reported, not
+    suppressed."""
+    plans = {"1-euler": _plan(family="euler-maruyama")}
+    problem = _write(tmp_path, _LAW_SPEC, plans)
+    assert not os.path.exists(os.path.join(problem, pool.GRADING_FILE))
+    assert [f.path for f in pool.check_problem(problem)] == [
+        "verification.terminal_law[1]"]
+    assert pool.grading(problem) == {}
+
+
+def test_an_unreadable_sidecar_is_the_same_as_none(tmp_path):
+    """A guard that crashes on a malformed sidecar would make a staging bug look like a
+    pool defect, and it is read on every whole-problem gate."""
+    plans = {"1-euler": _plan(family="euler-maruyama")}
+    problem = _write(tmp_path, _LAW_SPEC, plans)
+    with open(os.path.join(problem, pool.GRADING_FILE), "w") as fh:
+        fh.write("{not json")
+    assert pool.grading(problem) == {}
+    assert [f.path for f in pool.check_problem(problem)] == [
+        "verification.terminal_law[1]"]
+    with open(os.path.join(problem, pool.GRADING_FILE), "w") as fh:
+        fh.write("[]")
+    assert pool.grading(problem) == {}
+
+
+def test_the_diversity_and_boundary_checks_are_not_conditioned(tmp_path):
+    """Only the two obligations that ask for fresh randomness stand down. Three plans
+    being two schemes, and a declared barrier nobody treats, are defects on every arm
+    and every route -- and on the frozen run they are the three findings that remain."""
+    spec = {"state_dimension": 1,
+            "verification": {"structural_facts": {"barrier": "down-and-out at 90"}}}
+    plans = {"1-a": _plan(family="milstein", order=1.0, error=1e-3),
+             "2-b": _plan(family="milstein", order=1.0, error=1e-3)}
+    found = pool.check_problem(_write(tmp_path, spec, plans, grading=_PATHWISE))
+    paths = sorted(f.path for f in found)
+    assert paths == ["plans/1-a + plans/2-b", "verification.structural_facts.barrier"]

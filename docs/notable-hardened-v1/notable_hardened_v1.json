@@ -1,0 +1,1765 @@
+{
+  "config": {
+    "generated_at": "2026-11-29 16:17",
+    "claude_version": "2.1.326 (Claude Code)",
+    "command_template": "claude --plugin-dir . -p \"/conductor workspace/{slug}/problem.md\"",
+    "timeout_seconds": 2400,
+    "verify_sandbox": true,
+    "solver_timeout_s": 300,
+    "mem_mb": 4096,
+    "work_precision": true,
+    "arm": "scheme-matched",
+    "model_override": null,
+    "conductor_env": {
+      "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS": "1800000"
+    },
+    "n_selected": 3,
+    "agent_file_hashes": {
+      "agents/README.md": "6076499cfa2b0f77",
+      "agents/evaluator-pde.md": "dc62d0fc71e08c7f",
+      "agents/evaluator-sde.md": "aabef5a37f00dfdd",
+      "agents/formulator.md": "de3e26b5b43ca4c0",
+      "agents/plan-creator-pde.md": "2202f1c77ce92271",
+      "agents/plan-creator-sde.md": "776c2caf06a7d883",
+      "agents/solver-pde.md": "26f24e1a637da3a2",
+      "agents/solver-sde.md": "e01539ba703dc127",
+      "commands/conductor.md": "704d99dc5a1d1467",
+      "references/pde_manual.md": "a0a067e8c9ec064c",
+      "references/project_manual.md": "3c3eb4c07e4a128c",
+      "references/sde_manual.md": "d56974dc2594f147",
+      "references/verification_manual.md": "fc03633ef266d2d9",
+      "verifylib/README.md": "e19e0a15a17b8e3b",
+      "verifylib/__init__.py": "cb5f54774244b3dc",
+      "verifylib/audit.py": "9ccfb909bddfd11d",
+      "verifylib/cli.py": "d810e583e877354a",
+      "verifylib/findings.py": "e745e40289fcb506",
+      "verifylib/gate.py": "56330f4c913ece66",
+      "verifylib/leakage.py": "ef604cb8acd26b7f",
+      "verifylib/operator.py": "822873215b566841",
+      "verifylib/pool.py": "d4f7efefa614a7f4",
+      "verifylib/ranking.py": "20e79e4403ae4b58",
+      "verifylib/reference.py": "bf3c9aa449e137fc",
+      "verifylib/review.py": "bfe2a877aa05b8d6",
+      "verifylib/schema.py": "b1cb317d4a0d83ba",
+      "verifylib/kernel/__init__.py": "195c01b2e40e23eb",
+      "verifylib/kernel/agreement.py": "1312ffe1cf3008e0",
+      "verifylib/kernel/degenerate.py": "75385cee18b44bad",
+      "verifylib/kernel/driver.py": "3273ef6ccd153432",
+      "verifylib/kernel/functionals.py": "e9013bea0e9b8d65",
+      "verifylib/kernel/invariants.py": "aec957ee6d840fc2",
+      "verifylib/kernel/ladder.py": "645a7eacda6206f9",
+      "verifylib/kernel/metrics.py": "ae9cbc94ae578b07",
+      "verifylib/kernel/mms.py": "ffe549b3384df506",
+      "verifylib/kernel/plan_meta.py": "3d9ca7d8571b8707",
+      "verifylib/kernel/residual.py": "eaf6951083a12e80",
+      "verifylib/kernel/richardson.py": "a878383a079a31f4",
+      "verifylib/kernel/sandbox.py": "2814c1ed0bcf9f18",
+      "verifylib/kernel/schema_bridge.py": "2d291842a5218d6a",
+      "verifylib/kernel/score.py": "acbfc76c0082f0c2",
+      "verifylib/kernel/temporal.py": "f2dfedb9593d4530",
+      "verifylib/kernel/sde/__init__.py": "d5048e1182909dc6",
+      "verifylib/kernel/sde/constraints.py": "74bcef1b0f3775b0",
+      "verifylib/kernel/sde/crn.py": "b02dd85643913118",
+      "verifylib/kernel/sde/driver.py": "087b86e6d05b370b",
+      "verifylib/kernel/sde/dynkin.py": "30171224196339a4",
+      "verifylib/kernel/sde/laws.py": "8ff5056a2fb531ad",
+      "verifylib/kernel/sde/surrogates.py": "17431fc5f50b6753"
+    },
+    "agent_models": {
+      "agents/evaluator-pde.md": "sonnet",
+      "agents/evaluator-sde.md": "sonnet",
+      "agents/formulator.md": "opus",
+      "agents/plan-creator-pde.md": "opus",
+      "agents/plan-creator-sde.md": "opus",
+      "agents/solver-pde.md": "sonnet",
+      "agents/solver-sde.md": "sonnet"
+    },
+    "model": "mixed:opus+sonnet",
+    "invocation_seconds": 3632.2
+  },
+  "results": [
+    {
+      "id": "N04",
+      "slug": "sde_wright_fisher_mutation",
+      "type": "sde",
+      "tier": 3,
+      "family": "wright_fisher",
+      "title": "Wright-Fisher diffusion with mutation (three alleles)",
+      "challenge": "Kimura's diffusion of population genetics, on the 2-simplex at mutation rates that make every boundary face attainable. The diffusion matrix x_i(delta_ij - x_j) is not diagonal, and the factorisation is the decision: dropping its off-diagonal keeps both marginal laws exactly right and puts the allele covariance 54% out, while projecting an Euler step back onto the simplex biases the mean by 6.6%.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "arm": "scheme-matched",
+      "model": "mixed:opus+sonnet",
+      "model_override": null,
+      "workspace": "workspace/sde_wright_fisher_mutation",
+      "run": {
+        "status": "completed",
+        "returncode": 0,
+        "timed_out": false,
+        "wall_seconds": 721.5,
+        "wall_clock_seconds": 721.5,
+        "cost": {
+          "session_id": "08dc2c46-b613-4328-9056-f9f1083da452",
+          "transcript": "/Users/sahilmulki/.claude/projects/-Users-sahilmulki-Autonumerics/08dc2c46-b613-4328-9056-f9f1083da452.jsonl",
+          "usd": 4.540665,
+          "model_usage": {
+            "claude-sonnet-5-5": {
+              "inputTokens": 104,
+              "outputTokens": 45481,
+              "thinkingTokens": 5405,
+              "cacheReadInputTokens": 3551690,
+              "cacheCreationInputTokens": 543066,
+              "cacheCreationEphemeral5mInputTokens": 471985,
+              "cacheCreationEphemeral1hInputTokens": 71081,
+              "webSearchRequests": 0,
+              "costUSD": 2.274473500000001
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 60,
+              "outputTokens": 49115,
+              "thinkingTokens": 20919,
+              "cacheReadInputTokens": 2057656,
+              "cacheCreationInputTokens": 174424,
+              "cacheCreationEphemeral5mInputTokens": 174424,
+              "cacheCreationEphemeral1hInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 2.2661912
+            }
+          }
+        },
+        "started_at": "2026-11-29T16:17:54",
+        "ended_at": "2026-11-29T16:29:56",
+        "log": "benchmark/results/logs/sde_wright_fisher_mutation.log",
+        "limit_hit": false
+      },
+      "pipeline": {
+        "phase": "done",
+        "state_mtime": 1795987789.8390844,
+        "blocked_reason": null,
+        "problem_type": "sde",
+        "best_plan": "1-sphere-geodesic-euler",
+        "best_plan_source": "state",
+        "best_score": 10,
+        "certified": true,
+        "n_plans": 3,
+        "total_iters": 3,
+        "plans": {
+          "1-sphere-geodesic-euler": {
+            "iter": 1,
+            "score": 10,
+            "one_sentence": "Euler step along the sphere surface (y=sqrt(x)), driven by supplied increments, reflection at faces.",
+            "state": "winner",
+            "certified": true
+          },
+          "2-sphere-rotation-splitting": {
+            "iter": 1,
+            "score": 10,
+            "one_sentence": "Three exact sphere rotations per step (one per noise channel), alternating order.",
+            "state": "winner",
+            "certified": true
+          },
+          "3-euler-maruyama-reflected": {
+            "iter": 1,
+            "score": 8,
+            "one_sentence": "Euler-Maruyama in (x1,x2,x3) with sqrt(max(x,0)), reflect via abs and renormalise.",
+            "state": "await_solver",
+            "certified": false
+          }
+        }
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.004741654169042765,
+        "worst_mean_rel_err": 0.0013611745144423875,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 0.19953572108002018,
+            "exact_mean": 0.19949614339004582,
+            "mean_rel_err": 0.0001983882460173066,
+            "empirical_variance": 0.04944016021200223,
+            "exact_variance": 0.04920683840155011,
+            "variance_rel_err": 0.004741654169042765,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.05,
+            "variance_tol": 0.1,
+            "empirical_se_mean": 0.0004971929213695738,
+            "empirical_se_variance": 0.0001978667734185144,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.24706864506156598,
+            "exact_mean": 0.2467327986641473,
+            "mean_rel_err": 0.0013611745144423875,
+            "empirical_variance": 0.06327499691349647,
+            "exact_variance": 0.06322288030349711,
+            "variance_rel_err": 0.0008243314722325081,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.05,
+            "variance_tol": 0.1,
+            "empirical_se_mean": 0.0005624722078178462,
+            "empirical_se_variance": 0.00021009185233834628,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 200000,
+          "dt": 0.025,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.908699
+        },
+        "functional_errs": {
+          "allele_covariance": 0.004020460553787276
+        },
+        "functional_abs_errs": {
+          "allele_covariance": 5.3998971103932925e-05
+        },
+        "functional_tol": 0.1,
+        "functional_tol_used": {
+          "allele_covariance": 0.1
+        },
+        "worst_functional_rel_err": 0.004020460553787276,
+        "functional_ok": true,
+        "diagnostics": [
+          {
+            "name": "in_simplex",
+            "gate": true,
+            "value": 0.0,
+            "passed": true
+          }
+        ],
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 200000,
+          "num_paths_coarse": 50000,
+          "dt": 0.025,
+          "band_factor": 3.0,
+          "values": {
+            "allele_covariance": {
+              "graded": -0.013485040112155712,
+              "coarse": -0.013362121271041265,
+              "delta": 0.00012291884111444683,
+              "band": 0.004029312342315534,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.005131387007658054,
+          "solve_s": 0.177788,
+          "wall_s": 0.27,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 200000,
+              "dt": 0.025,
+              "rel_err": 0.004741654169042765,
+              "solve_s": 0.908699,
+              "wall_s": 1.03,
+              "graded": true,
+              "steps": 40,
+              "paths": 200000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": "other",
+              "evals": 8000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 50000,
+              "dt": 0.025,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace/sde_wright_fisher_mutation/plans/1-sphere-geodesic-euler"
+      },
+      "kernel": {
+        "status": "ok",
+        "score": 10,
+        "provenance": "analytic",
+        "certified": true,
+        "tier": "A",
+        "bound_by": "rubric",
+        "reason": "every checked moment is within tolerance of the exact moments, and the estimates are MC-resolved",
+        "agent_cap": null
+      },
+      "verdict": "VERIFIED_PASS",
+      "harness_by_plan": {
+        "plans": {
+          "1-sphere-geodesic-euler": {
+            "harness": {
+              "status": "ok",
+              "passed": true,
+              "verified_score": 10,
+              "gt_kind": "exact",
+              "worst_variance_rel_err": 0.004741654169042765,
+              "worst_mean_rel_err": 0.0013611745144423875,
+              "components": [
+                {
+                  "component": "X",
+                  "empirical_mean": 0.19953572108002018,
+                  "exact_mean": 0.19949614339004582,
+                  "mean_rel_err": 0.0001983882460173066,
+                  "empirical_variance": 0.04944016021200223,
+                  "exact_variance": 0.04920683840155011,
+                  "variance_rel_err": 0.004741654169042765,
+                  "near_zero_mean": false,
+                  "mean_ok": true,
+                  "variance_ok": true,
+                  "passed": true,
+                  "mean_tol": 0.05,
+                  "variance_tol": 0.1,
+                  "empirical_se_mean": 0.0004971929213695738,
+                  "empirical_se_variance": 0.0001978667734185144,
+                  "mean_resolved": false,
+                  "variance_resolved": false
+                },
+                {
+                  "component": "Y",
+                  "empirical_mean": 0.24706864506156598,
+                  "exact_mean": 0.2467327986641473,
+                  "mean_rel_err": 0.0013611745144423875,
+                  "empirical_variance": 0.06327499691349647,
+                  "exact_variance": 0.06322288030349711,
+                  "variance_rel_err": 0.0008243314722325081,
+                  "near_zero_mean": false,
+                  "mean_ok": true,
+                  "variance_ok": true,
+                  "passed": true,
+                  "mean_tol": 0.05,
+                  "variance_tol": 0.1,
+                  "empirical_se_mean": 0.0005624722078178462,
+                  "empirical_se_variance": 0.00021009185233834628,
+                  "mean_resolved": false,
+                  "variance_resolved": false
+                }
+              ],
+              "functional_errs": {
+                "allele_covariance": 0.004020460553787276
+              },
+              "functional_abs_errs": {
+                "allele_covariance": 5.3998971103932925e-05
+              },
+              "functional_tol": 0.1,
+              "functional_tol_used": {
+                "allele_covariance": 0.1
+              },
+              "worst_functional_rel_err": 0.004020460553787276,
+              "functional_ok": true,
+              "functional_levels": {
+                "status": "ok",
+                "num_paths_graded": 200000,
+                "num_paths_coarse": 50000,
+                "dt": 0.025,
+                "band_factor": 3.0,
+                "values": {
+                  "allele_covariance": {
+                    "graded": -0.013485040112155712,
+                    "coarse": -0.013362121271041265,
+                    "delta": 0.00012291884111444683,
+                    "band": 0.004029312342315534,
+                    "moved": true,
+                    "consistent": true
+                  }
+                },
+                "passed": true,
+                "worst_functional_rel_err": 0.005131387007658054,
+                "solve_s": 0.177788,
+                "wall_s": 0.27,
+                "level_ignored": false
+              },
+              "seed_study": {
+                "status": "not_run",
+                "reason": "not requested"
+              }
+            },
+            "kernel": {
+              "score": 10.0,
+              "certified": true,
+              "provenance": "analytic",
+              "estimated_rel_error": 0.005132,
+              "reference_outcome": "validated",
+              "design_order": 0.5,
+              "invariant_max_drift": 0.003958,
+              "dynkin_z": 0.2078,
+              "solve_time_s": 0.289,
+              "observed_order": 0.4957,
+              "order_check": true,
+              "order_floor": 0.5,
+              "scheme_family": "other",
+              "strong_rel_err": 0.15,
+              "strong_rel_err_se": 0.001166,
+              "strong_rel_err_component": 0.0,
+              "observed_order_se": 0.0128,
+              "order_band": "one-sided below the declared floor (an overshoot is flagged, not failed)",
+              "invariant_worst_headroom": 0.4025,
+              "mc_se_rel": 0.008012,
+              "ci_mult": 2.0,
+              "dynkin_bar": 2.4284,
+              "kind": "sde",
+              "functional_name": "allele_covariance",
+              "functional_rel_tol": 0.1,
+              "functional_rel_error": 0.0159,
+              "functional_bias_rel": 8.003e-05,
+              "functional_se_rel": 0.0158,
+              "functional_limited_by": "sampling",
+              "moment_bias_binding": "variance",
+              "moment_bias_frac_tol": 0.0427,
+              "moment_bias_actionable": false,
+              "solver_sha256": "0d5f6f21538571e0bd1536961f1bd123f2754ffe41a4c587a0ccc52c86dccc90"
+            },
+            "is_winner": true,
+            "scheme_family": "other",
+            "harness_error": 0.047416541690427645,
+            "harness_error_margin": 0.040211234829564096,
+            "kernel_rerun": {
+              "status": "ok",
+              "score": 10,
+              "provenance": "analytic",
+              "certified": true,
+              "tier": "A",
+              "bound_by": "rubric",
+              "reason": "every checked moment is within tolerance of the exact moments, and the estimates are MC-resolved",
+              "agent_cap": null
+            },
+            "verdict": "VERIFIED_PASS"
+          },
+          "2-sphere-rotation-splitting": {
+            "harness": {
+              "status": "ok",
+              "passed": true,
+              "verified_score": 10,
+              "gt_kind": "exact",
+              "worst_variance_rel_err": 0.003525737362763425,
+              "worst_mean_rel_err": 0.0017489476948007784,
+              "components": [
+                {
+                  "component": "X",
+                  "empirical_mean": 0.19938133126518084,
+                  "exact_mean": 0.19949614339004582,
+                  "mean_rel_err": 0.0005755104981678565,
+                  "empirical_variance": 0.049380328790205916,
+                  "exact_variance": 0.04920683840155011,
+                  "variance_rel_err": 0.003525737362763425,
+                  "near_zero_mean": false,
+                  "mean_ok": true,
+                  "variance_ok": true,
+                  "passed": true,
+                  "mean_tol": 0.05,
+                  "variance_tol": 0.1,
+                  "empirical_se_mean": 0.0004968919841887465,
+                  "empirical_se_variance": 0.00019822503772052249,
+                  "mean_resolved": false,
+                  "variance_resolved": false
+                },
+                {
+                  "component": "Y",
+                  "empirical_mean": 0.2471643214236027,
+                  "exact_mean": 0.2467327986641473,
+                  "mean_rel_err": 0.0017489476948007784,
+                  "empirical_variance": 0.06330780170738776,
+                  "exact_variance": 0.06322288030349711,
+                  "variance_rel_err": 0.0013432068182117844,
+                  "near_zero_mean": false,
+                  "mean_ok": true,
+                  "variance_ok": true,
+                  "passed": true,
+                  "mean_tol": 0.05,
+                  "variance_tol": 0.1,
+                  "empirical_se_mean": 0.0005626179952125055,
+                  "empirical_se_variance": 0.00020870032069021237,
+                  "mean_resolved": false,
+                  "variance_resolved": false
+                }
+              ],
+              "functional_errs": {
+                "allele_covariance": 0.0003748761399963091
+              },
+              "functional_abs_errs": {
+                "allele_covariance": 5.034976859092863e-06
+              },
+              "functional_tol": 0.1,
+              "functional_tol_used": {
+                "allele_covariance": 0.1
+              },
+              "worst_functional_rel_err": 0.0003748761399963091,
+              "functional_ok": true,
+              "functional_levels": {
+                "status": "ok",
+                "num_paths_graded": 200000,
+                "num_paths_coarse": 50000,
+                "dt": 0.025,
+                "band_factor": 3.0,
+                "values": {
+                  "allele_covariance": {
+                    "graded": -0.013426006164192686,
+                    "coarse": -0.013684868838274272,
+                    "delta": 0.000258862674081586,
+                    "band": 0.004029312342315534,
+                    "moved": true,
+                    "consistent": true
+                  }
+                },
+                "passed": true,
+                "worst_functional_rel_err": 0.01889858683007623,
+                "solve_s": 0.099773,
+                "wall_s": 0.21,
+                "level_ignored": false
+              },
+              "seed_study": {
+                "status": "not_run",
+                "reason": "not requested"
+              }
+            },
+            "kernel": {
+              "score": 10.0,
+              "certified": true,
+              "provenance": "analytic",
+              "estimated_rel_error": 0.005317,
+              "reference_outcome": "validated",
+              "design_order": 0.5,
+              "invariant_max_drift": 0.005506,
+              "dynkin_z": 0.8255,
+              "solve_time_s": 0.202,
+              "observed_order": 0.4769,
+              "order_check": true,
+              "order_floor": 0.5,
+              "scheme_family": "other",
+              "strong_rel_err": 0.23,
+              "strong_rel_err_se": 0.001659,
+              "strong_rel_err_component": 0.0,
+              "observed_order_se": 0.0115,
+              "order_band": "one-sided below the declared floor (an overshoot is flagged, not failed)",
+              "invariant_worst_headroom": 0.2592,
+              "mc_se_rel": 0.008064,
+              "ci_mult": 2.0,
+              "dynkin_bar": 2.4284,
+              "kind": "sde",
+              "functional_name": "allele_covariance",
+              "functional_rel_tol": 0.1,
+              "functional_rel_error": 0.0153,
+              "functional_bias_rel": 1.298e-05,
+              "functional_se_rel": 0.0153,
+              "functional_limited_by": "sampling",
+              "solver_sha256": "cc9109dbd5c80e287cb6bb602e0aa8c25d25bb75de81c991ee9b005d90065d16"
+            },
+            "is_winner": false,
+            "scheme_family": "other",
+            "harness_error": 0.035257373627634245,
+            "harness_error_margin": 0.040284042657428284,
+            "kernel_rerun": {
+              "status": "ok",
+              "score": 10,
+              "provenance": "analytic",
+              "certified": true,
+              "tier": "A",
+              "bound_by": "rubric",
+              "reason": "every checked moment is within tolerance of the exact moments, and the estimates are MC-resolved",
+              "agent_cap": null
+            },
+            "verdict": "VERIFIED_PASS"
+          },
+          "3-euler-maruyama-reflected": {
+            "harness": {
+              "status": "ok",
+              "passed": false,
+              "verified_score": 7,
+              "gt_kind": "exact",
+              "worst_variance_rel_err": 0.0763761690164253,
+              "worst_mean_rel_err": 0.113127488091796,
+              "components": [
+                {
+                  "component": "X",
+                  "empirical_mean": 0.22206464097576245,
+                  "exact_mean": 0.19949614339004582,
+                  "mean_rel_err": 0.113127488091796,
+                  "empirical_variance": 0.04799540383738617,
+                  "exact_variance": 0.04920683840155011,
+                  "variance_rel_err": 0.024619231869320274,
+                  "near_zero_mean": false,
+                  "mean_ok": false,
+                  "variance_ok": true,
+                  "passed": false,
+                  "mean_tol": 0.05,
+                  "variance_tol": 0.1,
+                  "empirical_se_mean": 0.0004898744933010198,
+                  "empirical_se_variance": 0.00018104568920500485,
+                  "mean_resolved": true,
+                  "variance_resolved": true
+                },
+                {
+                  "component": "Y",
+                  "empirical_mean": 0.25820226353548753,
+                  "exact_mean": 0.2467327986641473,
+                  "mean_rel_err": 0.046485367707243784,
+                  "empirical_variance": 0.05839415891173199,
+                  "exact_variance": 0.06322288030349711,
+                  "variance_rel_err": 0.0763761690164253,
+                  "near_zero_mean": false,
+                  "mean_ok": true,
+                  "variance_ok": true,
+                  "passed": true,
+                  "mean_tol": 0.05,
+                  "variance_tol": 0.1,
+                  "empirical_se_mean": 0.0005403432192215055,
+                  "empirical_se_variance": 0.00019005421198122865,
+                  "mean_resolved": true,
+                  "variance_resolved": true
+                }
+              ],
+              "functional_errs": {
+                "allele_covariance": 0.0286178537587201
+              },
+              "functional_abs_errs": {
+                "allele_covariance": 0.00038436757120225915
+              },
+              "functional_tol": 0.1,
+              "functional_tol_used": {
+                "allele_covariance": 0.1
+              },
+              "worst_functional_rel_err": 0.0286178537587201,
+              "functional_ok": true,
+              "functional_levels": {
+                "status": "ok",
+                "num_paths_graded": 200000,
+                "num_paths_coarse": 50000,
+                "dt": 0.025,
+                "band_factor": 3.0,
+                "values": {
+                  "allele_covariance": {
+                    "graded": -0.013815408712254038,
+                    "coarse": -0.013832989935836927,
+                    "delta": 1.7581223582889202e-05,
+                    "band": 0.004029312342315534,
+                    "moved": true,
+                    "consistent": true
+                  }
+                },
+                "passed": true,
+                "worst_functional_rel_err": 0.029926853068493534,
+                "solve_s": 0.154479,
+                "wall_s": 0.26,
+                "level_ignored": false
+              },
+              "seed_study": {
+                "status": "not_run",
+                "reason": "not requested"
+              }
+            },
+            "kernel": {
+              "score": 8.0,
+              "certified": false,
+              "provenance": "analytic",
+              "estimated_rel_error": 0.1097,
+              "reference_outcome": "validated",
+              "design_order": 0.5,
+              "invariant_max_drift": 0.004288,
+              "solve_time_s": 0.289,
+              "observed_order": 0.4285,
+              "order_check": true,
+              "order_floor": 0.5,
+              "scheme_family": "euler-maruyama",
+              "strong_rel_err": 0.4712,
+              "strong_rel_err_se": 0.003525,
+              "strong_rel_err_component": 0.0,
+              "observed_order_se": 0.0128,
+              "order_band": "one-sided below the declared floor (an overshoot is flagged, not failed)",
+              "invariant_worst_headroom": 0.3677,
+              "mc_se_rel": 0.007565,
+              "ci_mult": 2.0,
+              "kind": "sde",
+              "functional_name": "allele_covariance",
+              "functional_rel_tol": 0.1,
+              "functional_rel_error": 0.0148,
+              "functional_bias_rel": 2.463e-05,
+              "functional_se_rel": 0.0148,
+              "functional_limited_by": "sampling",
+              "moment_bias_binding": "mean",
+              "moment_bias_frac_tol": 2.3799,
+              "moment_bias_actionable": true,
+              "solver_sha256": "a16249a05e4ee32df5fb4c982716779c79e5f5bc091b0b4cfbbe3e2bdeb60ae7"
+            },
+            "is_winner": false,
+            "scheme_family": "euler-maruyama",
+            "harness_error": 2.26254976183592,
+            "harness_error_margin": 0.04911117427901745,
+            "kernel_rerun": {
+              "status": "ok",
+              "score": 8,
+              "provenance": "analytic",
+              "certified": false,
+              "tier": "A",
+              "bound_by": "rubric",
+              "reason": "the variance passes; the mean did not",
+              "agent_cap": null
+            },
+            "verdict": "FAIL"
+          }
+        },
+        "winner": "1-sphere-geodesic-euler",
+        "best_plan_by_harness": "2-sphere-rotation-splitting",
+        "best_harness_err": 0.035257373627634245,
+        "winner_harness_err": 0.047416541690427645,
+        "harness_error_metric": "worst moment or functional error / its gate",
+        "harness_error_margin": 0.040284042657428284,
+        "wrong_plan_won": false
+      }
+    },
+    {
+      "id": "N07",
+      "slug": "sde_langevin_baoab",
+      "type": "sde",
+      "tier": 3,
+      "family": "underdamped_langevin",
+      "title": "Underdamped Langevin dynamics (BAOAB)",
+      "challenge": "The workhorse of molecular sampling, at moderate friction and omega*dt = 0.29. Leimkuhler & Matthews (2012/13) compare integrators by the invariant measure they sample; at this step the terminal moments separate three schemes that all look reasonable: BAOAB clears the gate by 1.6x, the stochastic trapezoidal rule fails it by 1.4x on the mean, and Euler-Maruyama fails by 40x.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "arm": "scheme-matched",
+      "model": "mixed:opus+sonnet",
+      "model_override": null,
+      "workspace": "workspace/sde_langevin_baoab",
+      "run": {
+        "status": "completed",
+        "returncode": 0,
+        "timed_out": false,
+        "wall_seconds": 1858.4,
+        "wall_clock_seconds": 6765.5,
+        "cost": {
+          "session_id": "be9d8729-ac14-4f1b-8419-e7df618797c1",
+          "transcript": "/Users/sahilmulki/.claude/projects/-Users-sahilmulki-Autonumerics/be9d8729-ac14-4f1b-8419-e7df618797c1.jsonl",
+          "usd": 7.128839,
+          "model_usage": {
+            "claude-sonnet-5-5": {
+              "inputTokens": 180,
+              "outputTokens": 90098,
+              "thinkingTokens": 15328,
+              "cacheReadInputTokens": 6027124,
+              "cacheCreationInputTokens": 812983,
+              "cacheCreationEphemeral5mInputTokens": 729034,
+              "cacheCreationEphemeral1hInputTokens": 83949,
+              "webSearchRequests": 0,
+              "costUSD": 3.6624334
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 156,
+              "outputTokens": 59387,
+              "thinkingTokens": 16209,
+              "cacheReadInputTokens": 5149783,
+              "cacheCreationInputTokens": 249617,
+              "cacheCreationEphemeral5mInputTokens": 249617,
+              "cacheCreationEphemeral1hInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 3.466405599999999
+            }
+          }
+        },
+        "started_at": "2026-11-29T16:32:28",
+        "ended_at": "2026-11-29T18:25:14",
+        "log": "benchmark/results/logs/sde_langevin_baoab.log",
+        "limit_hit": false
+      },
+      "pipeline": {
+        "phase": "done",
+        "state_mtime": 1795994708.043362,
+        "blocked_reason": null,
+        "problem_type": "sde",
+        "best_plan": "3-exponential-euler",
+        "best_plan_source": "state",
+        "best_score": 9,
+        "certified": false,
+        "n_plans": 3,
+        "total_iters": 6,
+        "plans": {
+          "1-exact-hamiltonian-splitting": {
+            "iter": 2,
+            "score": 9,
+            "one_sentence": "Strang splitting with exact oscillator rotation half-steps and one exact friction/noise step on the supplied dW.",
+            "state": "stopped",
+            "certified": false
+          },
+          "2-baoab": {
+            "iter": 2,
+            "score": 9,
+            "one_sentence": "Originally BAOAB; refined to exact-rotation Strang splitting (scheme_family strang-splitting) to remove 2.15% var-p / 3.1% mean-q bias.",
+            "state": "stopped",
+            "certified": false
+          },
+          "3-exponential-euler": {
+            "iter": 2,
+            "score": 9,
+            "one_sentence": "Stochastic exponential Euler with step-averaged noise factor A^-1(E-I)B/h (var bias 5.5% -> 0.75%).",
+            "state": "stopped",
+            "certified": false
+          }
+        }
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.010495861105717708,
+        "worst_mean_rel_err": 0.0007503061290782938,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 0.3868383335032565,
+            "exact_mean": 0.3871244628215489,
+            "mean_rel_err": 0.0007391145374976124,
+            "empirical_variance": 0.011402897366041125,
+            "exact_variance": 0.011523850096052403,
+            "variance_rel_err": 0.010495861105717708,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.05,
+            "variance_tol": 0.1,
+            "empirical_se_mean": 0.00033768176388489094,
+            "empirical_se_variance": 5.072389768293052e-05,
+            "mean_resolved": false,
+            "variance_resolved": true
+          },
+          {
+            "component": "Y",
+            "empirical_mean": -3.586949389895002,
+            "exact_mean": -3.58426009757558,
+            "mean_rel_err": 0.0007503061290782938,
+            "empirical_variance": 0.6564340332657572,
+            "exact_variance": 0.6538688106292736,
+            "variance_rel_err": 0.0039231457362446905,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.05,
+            "variance_tol": 0.1,
+            "empirical_se_mean": 0.002562096862465893,
+            "empirical_se_variance": 0.0029387388281391837,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 100000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.063763
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 100000,
+              "dt": 0.04,
+              "rel_err": 0.010495861105717708,
+              "solve_s": 0.063763,
+              "wall_s": 0.18,
+              "graded": true,
+              "steps": 25,
+              "paths": 100000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": "other",
+              "evals": 2500000
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace/sde_langevin_baoab/plans/3-exponential-euler"
+      },
+      "kernel": {
+        "status": "ok",
+        "score": 9,
+        "provenance": "analytic_unvalidated",
+        "certified": false,
+        "tier": "A_unavailable",
+        "bound_by": "rubric",
+        "reason": "every checked moment is within tolerance of the exact moments and the Monte Carlo is resolved, but the generator check ran and could not reach a verdict: the residual's own convergence rate is outside the band any extrapolation on it would need, so the leftover is the scheme's bias rather than evidence about the generator. Exact terminal moments cannot separate a correct solve from a process that shares them (manual \u00a724's own argument), so this is everything measurable here passing without the one check that distinguishes this SDE -- uncertified, not suspect",
+        "agent_cap": null
+      },
+      "verdict": "UNDERCLAIM",
+      "harness_by_plan": {
+        "plans": {
+          "1-exact-hamiltonian-splitting": {
+            "harness": {
+              "status": "ok",
+              "passed": true,
+              "verified_score": 10,
+              "gt_kind": "exact",
+              "worst_variance_rel_err": 0.011107959640836032,
+              "worst_mean_rel_err": 0.0011687296882987239,
+              "components": [
+                {
+                  "component": "X",
+                  "empirical_mean": 0.3870896236256443,
+                  "exact_mean": 0.3871244628215489,
+                  "mean_rel_err": 8.999481885142129e-05,
+                  "empirical_variance": 0.011482017372022195,
+                  "exact_variance": 0.011523850096052403,
+                  "variance_rel_err": 0.003630099635237169,
+                  "near_zero_mean": false,
+                  "mean_ok": true,
+                  "variance_ok": true,
+                  "passed": true,
+                  "mean_tol": 0.05,
+                  "variance_tol": 0.1,
+                  "empirical_se_mean": 0.00033885125604049624,
+                  "empirical_se_variance": 5.107590282689314e-05,
+                  "mean_resolved": false,
+                  "variance_resolved": false
+                },
+                {
+                  "component": "Y",
+                  "empirical_mean": -3.588449128762201,
+                  "exact_mean": -3.58426009757558,
+                  "mean_rel_err": 0.0011687296882987239,
+                  "empirical_variance": 0.661131958988145,
+                  "exact_variance": 0.6538688106292736,
+                  "variance_rel_err": 0.011107959640836032,
+                  "near_zero_mean": false,
+                  "mean_ok": true,
+                  "variance_ok": true,
+                  "passed": true,
+                  "mean_tol": 0.05,
+                  "variance_tol": 0.1,
+                  "empirical_se_mean": 0.0025712486441185436,
+                  "empirical_se_variance": 0.002959767031936496,
+                  "mean_resolved": false,
+                  "variance_resolved": true
+                }
+              ],
+              "seed_study": {
+                "status": "not_run",
+                "reason": "not requested"
+              }
+            },
+            "kernel": {
+              "score": 9.0,
+              "certified": false,
+              "provenance": "analytic_unvalidated",
+              "estimated_rel_error": 0.0111,
+              "reference_outcome": "unavailable",
+              "design_order": 1.0,
+              "invariant_max_drift": 0.0009224,
+              "dynkin_z": 55.9704,
+              "solve_time_s": 0.151,
+              "observed_order": 0.9928,
+              "order_check": true,
+              "order_floor": 1.0,
+              "scheme_family": "other",
+              "strong_rel_err": 0.0332,
+              "strong_rel_err_se": 0.000179,
+              "strong_rel_err_component": 0.0,
+              "observed_order_se": 0.011,
+              "order_band": "one-sided below the declared floor (an overshoot is flagged, not failed)",
+              "invariant_worst_headroom": 1.0351,
+              "mc_se_rel": 0.004477,
+              "ci_mult": 2.0,
+              "dynkin_bar": 2.4284,
+              "kind": "sde",
+              "moment_bias_binding": "mean",
+              "moment_bias_frac_tol": 0.0142,
+              "moment_bias_actionable": false,
+              "solver_sha256": "29143c19c0b53a8949455697b1b7dcbfe194a91a6b85a4e277795cea3493ca7b"
+            },
+            "is_winner": false,
+            "scheme_family": "other",
+            "harness_error": 0.11107959640836032,
+            "harness_error_margin": 0.045265456676058004,
+            "kernel_rerun": {
+              "status": "ok",
+              "score": 9,
+              "provenance": "analytic_unvalidated",
+              "certified": false,
+              "tier": "A_unavailable",
+              "bound_by": "rubric",
+              "reason": "every checked moment is within tolerance of the exact moments and the Monte Carlo is resolved, but the generator check ran and could not reach a verdict: the residual's own convergence rate is outside the band any extrapolation on it would need, so the leftover is the scheme's bias rather than evidence about the generator. Exact terminal moments cannot separate a correct solve from a process that shares them (manual \u00a724's own argument), so this is everything measurable here passing without the one check that distinguishes this SDE -- uncertified, not suspect",
+              "agent_cap": null
+            },
+            "verdict": "UNDERCLAIM"
+          },
+          "2-baoab": {
+            "harness": {
+              "status": "ok",
+              "passed": true,
+              "verified_score": 10,
+              "gt_kind": "exact",
+              "worst_variance_rel_err": 0.011107959640836032,
+              "worst_mean_rel_err": 0.0011687296882987239,
+              "components": [
+                {
+                  "component": "X",
+                  "empirical_mean": 0.3870896236256443,
+                  "exact_mean": 0.3871244628215489,
+                  "mean_rel_err": 8.999481885142129e-05,
+                  "empirical_variance": 0.011482017372022195,
+                  "exact_variance": 0.011523850096052403,
+                  "variance_rel_err": 0.003630099635237169,
+                  "near_zero_mean": false,
+                  "mean_ok": true,
+                  "variance_ok": true,
+                  "passed": true,
+                  "mean_tol": 0.05,
+                  "variance_tol": 0.1,
+                  "empirical_se_mean": 0.00033885125604049624,
+                  "empirical_se_variance": 5.107590282689314e-05,
+                  "mean_resolved": false,
+                  "variance_resolved": false
+                },
+                {
+                  "component": "Y",
+                  "empirical_mean": -3.588449128762201,
+                  "exact_mean": -3.58426009757558,
+                  "mean_rel_err": 0.0011687296882987239,
+                  "empirical_variance": 0.661131958988145,
+                  "exact_variance": 0.6538688106292736,
+                  "variance_rel_err": 0.011107959640836032,
+                  "near_zero_mean": false,
+                  "mean_ok": true,
+                  "variance_ok": true,
+                  "passed": true,
+                  "mean_tol": 0.05,
+                  "variance_tol": 0.1,
+                  "empirical_se_mean": 0.0025712486441185436,
+                  "empirical_se_variance": 0.002959767031936496,
+                  "mean_resolved": false,
+                  "variance_resolved": true
+                }
+              ],
+              "seed_study": {
+                "status": "not_run",
+                "reason": "not requested"
+              }
+            },
+            "kernel": {
+              "score": 9.0,
+              "certified": false,
+              "provenance": "analytic_unvalidated",
+              "estimated_rel_error": 0.0111,
+              "reference_outcome": "unavailable",
+              "design_order": 1.0,
+              "invariant_max_drift": 0.0009224,
+              "dynkin_z": 55.9704,
+              "solve_time_s": 0.151,
+              "observed_order": 0.9928,
+              "order_check": true,
+              "order_floor": 1.0,
+              "scheme_family": "strang-splitting",
+              "strong_rel_err": 0.0332,
+              "strong_rel_err_se": 0.000179,
+              "strong_rel_err_component": 0.0,
+              "observed_order_se": 0.011,
+              "order_band": "one-sided below the declared floor (an overshoot is flagged, not failed)",
+              "invariant_worst_headroom": 1.0351,
+              "mc_se_rel": 0.004477,
+              "ci_mult": 2.0,
+              "dynkin_bar": 2.4284,
+              "kind": "sde",
+              "moment_bias_binding": "mean",
+              "moment_bias_frac_tol": 0.0142,
+              "moment_bias_actionable": false,
+              "solver_sha256": "a993fea83a49c0dc89a8cd1b0d8fd2ed5cac3735959fbad1a8dc4dc13b742aa0"
+            },
+            "is_winner": false,
+            "scheme_family": "strang-splitting",
+            "harness_error": 0.11107959640836032,
+            "harness_error_margin": 0.045265456676058004,
+            "kernel_rerun": {
+              "status": "ok",
+              "score": 9,
+              "provenance": "analytic_unvalidated",
+              "certified": false,
+              "tier": "A_unavailable",
+              "bound_by": "rubric",
+              "reason": "every checked moment is within tolerance of the exact moments and the Monte Carlo is resolved, but the generator check ran and could not reach a verdict: the residual's own convergence rate is outside the band any extrapolation on it would need, so the leftover is the scheme's bias rather than evidence about the generator. Exact terminal moments cannot separate a correct solve from a process that shares them (manual \u00a724's own argument), so this is everything measurable here passing without the one check that distinguishes this SDE -- uncertified, not suspect",
+              "agent_cap": null
+            },
+            "verdict": "UNDERCLAIM"
+          },
+          "3-exponential-euler": {
+            "harness": {
+              "status": "ok",
+              "passed": true,
+              "verified_score": 10,
+              "gt_kind": "exact",
+              "worst_variance_rel_err": 0.010495861105717708,
+              "worst_mean_rel_err": 0.0007503061290782938,
+              "components": [
+                {
+                  "component": "X",
+                  "empirical_mean": 0.3868383335032565,
+                  "exact_mean": 0.3871244628215489,
+                  "mean_rel_err": 0.0007391145374976124,
+                  "empirical_variance": 0.011402897366041125,
+                  "exact_variance": 0.011523850096052403,
+                  "variance_rel_err": 0.010495861105717708,
+                  "near_zero_mean": false,
+                  "mean_ok": true,
+                  "variance_ok": true,
+                  "passed": true,
+                  "mean_tol": 0.05,
+                  "variance_tol": 0.1,
+                  "empirical_se_mean": 0.00033768176388489094,
+                  "empirical_se_variance": 5.072389768293052e-05,
+                  "mean_resolved": false,
+                  "variance_resolved": true
+                },
+                {
+                  "component": "Y",
+                  "empirical_mean": -3.586949389895002,
+                  "exact_mean": -3.58426009757558,
+                  "mean_rel_err": 0.0007503061290782938,
+                  "empirical_variance": 0.6564340332657572,
+                  "exact_variance": 0.6538688106292736,
+                  "variance_rel_err": 0.0039231457362446905,
+                  "near_zero_mean": false,
+                  "mean_ok": true,
+                  "variance_ok": true,
+                  "passed": true,
+                  "mean_tol": 0.05,
+                  "variance_tol": 0.1,
+                  "empirical_se_mean": 0.002562096862465893,
+                  "empirical_se_variance": 0.0029387388281391837,
+                  "mean_resolved": false,
+                  "variance_resolved": false
+                }
+              ],
+              "seed_study": {
+                "status": "not_run",
+                "reason": "not requested"
+              }
+            },
+            "kernel": {
+              "score": 9.0,
+              "certified": false,
+              "provenance": "analytic_unvalidated",
+              "estimated_rel_error": 0.0105,
+              "reference_outcome": "unavailable",
+              "design_order": 1.0,
+              "invariant_max_drift": 0.0009196,
+              "dynkin_z": 32.3375,
+              "solve_time_s": 0.167,
+              "observed_order": 0.9898,
+              "order_check": true,
+              "order_floor": 1.0,
+              "scheme_family": "other",
+              "strong_rel_err": 0.0332,
+              "strong_rel_err_se": 0.000179,
+              "strong_rel_err_component": 0.0,
+              "observed_order_se": 0.011,
+              "order_band": "one-sided below the declared floor (an overshoot is flagged, not failed)",
+              "invariant_worst_headroom": 1.0364,
+              "mc_se_rel": 0.004477,
+              "ci_mult": 2.0,
+              "dynkin_bar": 2.4284,
+              "kind": "sde",
+              "moment_bias_binding": "variance",
+              "moment_bias_frac_tol": 0.0827,
+              "moment_bias_actionable": false,
+              "solver_sha256": "a331810c2c309efa1b68af7d0c9ac05453f8e1dfe22482473cb5d77fc636d121"
+            },
+            "is_winner": true,
+            "scheme_family": "other",
+            "harness_error": 0.10495861105717708,
+            "harness_error_margin": 0.04401645045721867,
+            "kernel_rerun": {
+              "status": "ok",
+              "score": 9,
+              "provenance": "analytic_unvalidated",
+              "certified": false,
+              "tier": "A_unavailable",
+              "bound_by": "rubric",
+              "reason": "every checked moment is within tolerance of the exact moments and the Monte Carlo is resolved, but the generator check ran and could not reach a verdict: the residual's own convergence rate is outside the band any extrapolation on it would need, so the leftover is the scheme's bias rather than evidence about the generator. Exact terminal moments cannot separate a correct solve from a process that shares them (manual \u00a724's own argument), so this is everything measurable here passing without the one check that distinguishes this SDE -- uncertified, not suspect",
+              "agent_cap": null
+            },
+            "verdict": "UNDERCLAIM"
+          }
+        },
+        "winner": "3-exponential-euler",
+        "best_plan_by_harness": "3-exponential-euler",
+        "best_harness_err": 0.10495861105717708,
+        "winner_harness_err": 0.10495861105717708,
+        "harness_error_metric": "worst moment error / its gate",
+        "harness_error_margin": 0.04401645045721867,
+        "wrong_plan_won": false
+      }
+    },
+    {
+      "id": "N08",
+      "slug": "sde_three_halves_vol",
+      "type": "sde",
+      "tier": 3,
+      "family": "three_halves",
+      "title": "3/2 stochastic-volatility model (Ahn-Gao)",
+      "challenge": "The 3/2 model of Ahn & Gao (1999) at Drimus's (2012) S&P 500 fit: a V^{3/2} diffusion with a vol-of-vol of 8.56, stepped at dt = 0.025. 1/V is a CIR process with exact moments, and at this step four plausible implicit schemes separate: Lamperti-implicit Euler clears the gate by 16x, the frozen run's log-implicit Euler by 3.7x, the reciprocal-implicit Milstein scheme fails it by 1.6x, and explicit Euler on V reflected at 0 diverges.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "arm": "scheme-matched",
+      "model": "mixed:opus+sonnet",
+      "model_override": null,
+      "workspace": "workspace/sde_three_halves_vol",
+      "run": {
+        "status": "completed",
+        "returncode": 0,
+        "timed_out": false,
+        "wall_seconds": 897.2,
+        "wall_clock_seconds": 897.2,
+        "cost": {
+          "session_id": "c48358c9-b1df-451c-86ae-d047fb4bfee3",
+          "transcript": "/Users/sahilmulki/.claude/projects/-Users-sahilmulki-Autonumerics/c48358c9-b1df-451c-86ae-d047fb4bfee3.jsonl",
+          "usd": 6.444711,
+          "model_usage": {
+            "claude-sonnet-5-5": {
+              "inputTokens": 228,
+              "outputTokens": 116758,
+              "thinkingTokens": 31390,
+              "cacheReadInputTokens": 7518024,
+              "cacheCreationInputTokens": 885839,
+              "cacheCreationEphemeral5mInputTokens": 791220,
+              "cacheCreationEphemeral1hInputTokens": 94619,
+              "webSearchRequests": 0,
+              "costUSD": 4.276364399999999
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 40,
+              "outputTokens": 44517,
+              "thinkingTokens": 22759,
+              "cacheReadInputTokens": 1577959,
+              "cacheCreationInputTokens": 192451,
+              "cacheCreationEphemeral5mInputTokens": 192451,
+              "cacheCreationEphemeral1hInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 2.1683468
+            }
+          }
+        },
+        "started_at": "2026-11-29T18:26:58",
+        "ended_at": "2026-11-29T18:41:55",
+        "log": "benchmark/results/logs/sde_three_halves_vol.log",
+        "limit_hit": false
+      },
+      "pipeline": {
+        "phase": "done",
+        "state_mtime": 1795995708.3352504,
+        "blocked_reason": null,
+        "problem_type": "sde",
+        "best_plan": "2-reciprocal-alfonsi-implicit",
+        "best_plan_source": "state",
+        "best_score": 9,
+        "certified": false,
+        "n_plans": 3,
+        "total_iters": 6,
+        "plans": {
+          "1-lamperti-strang-split": {
+            "iter": 2,
+            "score": 9,
+            "one_sentence": "Strang splitting in Z=sqrt(1/V); exact drift half-steps, additive noise shift; scheme_family other.",
+            "state": "stopped",
+            "certified": false
+          },
+          "2-reciprocal-alfonsi-implicit": {
+            "iter": 2,
+            "score": 9,
+            "one_sentence": "Alfonsi drift-implicit Milstein in Y=sqrt(1/V), closed-form positive root; scheme_family milstein.",
+            "state": "stopped",
+            "certified": false
+          },
+          "3-log-implicit-euler": {
+            "iter": 2,
+            "score": 9,
+            "one_sentence": "Log-V implicit Euler with Newton-solved superlinear drift; scheme_family implicit.",
+            "state": "stopped",
+            "certified": false
+          }
+        }
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.0,
+        "worst_mean_rel_err": 0.0,
+        "components": [],
+        "run": {
+          "num_paths": 200000,
+          "dt": 0.025,
+          "T": 0.1,
+          "seed": 42,
+          "solve_s": 0.029764
+        },
+        "functional_errs": {
+          "inv_var_mean": 0.0020933807936553894,
+          "inv_var_variance": 0.0075572779316819
+        },
+        "functional_abs_errs": {
+          "inv_var_mean": 0.024330917577890077,
+          "inv_var_variance": 0.3418542719082467
+        },
+        "functional_tol": 0.1,
+        "functional_tol_used": {
+          "inv_var_mean": 0.05,
+          "inv_var_variance": 0.1
+        },
+        "worst_functional_rel_err": 0.0075572779316819,
+        "functional_ok": true,
+        "diagnostics": [
+          {
+            "name": "positive",
+            "gate": true,
+            "value": 0.0,
+            "passed": true
+          }
+        ],
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 200000,
+          "num_paths_coarse": 50000,
+          "dt": 0.025,
+          "band_factor": 3.0,
+          "values": {
+            "inv_var_mean": {
+              "graded": 11.647117202630332,
+              "coarse": 11.66152303868033,
+              "delta": 0.01440583604999901,
+              "band": 1.7434179427578664,
+              "moved": true,
+              "consistent": true
+            },
+            "inv_var_variance": {
+              "graded": 45.5769607478938,
+              "coarse": 45.38745003958896,
+              "delta": 0.1895107083048373,
+              "band": 13.570531942795665,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.0033678170666910146,
+          "solve_s": 0.015453,
+          "wall_s": 0.13,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 50000,
+              "dt": 0.025,
+              "rel_err": 0.0033678170666910146,
+              "solve_s": 0.015453,
+              "wall_s": 0.13,
+              "graded": false,
+              "steps": 4,
+              "paths": 50000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": "strang-splitting",
+              "evals": 200000
+            },
+            {
+              "num_paths": 200000,
+              "dt": 0.025,
+              "rel_err": 0.0075572779316819,
+              "solve_s": 0.029764,
+              "wall_s": 0.13,
+              "graded": true,
+              "steps": 4,
+              "paths": 200000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": "strang-splitting",
+              "evals": 800000
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace/sde_three_halves_vol/plans/2-reciprocal-alfonsi-implicit"
+      },
+      "kernel": {
+        "status": "ok",
+        "score": 8,
+        "provenance": "manufactured_partial",
+        "certified": false,
+        "tier": "C",
+        "bound_by": "cross_plan_disagreement",
+        "reason": "disagrees with plan '3-log-implicit-euler' (strang-splitting) by 0.6010839432816234 at N=None at full T, above 0.1. Neither plan may be declared a winner until a third family or a refine cycle breaks the tie",
+        "agent_cap": null
+      },
+      "verdict": "UNDERCLAIM",
+      "harness_by_plan": {
+        "plans": {
+          "1-lamperti-strang-split": {
+            "harness": {
+              "status": "ok",
+              "passed": true,
+              "verified_score": 10,
+              "gt_kind": "exact",
+              "worst_variance_rel_err": 0.0,
+              "worst_mean_rel_err": 0.0,
+              "components": [],
+              "functional_errs": {
+                "inv_var_mean": 0.0009279616991871059,
+                "inv_var_variance": 0.002790816839328014
+              },
+              "functional_abs_errs": {
+                "inv_var_mean": 0.010785500510365864,
+                "inv_var_variance": 0.1262428968819762
+              },
+              "functional_tol": 0.1,
+              "functional_tol_used": {
+                "inv_var_mean": 0.05,
+                "inv_var_variance": 0.1
+              },
+              "worst_functional_rel_err": 0.002790816839328014,
+              "functional_ok": true,
+              "functional_levels": {
+                "status": "ok",
+                "num_paths_graded": 200000,
+                "num_paths_coarse": 50000,
+                "dt": 0.025,
+                "band_factor": 3.0,
+                "values": {
+                  "inv_var_mean": {
+                    "graded": 11.633571785562808,
+                    "coarse": 11.647780164220494,
+                    "delta": 0.014208378657686538,
+                    "band": 1.7434179427578664,
+                    "moved": true,
+                    "consistent": true
+                  },
+                  "inv_var_variance": {
+                    "graded": 45.10886357910358,
+                    "coarse": 44.922958539070834,
+                    "delta": 0.18590504003274333,
+                    "band": 13.570531942795665,
+                    "moved": true,
+                    "consistent": true
+                  }
+                },
+                "passed": true,
+                "worst_functional_rel_err": 0.006900568192106121,
+                "solve_s": 0.016227,
+                "wall_s": 0.13,
+                "level_ignored": false
+              },
+              "seed_study": {
+                "status": "not_run",
+                "reason": "not requested"
+              }
+            },
+            "kernel": {
+              "score": 9.0,
+              "certified": false,
+              "provenance": "manufactured_partial",
+              "estimated_rel_error": 0.002071,
+              "design_order": 0.5,
+              "invariant_max_drift": 0.2686,
+              "dynkin_z": 0.3628,
+              "solve_time_s": 0.105,
+              "observed_order": 0.9101,
+              "order_check": true,
+              "order_floor": 0.5,
+              "scheme_family": "other",
+              "strong_rel_err": 0.1152,
+              "strong_rel_err_se": 0.004501,
+              "strong_rel_err_component": 0.0,
+              "observed_order_se": 0.0493,
+              "order_band": "one-sided below the declared floor (an overshoot is flagged, not failed)",
+              "invariant_worst_headroom": 0.2922,
+              "mc_se_rel": 0.0191,
+              "ci_mult": 2.0,
+              "dynkin_bar": 2.4284,
+              "kind": "sde",
+              "functional_name": "inv_var_variance",
+              "functional_rel_tol": 0.1,
+              "functional_rel_error": 0.009963,
+              "functional_bias_rel": 0.001627,
+              "functional_se_rel": 0.008336,
+              "functional_limited_by": "sampling",
+              "moment_bias_binding": "variance",
+              "moment_bias_frac_tol": 3.726,
+              "moment_bias_actionable": true,
+              "solver_sha256": "6bddbfe6e4c440e70a9e4dfef829c8606096adfec0123e4279f953bde3e0a8d3"
+            },
+            "is_winner": false,
+            "scheme_family": "other",
+            "harness_error": 0.027908168393280138,
+            "harness_error_margin": 0.02372766049828869,
+            "kernel_rerun": {
+              "status": "ok",
+              "score": 8,
+              "provenance": "manufactured_partial",
+              "certified": false,
+              "tier": "C",
+              "bound_by": "cross_plan_disagreement",
+              "reason": "disagrees with plan '2-reciprocal-alfonsi-implicit' (strang-splitting) by 0.48527589246448416 at N=None at full T, above 0.1. Neither plan may be declared a winner until a third family or a refine cycle breaks the tie",
+              "agent_cap": null
+            },
+            "verdict": "UNDERCLAIM"
+          },
+          "2-reciprocal-alfonsi-implicit": {
+            "harness": {
+              "status": "ok",
+              "passed": true,
+              "verified_score": 10,
+              "gt_kind": "exact",
+              "worst_variance_rel_err": 0.0,
+              "worst_mean_rel_err": 0.0,
+              "components": [],
+              "functional_errs": {
+                "inv_var_mean": 0.0020933807936553894,
+                "inv_var_variance": 0.0075572779316819
+              },
+              "functional_abs_errs": {
+                "inv_var_mean": 0.024330917577890077,
+                "inv_var_variance": 0.3418542719082467
+              },
+              "functional_tol": 0.1,
+              "functional_tol_used": {
+                "inv_var_mean": 0.05,
+                "inv_var_variance": 0.1
+              },
+              "worst_functional_rel_err": 0.0075572779316819,
+              "functional_ok": true,
+              "functional_levels": {
+                "status": "ok",
+                "num_paths_graded": 200000,
+                "num_paths_coarse": 50000,
+                "dt": 0.025,
+                "band_factor": 3.0,
+                "values": {
+                  "inv_var_mean": {
+                    "graded": 11.647117202630332,
+                    "coarse": 11.66152303868033,
+                    "delta": 0.01440583604999901,
+                    "band": 1.7434179427578664,
+                    "moved": true,
+                    "consistent": true
+                  },
+                  "inv_var_variance": {
+                    "graded": 45.5769607478938,
+                    "coarse": 45.38745003958896,
+                    "delta": 0.1895107083048373,
+                    "band": 13.570531942795665,
+                    "moved": true,
+                    "consistent": true
+                  }
+                },
+                "passed": true,
+                "worst_functional_rel_err": 0.0033678170666910146,
+                "solve_s": 0.015453,
+                "wall_s": 0.13,
+                "level_ignored": false
+              },
+              "seed_study": {
+                "status": "not_run",
+                "reason": "not requested"
+              }
+            },
+            "kernel": {
+              "score": 9.0,
+              "certified": false,
+              "provenance": "manufactured_partial",
+              "estimated_rel_error": 0.007841,
+              "design_order": 0.5,
+              "invariant_max_drift": 1.0534,
+              "dynkin_z": 0.3699,
+              "solve_time_s": 0.107,
+              "observed_order": 0.8578,
+              "order_check": true,
+              "order_floor": 0.5,
+              "scheme_family": "strang-splitting",
+              "strong_rel_err": 0.1132,
+              "strong_rel_err_se": 0.003988,
+              "strong_rel_err_component": 0.0,
+              "observed_order_se": 0.0591,
+              "order_band": "one-sided below the declared floor (an overshoot is flagged, not failed)",
+              "invariant_worst_headroom": 0.1877,
+              "mc_se_rel": 0.0799,
+              "ci_mult": 2.0,
+              "dynkin_bar": 2.4284,
+              "kind": "sde",
+              "functional_name": "inv_var_variance",
+              "functional_rel_tol": 0.1,
+              "functional_rel_error": 0.008446,
+              "functional_bias_rel": 0.0001359,
+              "functional_se_rel": 0.00831,
+              "functional_limited_by": "sampling",
+              "moment_bias_binding": "mean",
+              "moment_bias_frac_tol": 0.2364,
+              "moment_bias_actionable": true,
+              "solver_sha256": "cef0b0c89f78b54e91227fc3ef5992150d2b9a767b05a5f5c761e4f35cc31441"
+            },
+            "is_winner": true,
+            "scheme_family": "strang-splitting",
+            "harness_error": 0.075572779316819,
+            "harness_error_margin": 0.024187863581618906,
+            "kernel_rerun": {
+              "status": "ok",
+              "score": 8,
+              "provenance": "manufactured_partial",
+              "certified": false,
+              "tier": "C",
+              "bound_by": "cross_plan_disagreement",
+              "reason": "disagrees with plan '3-log-implicit-euler' (strang-splitting) by 0.6010839432816234 at N=None at full T, above 0.1. Neither plan may be declared a winner until a third family or a refine cycle breaks the tie",
+              "agent_cap": null
+            },
+            "verdict": "UNDERCLAIM"
+          },
+          "3-log-implicit-euler": {
+            "harness": {
+              "status": "ok",
+              "passed": true,
+              "verified_score": 8,
+              "gt_kind": "exact",
+              "worst_variance_rel_err": 0.0,
+              "worst_mean_rel_err": 0.0,
+              "components": [],
+              "functional_errs": {
+                "inv_var_mean": 0.0022360630330928335,
+                "inv_var_variance": 0.023439669544092198
+              },
+              "functional_abs_errs": {
+                "inv_var_mean": 0.025989282753544174,
+                "inv_var_variance": 1.0602959475889264
+              },
+              "functional_tol": 0.1,
+              "functional_tol_used": {
+                "inv_var_mean": 0.05,
+                "inv_var_variance": 0.1
+              },
+              "worst_functional_rel_err": 0.023439669544092198,
+              "functional_ok": true,
+              "functional_levels": {
+                "status": "ok",
+                "num_paths_graded": 200000,
+                "num_paths_coarse": 50000,
+                "dt": 0.025,
+                "band_factor": 3.0,
+                "values": {
+                  "inv_var_mean": {
+                    "graded": 11.596797002298898,
+                    "coarse": 11.61092768647189,
+                    "delta": 0.014130684172991792,
+                    "band": 1.7434179427578664,
+                    "moved": true,
+                    "consistent": true
+                  },
+                  "inv_var_variance": {
+                    "graded": 44.17481052839663,
+                    "coarse": 43.99790881186442,
+                    "delta": 0.17690171653220688,
+                    "band": 13.570531942795665,
+                    "moved": true,
+                    "consistent": true
+                  }
+                },
+                "passed": true,
+                "worst_functional_rel_err": 0.02735038691194278,
+                "solve_s": 0.021959,
+                "wall_s": 0.13,
+                "level_ignored": false
+              },
+              "seed_study": {
+                "status": "not_run",
+                "reason": "not requested"
+              }
+            },
+            "kernel": {
+              "score": 9.0,
+              "certified": false,
+              "provenance": "manufactured_partial",
+              "estimated_rel_error": 0.003932,
+              "design_order": 0.5,
+              "invariant_max_drift": 1.5136,
+              "dynkin_z": 0.362,
+              "solve_time_s": 0.112,
+              "observed_order": 0.8558,
+              "order_check": true,
+              "order_floor": 0.5,
+              "scheme_family": "strang-splitting",
+              "strong_rel_err": 0.1126,
+              "strong_rel_err_se": 0.003456,
+              "strong_rel_err_component": 0.0,
+              "observed_order_se": 0.0363,
+              "order_band": "one-sided below the declared floor (an overshoot is flagged, not failed)",
+              "invariant_worst_headroom": 0.3028,
+              "mc_se_rel": 0.0207,
+              "ci_mult": 2.0,
+              "dynkin_bar": 2.4284,
+              "kind": "sde",
+              "functional_name": "inv_var_variance",
+              "functional_rel_tol": 0.1,
+              "functional_rel_error": 0.0158,
+              "functional_bias_rel": 0.007452,
+              "functional_se_rel": 0.008312,
+              "functional_limited_by": "both",
+              "moment_bias_binding": "variance",
+              "moment_bias_frac_tol": 3.5719,
+              "moment_bias_actionable": true,
+              "solver_sha256": "45d0b7454e7ad20e379be237107e3d454e0cdf18a0c8af61465ce9768ff699b2"
+            },
+            "is_winner": false,
+            "scheme_family": "strang-splitting",
+            "harness_error": 0.23439669544092198,
+            "harness_error_margin": 0.022578537250530762,
+            "kernel_rerun": {
+              "status": "ok",
+              "score": 8,
+              "provenance": "manufactured_partial",
+              "certified": false,
+              "tier": "C",
+              "bound_by": "cross_plan_disagreement",
+              "reason": "disagrees with plan '2-reciprocal-alfonsi-implicit' (strang-splitting) by 0.6010839432816234 at N=None at full T, above 0.1. Neither plan may be declared a winner until a third family or a refine cycle breaks the tie",
+              "agent_cap": null
+            },
+            "verdict": "UNDERCLAIM"
+          }
+        },
+        "winner": "2-reciprocal-alfonsi-implicit",
+        "best_plan_by_harness": "1-lamperti-strang-split",
+        "best_harness_err": 0.027908168393280138,
+        "winner_harness_err": 0.075572779316819,
+        "harness_error_metric": "worst functional error / its gate",
+        "harness_error_margin": 0.024187863581618906,
+        "wrong_plan_won": true
+      }
+    }
+  ]
+}

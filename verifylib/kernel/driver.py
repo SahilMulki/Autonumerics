@@ -1210,7 +1210,7 @@ def _evidence(spec, m, path, tol, e_fine, d1, d2, tier_b, agent, chaotic):
         # no Brownian path to be strong against -- so the gate is never declared here
         # and the cap can never fire on this path.
         "strong_rel_err_tol": None, "strong_rel_err": None,
-        "strong_rel_err_gated": False,
+        "strong_rel_err_bound": None, "strong_rel_err_gated": False,
         "chaotic": chaotic,
         "ic_consistent": d1.get("ic_consistent"),
         "cross_plan_agreement": (m.get("agreement") or {}).get("agreement"),

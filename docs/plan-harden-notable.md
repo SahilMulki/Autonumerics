@@ -3,8 +3,25 @@
 **Status:** drafted 2026-11-26. **Stage 0 run 2026-11-27 (§12h). Stage 1 stopped before its
 first model call (§13). Stage 2 had no input left to select on, so §14 answers the two
 questions it existed to ask, free. §13 and §14 supersede parts of §11 and §12 and are the
-sections to read first. Nothing in §5 or §6 started, no problem touched, and §§12-14 cost
-no model calls at all.**
+sections to read first. §15 is the pre-work, all of it done 2026-11-28 except the one paid
+item (§5 item 2), and §§12-15 cost no model calls at all.**
+
+**§17 (2026-11-29) is the hardening's one paid item, and it refutes the programme's
+second design target.** The hardened one-shot baseline is 9/9 PASS at $1.40: the model
+re-chose its scheme at the new parameters (N08's moment-matched gamma step makes the
+graded moments exact at *any* step, N07's Yoshida composition kills the phase error the
+hardening created) and N08's score went 8 -> 10. T2 cannot be established by grading
+preserved sources at new parameters, and §3's justification for T2 was itself wrong.
+
+**§16 (2026-11-28) is §6, measured.** Three entries hardened -- N04 onto the 2-simplex
+(§16g, the one structural change), N07 omega 7.25, N08 dt 0.025 -- and **six of the nine
+prescriptions do not survive measurement**, each with the measurement that refused it;
+N01's only after building the harness field it needed, which is kept. Read §16j first.
+
+**Where the frozen run stands after §15:** 7 verified-pass, 2 underclaim (N07, N08), 0
+overclaim -- from 5/4/0 as run. No accuracy number moved at any step; every change was to
+what the kernel can establish about the same solvers. §6 is unblocked on N01, N03 and N05,
+which were the three entries waiting on pre-work.
 
 The three sections in order: §12h reproduces the control and prices the ranking headroom;
 §13 finds that six of the seven pool findings are false positives or post-gate artifacts,
@@ -159,9 +176,15 @@ For each entry, harden until **both** hold:
   correct and one wrong scheme.
 - **T2 -- the modal one-shot scheme acquires a decision it can get wrong.** The scheme
   tabulated in §1b must sit on the failing side of the re-calibrated gate, or the hardening
-  has not touched the thing that produces ties. N08 is the proof that this is worth
+  has not touched the thing that produces ties. ~~N08 is the proof that this is worth
   targeting: it is the only entry where the one-shot fails the harness outright
-  (`verified_score 8`, all three reps), and it is the suite's second-largest win.
+  (`verified_score 8`, all three reps)~~ -- **wrong, corrected 2026-11-29 (§17).** Read off
+  the baseline file rather than from the score column: all three N08 reps have
+  `passed: true` and verdict `PASS`. The 8 is the *score*, from `pde_score`'s absolute
+  bands on a 2.4% functional error (the same artifact §16g measures on N04), not a failure.
+  **The one-shot passes every one of the nine entries in the frozen baseline**, so T2 had
+  no instance at all when it was written, which is the stronger form of the same point:
+  the targets of §3 were set without checking whether either was already met.
 
 Subject to four invariants that the hardening may not break:
 
@@ -250,17 +273,31 @@ N03's certification rests on the agreement gate *and* on the guard that item 3 f
    reproduces the frozen `dynkin_z` bit-identically in 10.3 s. **N05 unblocked.** Original
    text: **Fix the `generator_nd` d=1 broadcast bug.** Blocks N05, which currently carries a
    spec workaround.
-5. **Calibrate `crn.strong_error` so it can gate** -- deliverable (B). It runs 2.1x to 4.2x
-   high with a bias that grows as the fitted order falls. **Blocks N01 hardening**, whose
-   whole ranking axis it is, and it is the cause of the N01/N02 underclaims.
+5. **DONE 2026-11-28 (§15e), and the registered diagnosis was wrong twice over.** The
+   statistic does not run "2.1x to 4.2x high": over 30 plans it runs **0.54x to 4.45x**,
+   so it is not conservative and a gate decided by it would have certified a plan whose
+   real error is 1.8x its claim. And the factor it was faulted for is not a biased
+   approximation at all -- `1/(1 - 2^-p)` is the reverse-triangle-inequality **upper
+   bound** on the error, which is what a gate wants. What blocked gating was the norm,
+   not the factor. A bound in the graded norm now gates
+   (`crn.graded_error_bound`), and **the N01/N02 underclaims are gone**: five of the six
+   pathwise plans move 9 -> 10, the sixth being the Clark-Cameron control, correctly
+   refused. Original text: **Calibrate `crn.strong_error` so it can gate** -- deliverable
+   (B). It runs 2.1x to 4.2x high with a bias that grows as the fitted order falls.
+   **Blocks N01 hardening**, whose whole ranking axis it is, and it is the cause of the
+   N01/N02 underclaims.
 6. **DONE 2026-11-28 (§15a): unnecessary, and closed without a snapshot** -- all 27 units
    reconstruct their own solver from `run.result_text`, so the results file is the
    artifact. Original text: **Freeze the one-shot solvers.** `workspace_oneshot/` is gitignored; the nine modal
    answers in §1b are the T2 target and must not be lost to a re-run, the way three
    pipeline winners were lost before `docs/notable-frozen-v5/`.
-7. **An RSS watchdog in `verifylib/kernel/sandbox.py`.** Hardened entries mean more paths
-   and more steps; `mem_mb` is a documented no-op on Darwin (`sandbox.py:254`), and the
-   present failure mode is the machine freezing.
+7. **DONE 2026-11-28 (§15d), and it went into both sandboxes, not one** -- the kernel's
+   and the harness's, because the defect and the fix are identical in each and a solver
+   graded under one ceiling and evaluated under another is being told the wrong thing
+   about where it fits. Original text: **An RSS watchdog in
+   `verifylib/kernel/sandbox.py`.** Hardened entries mean more paths and more steps;
+   `mem_mb` is a documented no-op on Darwin (`sandbox.py:254`), and the present failure
+   mode is the machine freezing.
 
 ---
 
@@ -516,7 +553,11 @@ iterations) and it opens 11d. **Move the gate from the declaration to a test.**
   cannot be graded at all, so `terminal_law[0]` on N01 is a false positive for this purpose.
   The spec does not currently carry `ground_truth_kind` -- it reads `None` on all 36 SDE
   specs -- so the guard cannot condition on it. Propagating the grading route into the spec
-  is a small, separable prerequisite.
+  is a small, separable prerequisite. **DONE 2026-11-28 (§15f), and not into the spec:
+  `problem_spec.json` is the formulator's artifact and the grading route is not the
+  formulator's to state, so `benchmark/setup.py` writes `grading.json` beside the brief.
+  7 findings over 4 pools becomes 3 over 3, and the four that go are exactly §13b's four
+  false positives.**
 
 ### 11f. A second-order effect worth more than it looks
 
@@ -1032,7 +1073,7 @@ open N03 problems, not the lesser.
 
 ---
 
-## 15. Pre-work, done: items 3 and 6 (2026-11-28)
+## 15. Pre-work, done: items 3, 4, 5, 6, 7 and the two free follow-ons (2026-11-28)
 
 No model calls. Both were on §5's free list; both turned out to say something the item
 itself did not.
@@ -1153,3 +1194,1600 @@ Four tests in `verifylib/tests/test_kernel_sandbox.py`, in that block's existing
 (every expectation differentiated by hand): the bare `d = 1` spelling, all four
 bare/reshaped combinations of coefficient and test function agreeing, `L(1) = 0` for the
 0-d case, and the `d > 1` vector-valued refusal including that its message names the fix.
+
+### 15d. Item 7, the RSS watchdog: fixed on both sides, and it was not free
+
+`DEFAULT_MEM_MB = 4096` is applied through `RLIMIT_AS`/`RLIMIT_DATA`, and **Darwin
+enforces neither** for the allocations numpy makes. So the declared ceiling was a ceiling
+on Linux and a comment on macOS. The measurement is already in the repo, in the
+`_crn_increments` note: `sde_sabr_cev_call_i`'s finest ladder level asked for 5.12 GB on a
+17.2 GB machine, nothing failed fast, it swapped, it spent the entire 300 s budget, and
+`dynkin_ok` came back `unavailable` on two plans of three. The run was recorded as slow.
+It was not slow; it could not run at that size.
+
+**It is in both sandboxes.** The item named `verifylib/kernel/sandbox.py`; the identical
+pattern -- `subprocess.run(..., timeout=timeout_s)` behind rlimits the platform ignores --
+is in `benchmark/runner.py`, whose own docstring states the defect and then concludes that
+"the wall-clock timeout is what actually bounds memory-blowing code there". A wall clock
+does not bound memory. It bounds how long the machine spends swapping before the run is
+written down as a timeout. `supervise` lives in the kernel sandbox and `runner.py` imports
+it, which keeps the dependency pointing the way §8d requires (`benchmark/` may read
+`verifylib/`; never the reverse, because `verifylib/` is what ships in the plugin) and
+keeps one ceiling rather than two.
+
+**The ceiling is the same number the rlimits declare, and that is what makes it safe to
+switch on.** On Linux `RLIMIT_AS` already kills at `mem_mb` of *address space*, which a
+process reaches before it resides that much, so an RSS ceiling at the same number is
+strictly more permissive than the limit Linux has been enforcing all along. It cannot newly
+fail a solver that passes on Linux today. It can only newly fail one that was passing on
+Darwin **by swapping** -- which is the solver it exists to stop, and which the harness was
+failing anyway, at the 300 s mark, with a wrong diagnosis.
+
+**It is a tree total, not one process's**, summed over the child's descendants from one
+`ps` snapshot. The sum double-counts copy-on-write pages, deliberately: a solver that forks
+four workers over a 3 GB array is the case that takes a machine down and each worker alone
+is inside the ceiling. `_kill_tree` kills descendants first and from a snapshot taken
+before the parent dies, because killing the parent first orphans an allocating grandchild
+to pid 1, where nothing knows its pid any more and it goes on allocating after the run it
+belonged to has been recorded as crashed.
+
+**What it does not claim.** The overshoot is bounded by the allocation rate times the poll
+interval, not by the ceiling: measured, a `np.ones` loop fills at ~6 GB/s, crosses a 64 MB
+ceiling and is first *seen* at 1.5 GB. The ceiling is not a hard wall. What it converts is
+a 300-second swap into a sub-second spike -- the difference between a machine that freezes
+and a solve that fails -- and it reports the measured resident set in the error, so the
+failure arrives as a number the solver agent can act on rather than as `timeout`.
+
+**The defect this fix introduced, and the measurement that caught it.** Sampling forks
+`ps`, `ps` is a child of the parent, and `RUSAGE_CHILDREN` is exactly where `_child_cpu`
+reads the solver's cost from -- so the watchdog was billing its own sampling to the solver
+it was supervising. Measured: 12 `ps` calls cost **0.175 CPU seconds**, against the
+**0.114 s** a 3-second sleeping solver spends on its own interpreter and numpy import. The
+sampling would have been 60% of the recorded cost of a cheap solve, and `cost` is a ranking
+axis (F4) whose whole point is that `cpu_s` is immune to the things wall time is not. Worse
+than the magnitude is the direction: the inflation is a fixed rate per second of wall time,
+so it falls hardest on the cheapest solves, biasing the axis against exactly the fast
+schemes it exists to reward. `supervise` now returns its own CPU and `run` subtracts it,
+measured as a `RUSAGE_CHILDREN` delta bracketing each sample, and it is 0.25 s per poll
+rather than 0.05 for the same reason.
+
+**A second thing the fix would have changed silently.** The watchdog now has a memory
+figure for runs that never completed, and the obvious place to report it is `peak_mem_mb` --
+which is the key both drivers accumulate into `mem_fraction_used`, off crashed runs as well
+as completed ones, and `mem_fraction_used > 1.0` is a **score cap of 4** in
+`score.certify`. An oom-killed run would have begun capping itself at 4 on a number
+measured from outside the process, by a sampler that double-counts copy-on-write pages, and
+nothing registered that change. It goes under `sampled_peak_mem_mb` instead, so what feeds
+the cap is exactly what fed it before: the child's own `getrusage`, from a solve that
+finished. The diagnosis still reaches a reader, in the error string, where a solver agent
+can act on it rather than an axis consuming it.
+
+That cap is not dead now that the ceiling is enforced, and its comment -- which said the
+ceiling "cannot be *enforced* here, only measured" -- has been corrected rather than
+deleted. What reaches it is narrower: a solver that *stays* above the ceiling is killed and
+returns no peak at all, so what still arrives is the one that spiked above it between two
+polls and finished, which is precisely the plan whose graded run at a larger path count
+would not finish. The cap and the watchdog catch two halves of one failure.
+
+Seven tests in `verifylib/tests/test_kernel_sandbox.py`. Three pin behaviour the ceiling
+is for -- an over-allocating solver killed as `oom` end to end through `run`, the watchdog
+killing an allocator with *no* rlimit set at all (the Darwin case, reproduced on any
+platform, which is what separates the first test from one that would pass on Linux by the
+rlimit alone and say nothing about the platform the defect was on), and a forked
+grandchild both counted in the tree and dead after `_kill_tree`. Three pin what must *not*
+change: a solver inside its ceiling still reports the child's own `getrusage` peak and not
+the sampled one (a 250 ms poll can miss a spike; `getrusage` cannot), an unmeasurable
+resident set degrades to the wall clock alone and does not fail the run it cannot measure,
+and the sampling is not billed as cost -- that last one self-calibrating against the raw
+`RUSAGE_CHILDREN` delta rather than an absolute number, so it holds where `ps` is cheaper
+or dearer than it is here. The seventh pins that there is one ceiling and not two.
+
+**Why this was worth doing before item 5.** Calibrating `crn.strong_error` means repeated
+high-path solves, and until today the failure mode of getting one wrong was the machine
+becoming unusable rather than a result.
+
+### 15e. Item 5, the strong-error gate: it was a bound all along
+
+The item asked for `crn.strong_error` to be calibrated until it could gate, and listed
+three things to settle first: **the norm** against the harness's RMS, **the Richardson
+factor's validity** at low `p`, and **the heavy-tail behaviour** of the sample mean the
+difference is. All three are settled by measurement, in
+`benchmark/strong_error_study.py` and the committed
+`docs/strong-error-calibration-2026-11-28.json`. No model calls: it re-runs solvers
+that were already written.
+
+**The calibration set is 30 plans over ten problems**, which is the whole of what the
+harness grades path by path -- the eight SciML entries, plus N01 and N02. That
+matters: **nine of the ten have an exact pathwise truth**, so the error being measured
+carries no reference error of its own. N01 is the one exception, and its reference error
+is visible in the data: its two Levy-area plans measure a *true* order of 0.51 where
+they converge at 1, because by the finest ladder level their error and the reference's
+0.002 are the same size. The item had been reasoning from three plans of
+one problem.
+
+**What made the measurement possible** is that the kernel's CRN ladder puts the graded
+`dt` at its *coarse* end, so the error the ladder is estimating is the error the
+problem is scored on, and the truth is a function of that level's own payload. On five
+of the ten problems the level-0 payload is byte-identical to `verify.sde_pathwise_crn`'s
+graded one, so 15 of the 30 rows are checked against the harness's literal Brownian
+sample; on the other five the two fine grids differ and the row is checked against
+another draw of the same law, up to 8.7% apart at 1000 paths on the heavy-tailed
+`sde_sciml_linear_ito`. I asserted the identity held everywhere, and a test I wrote to
+pin it said otherwise -- it is not sub-increments that decide it, it is whether the two
+resolutions happen to coincide.
+
+#### The registered diagnosis was wrong in both directions
+
+| | registered | measured over 30 plans |
+|---|---|---|
+| `crn.strong_error` vs the graded error | "2.1x to 4.2x high" | **0.54x to 4.45x** |
+| what the bias is | a calibration offset | two separate things, one of them not a bias |
+
+**It is not conservative.** On `sde_sciml_linear_ito/1-milstein` the shipped statistic
+reports **0.54x** of the true graded error. The registered figure came from N01's three
+plans, where it happens to sit above; a gate calibrated against "2-4x high" would have
+certified a plan whose real error is 1.8x what it claims. That one number is the whole
+reason this item could not be closed by scaling a constant.
+
+**And the Richardson factor is not the problem.** Write the error at the coarsest level
+as `e0` and at the next as `e1`. Then
+
+    ||X0 - X1|| = ||e0 - e1|| >= ||e0|| - ||e1|| = ||e0|| (1 - r),   r = ||e1||/||e0||
+
+so `||e0|| <= ||X0 - X1|| / (1 - 2^-p)` -- the *same factor*, as a rigorous **upper
+bound**, with no assumption about how the two levels' errors are correlated. A gate
+wants a bound. The factor was never a biased estimate of the error; it is its ceiling,
+and "2-4x high" was the ceiling being loose.
+
+**What the looseness is, exactly.** The bound is attained when the two errors are
+parallel, and that is a measurable condition:
+
+| | level-to-level error correlation | bound / true error |
+|---|---|---|
+| additive-noise schemes (6 plans) | **1.000** to three decimals | **1.000** |
+| every multiplicative-noise scheme (23 plans) | 0.65 to 0.86 | 1.1 to 3.6 |
+
+Inverting the exact relation `||e0-e1||^2 = ||e0||^2 (1 + r^2 - 2 rho r)` with the
+measured `rho` lands within **1%** of the truth on 30 of 30, which identifies the
+mechanism rather than merely correlating with it. `rho` is not available without a
+truth, so the bound is what remains. Additive noise is exactly the case where
+`e(dt) = C dt^p` with a deterministic `C` is literally true.
+
+#### The three registered questions
+
+1. **The norm, and it is the whole of the unsoundness.** The harness grades
+   `verify._rel_l2_over_paths`: RMS of the pathwise difference over RMS of the truth,
+   `np.mean` over the whole `(paths, d)` array -- pooled over paths **and components**.
+   The kernel's statistic is per-component L1 with a worst-of reduction, which is a
+   *different quantity*, not a conservative version of one. A component integrated
+   exactly dilutes the graded error: on N01 the per-component number on `U` reads 1.8x
+   the pooled error the harness grades, and on a heavy-tailed problem the L1/L2 gap goes
+   the other way, which is where the 0.54x comes from. The bound is computed in the
+   graded norm and the problem disappears.
+2. **The Richardson factor at low `p`.** Sound as a bound at any `p`, and useless below
+   about 0.2 because `1/(1 - 2^-p)` diverges. One plan of the 30 --
+   `sde_sciml_linear_ito/3-euler-maruyama`, order **0.141 +/- 0.179** -- would otherwise
+   report a bound 9e8 times its own error. It abstains.
+3. **Heavy tails.** The existing `se_s0/s0 <= 0.25` guard never fires on this set; the
+   worst is 0.084, on a plan with a kurtosis of **96**. So tails are not what stops the
+   estimate -- they are part of why the L1 statistic reads 0.54x of an L2-graded error,
+   which (1) already covers.
+
+#### Two slacks the first version got wrong, both found by its own tests
+
+A bound that is short is not a bound, and the first implementation was short twice, by
+about 1e-4 each time. Both were caught by the test asserting `min(ratio) >= 1.0` and
+both are now closed rather than tolerated:
+
+* **the denominator.** The harness divides by `||truth||` and the kernel has only
+  `||X2||`. Since `||truth|| >= ||X2|| - ||e2||`, the relative bound must divide by
+  that, with `||e2||` bounded by the same power law. Uncorrected it put the bound
+  0.99990 of the true error on the three additive-noise plans.
+* **the order fit.** The allowance for getting `r` wrong is `ci_mult * se_order`, and on
+  a ladder that clean the delta method correctly returns `se_order = 0.000` -- while
+  `e(dt) = C dt^p` is still only a leading term. `SE_ORDER_FLOOR = 0.001` stands in for
+  that, 20x the measured 7e-5 shortfall and a 0.14% widening at `p = 1`.
+
+The CI widening is likewise part of the bound, not a diagnostic beside it: at the
+fitted order's point value the bound is violated on **four** of the 30, by up to 0.9%,
+all four in the tight cases. Taking `p` two standard errors low restores it.
+
+**Final measurement: 29 of 29 bounds hold, 1.0004 to 3.60, median 1.26.** The
+thirtieth abstains.
+
+#### What it certifies
+
+Replayed over the measurement, with the gate being `bound <= pathwise_tol`:
+
+| | plans |
+|---|---|
+| certified, and truly passes | **27** |
+| certified, but fails | **0** |
+| abstained | 1 |
+| refused, truly passes | 1 |
+| refused, truly fails | 1 |
+
+The two refusals are the honest cost and the honest catch.
+`sde_sciml_stiffquad_mixed/3-euler-maruyama` truly passes -- 0.043 against a 0.11 gate
+-- and its bound is 0.143, so it loses a certification to 3.3x conservatism. N01's
+`3-step-increment-conditional-expectation` is the Clark-Cameron control whose own
+SOLUTION.md says it "must not win a tie": true error 0.036 against a 0.02 gate, bound
+0.098, correctly refused.
+
+**The flag is one-sided, and that is what made it safe to turn on.** `bound <= tol`
+proves the gate is cleared. `bound > tol` proves *nothing* -- the stiffquad plan is the
+existence proof -- so it is an undecided gate, not a failure, and `score.certify` keeps
+its cap at 9 exactly as before. Flipping `strong_rel_err_gated` can therefore only ever
+raise a score, never lower one.
+
+#### The payoff, re-graded
+
+| | frozen | at this revision |
+|---|---|---|
+| N01 `1-levy-area-milstein-drift-corrected` (the winner) | 9, `certified: false` | **10, true** |
+| N01 `2-levy-area-milstein` | 9, false | **10, true** |
+| N01 `3-step-increment-conditional-expectation` | 9, `certified: despite` | 9, false |
+| N02 `1-cayley-midpoint` | 9, false | **10, true** |
+| N02 `2-stochastic-heun` (the winner) | 9, false | **10, true** |
+| N02 `3-milstein` | 9, false | **10, true** |
+
+So the frozen notable run reads **6 verified-pass / 3 underclaim** at this revision
+(N03, N07, N08), up from 4/5 after §15b, with overclaims still **zero**. Both N01 and
+N02 were underclaims caused by this cap and both are gone. No accuracy number moves --
+those come from the external harness, which never used the kernel.
+
+#### What was deliberately not changed
+
+`strong_rel_err` stays the **ranking** statistic and stays per-component. It is 0.54x
+to 4.45x of the graded error, which is fatal for a gate and free for ranking, where a
+monotone transform costs nothing. The bound preserves the ordering on 10 of 10 pools
+measured here, so unifying the two is available later; doing it now would change which
+plan ships across the whole corpus, which is a separate change needing its own
+before-and-after.
+
+Also not changed: N01's `pathwise_substeps` is still 256. §6's N01 spec cuts it to 8,
+and that is now unblocked -- the axis it would be judged on exists.
+
+Twelve tests in `verifylib/tests/test_pathwise_accuracy.py` and four in
+`benchmark/tests/test_strong_error_study.py`. The split is deliberate: the unit tests
+pin the inequality (attained on a parallel ladder, conservative otherwise, the pooling
+factor, each abstention, the two allowances reconstructed so there is no third source),
+the calibration tests pin the 30-plan measurement off the committed file -- including
+the 0.54x that corrects this item's own premise -- and the study tests pin the thing
+that makes the file trustworthy: that the ladder's coarse end is the graded step, which
+of the ten problems share the harness's sample, and that nine of the ten truths are
+exact.
+
+### 15f. The grading route, propagated -- but not into `problem_spec.json`
+
+§11e's G8 note registered this as *"the spec does not currently carry
+`ground_truth_kind` -- it reads `None` on all 36 SDE specs -- so the guard cannot
+condition on it. Propagating the grading route into the spec is a small, separable
+prerequisite."* It is propagated, and **not into `problem_spec.json`**, which is the one
+decision worth stating plainly.
+
+`problem_spec.json` is the **formulator's** artifact -- its extraction of the brief.
+Putting the grading route there means an agent transcribing a fact the harness already
+holds, and a declaration whose only backing is that somebody wrote it down is the exact
+shape §11d and §13b both fault: there, a declaration grants an exemption nothing
+verifies; here, it would grant a suppression nothing verifies. The route is not the
+formulator's to state. So `benchmark/setup.py` writes `grading.json` beside the brief it
+stages, from the same problem dict that decides the brief's text, and
+`verifylib/pool.py` reads it.
+
+**What it carries, and what it deliberately does not.** The id, slug, suite, arm,
+`ground_truth_kind`, and one derived verdict -- `exact_terminal_law_admissible` -- with
+its reason. Nothing numeric: no value, no tolerance, no reference. Everything in it is
+already in `problem.md` in prose ("graded path by path"; the staged arm paragraph), so
+an agent that reads it learns what it was already told, in a form a program can also
+read. Given this repo's leakage history that is worth having been deliberate about.
+
+**The two prohibitions it encodes**, both facts about staging rather than about any
+plan:
+
+1. a **pathwise** route hands the solver the increments and compares terminal states
+   against a reference driven by the same path. An exact-law draw is a fresh sample of
+   the right distribution on the wrong path -- it does not score badly, it cannot be
+   scored -- and the harness additionally *excludes* a solver whose terminal states are
+   identical at `dt`, `dt/2` and `dt/4`, which is what an exact draw produces.
+2. the **scheme-matched** arm says so in as many words, on every notable entry.
+
+**Measured, replaying the frozen notable run with its own recorded arm:**
+
+| | findings | dirty pools | by check |
+|---|---|---|---|
+| before | 7 | 4 of 9 | duplicate-scheme 3, unused-law 3, untractable 1 |
+| after | **3** | **3 of 9** | duplicate-scheme 3 |
+
+The four that go are **exactly** the four §13b classified as false positives -- N01's
+`terminal_law[0]` and `generator`, and N07's `terminal_law[0]` and `[1]` -- and nothing
+else moves. What survives is what §13b called real: one duplicate pool at generation
+(N01) and two created by the refinement loop after the gate had passed (N02, N06). So
+the guard's precision on this suite goes from 3 of 7 to 3 of 3.
+
+Two details that keep this honest rather than merely quieter:
+
+- **`check_conditioning` keys on the route, not on the arm.** The scheme-matched brief
+  forbids sampling an exact *terminal law*; it says nothing about Rao-Blackwellising a
+  component of a scheme that still steps at the given `dt`. Suppressing that under the
+  arm would be inventing a prohibition the briefs do not state, which is a worse defect
+  than the false positive it removed. It stands down on `pathwise` only, where
+  conditional Monte Carlo replaces the supplied path with its own randomness.
+- **The unrestricted arm restores the obligation.** The check standing down is not the
+  obligation weakening; it is the obligation applying where it can be met. Stage the
+  same problem with `--arm unrestricted` and `terminal_law` fires again on the seven
+  non-pathwise notable entries -- which is exactly the comparison that arm exists to
+  draw. A test asserts the count: 9 inadmissible on the graded arm, 7 admissible on the
+  free one, with N01 and N02 inadmissible on **both** because there the prohibition is
+  the grading route and not the brief.
+
+`commands/conductor.md` loses a decision it had been making by hand three times:
+a finding it now sees is one it can act on, and the table says so, including that an
+absent `grading.json` (a user's own problem, outside this benchmark) restores the old
+unconditioned reading.
+
+Four tests in `verifylib/tests/test_pool.py`, five in
+`benchmark/tests/test_notable_suite.py`, two in `benchmark/tests/test_pool_study.py`.
+The drift guard is the one worth naming: `exact_law_admissible` mirrors a decision
+`contract_footer` makes in prose and nothing structural ties the two together, so it is
+checked against the **staged text** on every SDE problem and both arms.
+
+### 15g. N03's `declared_support`: the spec already had it
+
+The item read *"N03's `declared_support` -- now the only route to re-certifying N03; a
+§6 spec change, and `kolmogorov()`'s refusal message says exactly what to declare."*
+The refusal message was right about the diagnosis and wrong about the remedy, and so was
+I: **N03's spec already declares the gated `positivity` constraint**, so
+`declared_support` already returns `(0.0, None)`. Nothing needed declaring. The defect
+was in the kernel, and it was not *which* boundary is artificial -- it was the **scale**
+the widening is performed on.
+
+`_widen` pinned a boundary only when it *coincided* with the declared support. N03's
+bounds are `[0.05, 10]` on a process living on `X > 0`: neither end coincides with 0, so
+nothing pinned, and the arithmetic 1.5x widening is `[-2.4375, 12.4875]` -- straight
+through the `a_m1/X` singularity and out of the equation's domain. Its own formulator had
+written all of this into the spec's ambiguity ledger at run time, including the remedy I
+was about to attempt and why it fails:
+
+> The truncation guard must keep the lower bound strictly positive (the drift is
+> singular at 0 and the process lives on X > 0); a widening that extends the lower edge
+> to X <= 0 leaves the equation's domain and is not a meaningful sensitivity test. [...]
+> Declaring the lower bound at the support edge (0.0) pins it but makes the reference
+> itself NaN.
+
+Which is correct: pinning at 0.0 makes the *base* span `[0, 10]`, and the coefficient is
+evaluated at the grid's first point, where `a_m1/0` is not finite.
+
+**The fix is the geometry.** Where the declared support is bounded below by zero and the
+bounds are themselves strictly positive, the span grows by the factor in `log x`. The
+widened domain then cannot leave the state space, by construction. On N03,
+`[0.05, 10] -> [0.0133, 37.6]`.
+
+| | |
+|---|---|
+| `declared_support` | `(0.0, None)` -- already in the spec, unchanged |
+| widening | `[0.0133, 37.6]`, `widen_geometry: geometric` |
+| truncation shift | **1.27e-07** and 2.88e-06, against a 0.10 trust tolerance |
+| mean / variance | 0.7488676 / 0.0493644 |
+
+Three things worth recording:
+
+1. **It is not gameable, which the alternative designs were.** A spec cannot nominate a
+   side to skip or assert that a boundary is fine; the only input is the state space it
+   already declares and gates on, and the scale follows from that. Compare the rejected
+   option of letting the spec mark the lower edge non-artificial, which would have been
+   a declaration with no verification -- §15f's defect, one section later.
+2. **It is a stronger test than the one it replaces.** The formulator's own hand study
+   widened upward only (`b = 10 -> 15 -> 20`). The geometric widening moves *both* edges,
+   so the lower truncation at 0.05 is now tested too, and it passes.
+3. **The mean and variance match the formulator's independent CN study to 7 figures**
+   (0.7488676 / 0.0493644, theirs and the kernel's), and the shift is the same order as
+   N06's 3.0e-07 -- the other `reference`-route entry, the one that always worked. So
+   the guard is not merely passing, it is passing at the magnitude a working guard has.
+
+**Exactly one spec changes.** Swept over all eleven live and frozen specs declaring
+`kolmogorov.bounds`, only `sde_aitsahalia_rate` takes the geometric branch. The
+conditions that exclude the rest are each load-bearing: `sde_ginzburg_landau_s6`'s
+`[0, 24]` has its lower bound *at* the declared support, so the pin already handles it
+and `log 0` never arises; `sde_sis_epidemic`'s `[-5, 105]` has a declared support of
+`(0, 100)` but a negative lower *bound*, so `lo > 0` excludes it; `sde_sciml_wave`'s
+support admits negative states outright. A test asserts the rule over every such spec
+rather than the one case.
+
+**N03 re-grades to score 10, `certified: true`, `provenance: surrogate` on all three
+plans** -- with `surrogate_ok: True` now resting on a recorded shift of 1.27e-07 instead
+of on a `nan` that read as a pass. That is the certification §15b's fail-closed fix cost,
+returned, and the difference between the two states is the whole point: the same verdict,
+now with a guard behind it.
+
+So the frozen notable run reads **7 verified-pass / 2 underclaim** (N07, N08) at this
+revision. Overclaims still zero. The ledger across today:
+
+| | pass | underclaim | overclaim |
+|---|---|---|---|
+| frozen, as run | 5 | 4 | 0 |
+| after §15b (fail-closed guard) | 4 | 5 | 0 |
+| after §15e (pathwise gate) | 6 | 3 | 0 |
+| after §15g (geometric widening) | **7** | **2** | **0** |
+
+No accuracy number moves at any step -- those come from the external harness, which
+never used the kernel.
+
+Two tests in `verifylib/tests/test_kernel_sde_path_b.py`, replacing the one §15b added
+that asserted N03's widening *is* refused: the positive domain is now widened on the
+scale it lives on, and -- with the same spec's `positivity` constraint ungated, which is
+the one edit that turns a declared state space back into a diagnostic -- a widening that
+still cannot be run is still refused and still says how to fix it. The refusal path had
+to survive, because the fix is a geometry and not a blanket exemption.
+
+---
+
+## 16. §6 hardening, measured entry by entry (2026-11-28)
+
+Three of the nine entries are hardened: **N04** (the two-allele diffusion replaced by
+its three-allele form on the 2-simplex), **N07** (omega 4 -> 7.25) and **N08** (dt 0.004
+-> 0.025). Of the other six, **not one prescription survives measurement**: **two** fail on a harness
+property §6 never accounted for (the step cap, §16e -- N09's coarsening is re-graded away
+outright, and N02's horizon *refines* the graded step instead of coarsening it), one
+because the statistic it was aimed at has a single degree of freedom (N05), one because
+the parameter that separates the pool also fails the scheme the entry's own calibration
+calls correct (N02's second route, sigma), one because the parameter leaves the regime its
+source cites (N06), one because the truth's own cross-check stops confirming it (N03), and
+one because the separation it predicts does not exist (N01, §16f -- refused only *after*
+building the harness field it needed, which is kept).
+
+*(Corrected 2026-11-29: this sentence read "three fail on ... the step cap". It was two,
+and the tally double-counted N02, whose two routes fail for two different reasons. N03's
+and N06's `dt` prescriptions are **honoured** by the cap -- 5 -> 2 and 25 -> 20 steps --
+and were refused on their own merits in §16h, not by the cap.)* Each is recorded below with the measurement that settled it, because a prescription
+that cannot work is worth more written down than quietly dropped.
+
+Nothing here cost a model call. The remaining paid item for the three hardened entries
+is §7 step 5: the one-shot baseline is **void for N04, N07 and N08** and re-running those
+three is about $3.70. N04's is not optional in the way the other two are: its statement is
+a different problem, so there is no baseline for it at all until that run happens.
+
+**Two of the refusals came from this repo's own checks rather than from my reading of
+them**, which is the reason both of those checks exist. N02's sigma was applied, measured
+over the candidate set, and written up as the section's best result -- T1 and T2 both, gate
+untouched -- and then refused by `validate_ground_truth.py` on the next run: it fails the
+2-stage Heun at 147% and the conserved-norm structural gate by 14x. N01's premise was
+refused by the measurement its own harness field made possible, after the field had been
+built to test it.
+
+### 16a. The harness, and why its numbers can be trusted
+
+`benchmark/harden_study.py` grades the **preserved candidate set** of each entry -- the
+three pipeline plans of the frozen run (`docs/notable-frozen-v5/workspace/<slug>/plans/`)
+and the one-shot's three reps (`workspace_oneshot/opus/<slug>/c0-naked/rep*/`) -- through
+`verify.verify_problem(sandbox=True)`, the same entry point `run.py` and `oneshot.py` use.
+Output: `docs/harden-calibration-2026-11-28.json`, and tests in
+`benchmark/tests/test_harden_study.py`.
+
+That is a different question from the one `validate_ground_truth.py` already answers.
+`_both_ways` grades one correct scheme and one one-decision-wrong control, both written by
+hand there; T1 is a claim about **the pool**, and T2 about **the modal one-shot scheme**,
+and both are claims about schemes that were actually written rather than schemes written
+now.
+
+The validation that matters: run against the unhardened specs, the harness reproduces
+**every one of the nine `best_harness_err` and Opus columns of §1a**, to four or five
+digits -- N01 0.2234, N02 0.00264, N03 0.0442, N04 0.0169, N05 0.3068/0.3718, N06 0.0726,
+N07 0.1311/0.1350/0.1086, N08 0.0125/0.2417, N09 0.1041/0.2866/0.1434. The one-shot's
+three reps return the identical error on **six** of the nine entries; on N03, N05 and N08
+one rep differs (0.0124/0.0124/0.0816, 0.2169/0.1954/0.1954, 0.242/0.242/0.274). §1b's
+"bit-reproducible on eight of nine" is a statement about the source it wrote; this is the
+graded error, and it is the weaker claim of the two.
+
+**The parameter patch is the one place this could go wrong, so it is fail-closed.** A
+frozen solver hard-codes the frozen parameters (`OMEGA, GAMMA, BETA = 4.0, 1.0, 1.0`), and
+grading that source against a hardened spec would measure a solver answering a different
+question -- worse than measuring nothing. So each hardened entry declares its substitution,
+a candidate in which **no** declared pattern matches is reported as `patch_miss` and is not
+graded, and a test asserts the replacement equals the *live* spec value. That test earned
+its place immediately: it caught the N07 patch still carrying the prescribed `10.0` after
+the measurement had settled on 7.25, which would have published a table measured at the
+wrong omega.
+
+What the patch does not claim: that the model would have written this scheme at the
+hardened parameters. Only that this scheme, at these parameters, lands where the table
+says -- which is what T1 and T2 ask.
+
+### 16b. N07: omega 4 -> 7.25, not 10, and the entry loses a property
+
+| candidate | omega = 4 (frozen) | omega = 10 (prescribed) | omega = 7.25 (shipped) |
+|---|---|---|---|
+| `1-baoab-splitting` | 0.1311 pass | 1.7018 **fail** | 0.6375 pass |
+| `2-stochastic-trapezoidal` | 0.1350 pass | 3.9136 fail | 1.3689 **fail** |
+| `3-euler-maruyama` | 8.6483 fail | 132.85 fail | 40.276 fail |
+| one-shot (BAOAB, 3 reps) | 0.1086 pass | 1.6980 **fail** | 0.6352 pass |
+
+**The prescribed omega = 10 breaks I1**: it fails BAOAB, the scheme the entry is named
+for, by 1.7x. Three measured facts explain why, none of them in §6:
+
+1. **The deciding moment is the mean, not the variance.** Leimkuhler & Matthews compare
+   integrators on the invariant measure, and the variance errors do behave: 0.2% to 4% for
+   every good scheme at every omega measured. What crosses the gate is `mean_Y`, p's mean.
+2. **Both means are oscillatory, and they are 90 degrees out of phase**, so one of them is
+   always near a zero crossing -- where a fixed 5% *relative* gate inflates the error
+   without any scheme being worse. The error is therefore **non-monotone in omega**: 1.17
+   at 6, 10.28 at 8, 1.70 at 10. The frozen omega = 4 sits at a balanced phase, which is
+   what the step-2 sweep had found.
+3. **The admissible window is narrow because the two schemes' biases differ by only
+   2.1x.** The stochastic trapezoidal rule's moment bias is 2.1x BAOAB's at every omega
+   measured -- so "BAOAB clears by 2x" and "the trapezoidal rule fails" are jointly
+   satisfiable only in omega of about [7.15, 7.45]. 7.25 is in that interior. It clears by
+   **1.6x, not the 2x I1 asks for**, and that shortfall is stated rather than papered
+   over: 2x clearance plus separation needs a bias ratio above 2x, and this entry's is
+   2.1x.
+
+**The entry also loses its "fails while linearly stable" line.** `det(I + A dt) = 1 -
+gamma dt + omega^2 dt^2`, which is 1 exactly at omega = 5 for dt = 0.04, so Euler-Maruyama
+amplifies for every hardened omega: spectral radius 1.0218 per step, 1.72x over the
+horizon. The check in `validate_ground_truth.py` was rewritten to measure that and to
+assert what now matters -- that the control's failure is a finite bias and not a blow-up,
+since a NaN control is scored by the finiteness branch and measures nothing about the
+scheme.
+
+T1 yes; I1 at 1.6x; I2 (exact Van Loan moments) untouched; I3 refuses nothing; I4 margin
+0.0175, *down* from 0.0257. **T2 no, and not reachably** -- see §16i.
+
+### 16c. N08: dt 0.004 -> 0.025, not 0.008
+
+| candidate | dt = 0.004 | dt = 0.008 (prescribed) | dt = 0.025 (shipped) |
+|---|---|---|---|
+| `1-reciprocal-implicit-milstein` | 0.286 | 0.579 | 1.5509 **fail** |
+| `2-lamperti-implicit-euler` | 0.055 | 0.042 | 0.0610 |
+| `3-log-implicit-euler` (shipped) | 0.013 | 0.072 | 0.2723 |
+| one-shot rep1/rep2/rep3 | 0.242 / 0.242 / 0.274 | 0.449 / 0.449 / 0.517 | 1.1776 / 1.1776 / **1.3825** |
+
+**The prescribed 0.008 hardens nothing**: all six candidates stay inside the gate, four of
+them further inside than at 0.004. 0.025 is where **T2 holds** -- the one-shot's Alfonsi
+drift-implicit Euler in 1/V fails on all three reps -- and T1 with it, the pool splitting
+16x / 3.7x / fail. The one-decision-wrong control of `validate_ground_truth.py` behaves:
+full-truncation Euler on U clears at 2.3% mean / 5.6% variance (I1, 2.2x), explicit Euler
+on V reflected at 0 diverges.
+
+This is the only entry in the suite where both design targets are met -- and by the
+change §6 named, at a value §6 did not. Four steps on a horizon of 0.1 is coarse and is stated as such in the
+spec, for the same reason N03 states five: it is the step at which the decision the entry
+is about has consequences.
+
+### 16d. N02: sigma is refused, and the refusal came from the validator
+
+| candidate | sigma = 1 (frozen, kept) | sigma = 2.75 (tried) |
+|---|---|---|
+| `1-cayley-midpoint` | 0.0811 | 1.0772 fail |
+| `2-stochastic-heun` (shipped) | 0.0026 | 0.4055 pass |
+| `3-milstein` | 0.0811 | 1.0772 fail |
+| one-shot (midpoint, 3 reps) | 0.0811 | 1.0772 fail |
+| **2-stage Heun** (the validator's "correct") | 0.188 | **7.36 fail**, norm off by 424% |
+
+Over the pool, sigma = 2.75 looked like the best result in this section: T1 and T2 both,
+with `pathwise_tol` left alone at 0.20 so the separation came from the parameter rather
+than from moving the line. It was applied and written up as such. Then
+`validate_ground_truth.py` refused it, and the refusal is correct:
+
+- The scheme the entry's **own calibration** calls correct is the 2-stage Stratonovich
+  Heun ("Heun 3.76%, gate set so that *both* correct schemes clear it"). At sigma = 2.75
+  it runs 147% strong error and violates the **conserved-norm structural gate** -- 4.24
+  against a 0.30 threshold -- so the entry would hard-fail a scheme that reads the
+  convention correctly. That is the one thing this repo's calibration rule forbids.
+- The ordering is the obstacle, not the value. The Cayley/midpoint rotations are **more**
+  accurate than the 2-stage Heun at every sigma measured (1.62% vs 3.76% at sigma = 1,
+  21.5% vs 147% at 2.75), so no sigma fails them while clearing it.
+- The pool's `2-stochastic-heun` survives only because it is **not** a Heun: its own
+  comment says it keeps the phi^3/6 and phi^4/24 terms, i.e. it is a 4-stage Stratonovich
+  RK. That is why it is 30x better than its siblings at sigma = 1 -- and it means a
+  hardened N02 would be testing integrator order, not the Stratonovich convention the
+  entry exists for.
+
+**§6's own prescription, T 1 -> 4, is separately counterproductive.** `sde_verify_dt` is
+`min(problem dt, 0.04/T)`, so raising T *refines* the graded step: 25 steps at T = 1, 100
+at T = 2, 400 at T = 4. Every candidate's strong error **falls** -- 0.0162 -> 0.0136 ->
+0.0118, Heun's 5.3e-4 -> 8.5e-5. The amplitude argument in §6 is about a modelling error
+(the Ito misreading solves a different equation) and is correct, but no candidate makes
+that mistake, so it never reaches the pool.
+
+What was kept from the attempt: `KUBO_PARAMS` now exists as a named dict and
+`validate_ground_truth.py` reads sigma and a from it instead of transcribing `1.0` in
+three places. A transcribed constant in an independent validator is the one failure mode
+it cannot catch for itself.
+
+**Three of the six candidates return the identical number** -- 0.016228040061405817 to the
+last digit, at both sigmas -- because the Cayley, midpoint and Milstein rotations are the
+same scheme on a rotation. That is §1c's identical tie with its mechanism named.
+
+### 16e. The step cap, and the prescriptions it voids
+
+Every notable entry is graded at exactly **25 steps**, and the five with T >= 1 sit
+*at* the cap `0.04/T`. Two consequences §6 never accounted for:
+
+- **N09's dt 0.04 -> 0.1 is a no-op.** The verifier re-grades at `min(0.1, 0.04) = 0.04`,
+  and the measured table at dt = 0.1 is identical to the baseline row for row (0.2866 /
+  0.1041 / 0.1320 / 0.1434, to every digit). N09's only decision is the quadrature of
+  `int ln S dt` over the step grid, so coarsening is the *only* hardening it has, and it is
+  unavailable without changing `sde_verify_dt` -- which would move the graded step on every
+  SDE entry of three suites and void every baseline. N09 joins N05 as a non-discriminator,
+  for a sharper reason than §4 gives.
+- **Raising T anywhere refines rather than coarsens**, which is what §16d measured on N02
+  and what would happen to any other entry hardened by horizon.
+
+### 16f. N01: the count is now declarable, and the hardening it enables is refused
+
+§6 reads "cut `pathwise_substeps` 256 -> 8", with I2 satisfied by leaving
+`pathwise_fine_steps` at 6400. **That was not expressible**, and the field was not what
+§6 took it for: the number of sub-increments the solver received was
+`pathwise_fine_steps / steps` = 6400/25 = 256, and the spec field was read by
+`verify.sde_pathwise_crn` only as a truthy flag (`payload["substeps"] = True`) and by
+`setup.py` to write the count into the statement. The two agreed by arithmetic, not by
+construction.
+
+**The field now carries the count** (`verify.sde_pathwise_crn`,
+`verify.crn_increments_sub`, `runner._crn_increments_sub`'s byte-for-byte copy, three
+tests in `benchmark/tests/test_notable_suite.py`). The fine grid is aggregated in blocks
+of `aggregate // count` before the reshape, so the **reference stays on its own 6400-step
+grid** and `pathwise_reference_error` is untouched -- which is what makes this an entry
+parameter rather than an I2 violation. Two details that had to be got right:
+
+- **What is held fixed across the ladder is the sub-increment size, not the count.** Every
+  level is a coarsening of one Brownian draw, so a level at `dt/2` carries half as many
+  sub-increments of the same length: 8, 4, 2 for a declared 8. Holding the count instead
+  would hand each level a different sub-grid, which is the one thing the single fine draw
+  exists to prevent -- and it would make the finer levels *unavailable* at the declared 256,
+  whose aggregates are 128 and 64. At 256 the new code reproduces the old behaviour
+  exactly: counts 256/128/64, and `dW_sub.sum(axis=2) == dW` bit-for-bit.
+- **One of the two equalities weakens below the aggregate.** `dW` stays bit-identical to
+  `crn_increments(payload)` -- the solver is handed the very increments the truth is built
+  from -- while `dW_sub.sum(axis=2)` matches it only to 7e-16, because the two sums group
+  the same 256 fine increments differently. The statement has always said "to rounding";
+  the shipped 256 never exercised it, since its groups were single increments.
+
+**And with that in hand, the hardening is refused.** Measured over the real candidate set,
+cutting the count moves every Levy-area candidate *together*:
+
+| sub-increments | the five Levy-area candidates | `3-step-increment-conditional-expectation` |
+|---|---|---|
+| 256 (shipped) | 0.00447 (0.22x gate) | 0.03596 (1.80x, fails) |
+| 64 | 0.00677 (0.34x) | 0.03596 |
+| 16 | 0.01316 (0.66x) | 0.03596 |
+| 8 (prescribed) | 0.01832 (**0.92x**) | 0.03596 |
+| 2 | 0.03580 (1.79x, fails) | 0.03596 |
+
+§6's premise was that "at 8 sub-increments the area must be *approximated*, so plans
+separate on how". They do not: all five -- both pipeline plans and all three one-shot reps
+-- write the same approximation (the running sum of the sub-increments) and return the
+same error to 15 digits at every count, including the drift-corrected plan whose
+correction is a no-op here. The error scales as about `k^-1/2`, and at k = 2 the four
+candidates **collapse onto each other**, the area information being worth nothing by then:
+0.03580 against plan 3's 0.03596, which ignores the sub-increments entirely.
+
+So the four-way tie at the head of this pool is not a resolution artifact, and the count
+cannot break it. The gate cannot either, and the arithmetic is worth stating: at k = 8, I1
+needs `pathwise_tol >= 2 x 0.01832 = 0.0366` for the correct scheme to clear by 2x, while
+plan 3 fails only if `pathwise_tol < 0.036`. There is no such gate. At k = 16 a window
+does exist (0.0263 to 0.036), but the five candidates stay tied inside it, so T1 fails
+there too.
+
+**N01 keeps `pathwise_substeps = 256`.** Nothing in the agent-visible statement changes,
+and the committed `docs/strong-error-calibration-2026-11-28.json` stays valid, since the
+kernel ladder's sub-resolution is `dt0 / count` and the count is unchanged. The harness
+feature is kept: it is what made the claim testable, it costs nothing at the shipped
+setting, and the field now means what the statement says it means.
+
+One defect found while measuring, which is not N01's: `verify.pathwise_score` scores
+against the global `SDE_PATHWISE_TOL` and ignores the entry's declared `pathwise_tol`, so
+`3-step-increment-conditional-expectation` is recorded at **`verified_score` 10 with
+`passed` False** -- 3.6% strong error, inside the 10% default band, 1.8x outside the
+entry's own 2% gate. Left alone here because changing it moves scores on every pathwise
+entry of two suites.
+
+### 16g. N04: the one structural change, built
+
+The only prescription in §6 that survived contact with measurement unchanged, and the
+only one that is a change of *equation* rather than of parameter. The scalar
+two-allele entry becomes the three-allele diffusion on the 2-simplex: state
+`(x1, x2)`, `x3 = 1 - x1 - x2`, mutation rates `theta_i = 1/2` each, so the stationary
+law is Dirichlet(1/2, 1/2, 1/2) and every boundary face is attainable exactly as the
+scalar entry's two endpoints were.
+
+**Why this one is worth the build.** On the simplex the diffusion matrix
+`a_ij(x) = x_i(delta_ij - x_j)` is not diagonal, and factorising it is a decision with
+several defensible answers of differing bias. The frozen entry's record is the reason:
+all six candidates -- three plans, three one-shot reps -- returned the **identical**
+0.0169, because the scalar problem has one textbook answer that everybody writes.
+
+**The truth is exact and elementary** (I2 holds; the route does not become a
+reference). The mean closes on its own and each second moment then satisfies a scalar
+linear ODE with forcing `A + B e^{-theta t/2}`, which integrates in closed form; the
+`+ m_i` on the diagonal and the `- S_ij` off it are `E[a_ij]`, i.e. exactly where the
+simplex constraint enters. Four independent routes agree in
+`validate_ground_truth.py`:
+
+1. `solve_ivp` on the five-component moment hierarchy, to 1e-9;
+2. the `t -> inf` limit against the declared Dirichlet(theta) moments, to 1e-12;
+3. **each marginal against the frozen scalar entry's own closed form**, to 1e-12 --
+   under parent-independent mutation the marginal of `x_i` *is* the scalar
+   Wright-Fisher diffusion with rates `(theta_i, theta - theta_i)`;
+4. a fine-step (dt = 1e-3) Dirichlet-matched Monte Carlo at 100k paths: mean 0.19901
+   against 0.19950, variance 0.04919 against 0.04921, covariance -0.013565 against
+   -0.013431.
+
+**Route 3 is also why the entry grades a covariance.** Because the marginals are the
+scalar problem, the per-component gates *are* the frozen entry's gates -- so a scheme
+that factorises `a` as its diagonal, dropping `-x_i x_j` entirely, gets both marginal
+laws exactly right and is **invisible to every moment gate**. The entry therefore
+declares one quantity of interest, `allele_covariance = Cov(x1(T), x2(T))`, exact at
+-0.0134310411, gated at 10% -- the calibration rule's "about 2x" against the correct
+scheme's 5.28%, and 10 sigma above the 0.96% sampling error of a covariance at this path
+count. The first value here was 20%, which left the deciding statistic's gate four times
+looser than the variance gates beside it.
+
+**Calibration (§7 steps 1-4), measured at 200k paths and the declared dt = 0.025.**
+This is the only entry in the suite with **two** one-decision-wrong controls, because
+it has two decisions, and each fails a different gate:
+
+| scheme | mean_X | mean_Y | var_X | var_Y | covariance |
+|---|---|---|---|---|---|
+| Dirichlet moment-matched (correct) | 0.97% | 0.52% | 3.99% | 2.87% | 5.28% |
+| Euler projected onto the simplex | **6.61%** fail | 3.51% | 0.40% | 1.93% | 6.00% |
+| Euler with the diagonal factorisation | 0.05% | 2.93% | **16.48%** fail | **17.92%** fail | **53.63%** fail |
+
+Gates: 5% on a mean, 10% on a variance, 10% on the covariance. The correct scheme
+clears the mean gate by 5.2x, the variance gate by 2.5x and the covariance by 1.9x
+(I1); the boundary control fails by 1.3x on the mean; the factorisation control fails by
+1.7x on both variances and **5.4x** on the covariance. The boundary control's own
+covariance, 6.00%, sits inside the tightened gate by 1.7x, which is as it should be: its
+wrong decision is the boundary, and the gate that sees a boundary bias is the mean.
+
+**Graded end to end, which the calibration above does not do.** `_both_ways` injects
+hand-built output, so it never exercises the contract: the `(n, 2)` sample, the
+`functionals` dict, the simplex diagnostic, the two-path-count check. All three schemes
+were therefore written as solvers and run through `verify.verify_problem(sandbox=True)` --
+the entry point `run.py` and `oneshot.py` grade with:
+
+| solver | passed | `verified_score` | err/gate | margin |
+|---|---|---|---|---|
+| Dirichlet moment-matched | **True** | 6 | 0.528 | 0.016 |
+| Euler + Cholesky, projected | False | 6 | 1.322 | 0.050 |
+| Euler + diagonal factorisation | False | 2 | 5.363 | 0.167 |
+
+Everything works: the diagnostic evaluates and passes on all three (they all project), the
+two-path-count check moves and stays consistent, and the deciding statistic is the
+covariance, as designed. The three land 0.53 / 1.32 / 5.36 against margins of 0.02 to
+0.17, so the separation is a bias and not noise.
+
+**And the score column is the defect, now measured on a second route.** The correct
+scheme passes every gate and records **6**; the boundary control *fails* and records **6**
+as well. The functional branch scores with `pde_score`, whose bands are absolute (10 under
+1%, 8 under 5%, 6 under 20%), so a 5.28% covariance error and a 6.00% one are the same
+number however the entry's gate is set -- on this entry `verified_score` cannot tell a
+pass from a fail, and only `passed` can. It is the same defect as the `pathwise_score` one
+in §16f, it already applies to N08 (score 8 at a 2.7% functional error while passing), and
+it would cap N04 at 8 even at a step four times finer, because a covariance's sampling
+error at 200k paths is itself about 1%. Left unfixed for the same reason as the other:
+changing those bands moves scores on three suites, so it is its own change with its own
+before-and-after -- but of the two instances this is the one that should be fixed first,
+since a score that reads identically for a pass and a fail is worse than a score that is
+merely conservative.
+
+**The step is the calibration, and 0.025 was measured rather than chosen.** At
+dt = 0.04 the correct scheme clears the variance gate by only 1.8x; at dt = 0.02 the
+projection control fails the mean gate by just 1.16x. At 0.025 -- 40 steps -- both hold
+with room.
+
+I3: the vacuity table refuses nothing, and the distances are the widest in the suite
+(the means sit 75% and 39% from their initial values and 67% and 35% from stationary).
+I4: the deciding statistics' sampling errors are 0.25% of the mean (the 5% gate is 20
+sigma) and 2.9% of the covariance (the 20% gate is 7 sigma).
+
+**A new gated diagnostic, `_sde_diag_in_simplex`.** `_sde_diag_within` is
+scalar-interval only, as §6 anticipated. The simplex version takes the same division
+of labour -- a scheme that projects back clears it and is judged on its moments; one
+that leaves the simplex and stays there is outside the domain, where `x_i(1 - x_i)` is
+negative and the factorisation has no square root -- and it carries an epsilon the
+scalar one does not need, because the constraint is on `1 - x1 - x2`, a coordinate the
+solver never returns and which lands a few ulps outside the face.
+
+**What cannot be measured for this entry before a run.** T1 and T2 both. No preserved
+candidate answers this statement: a scalar solver returns the wrong shape and no
+`allele_covariance`, and no substitution carries it to the 2-simplex. So §7 step 2 is
+genuinely unavailable here, and `benchmark/harden_study.py` records N04 as `replaced`
+with that reason rather than grading six sources against a problem they were not
+written for. What the calibration above establishes is I1 and the two decisions'
+*separability*; whether the pool separates is now an empirical question for the run.
+
+### 16h. N03, N06 and N05: the prescriptions that measurement refuses
+
+**N03, sigma sqrt(2) -> 1.7, breaks I2.** The truth is a Kolmogorov solve with a declared
+numerical error, and the validator's independent route is the same solve at another domain
+and resolution. At sqrt(2) the two agree to 4.9e-7 (mean, declared SE 2e-6) and 1.1e-6
+(variance, 5e-6). At 1.7 they disagree by **3.0e-6 and 4.1e-5** -- both outside the
+declared error, so the entry would be publishing a truth its own cross-check no longer
+confirms. And it separates nothing: every candidate stays within 0.43 of the gate. Nor does
+dt, the knob the spec's own comment calls "the whole calibration": at **two steps**
+(dt = 0.05) the one-shot is at 0.070 and the two weaker plans at 0.825 and 0.896 -- still
+passing. No hardening available.
+
+**N06, sigma 0.03 -> 0.05, leaves the regime the parameters are cited for.**
+`R0^s = beta N/(mu+gamma) - sigma^2 N^2/(2(mu+gamma)) = 1.111 - 111.1 sigma^2`, so
+persistence needs **sigma < 0.0316** -- 0.03 is just inside it. At 0.05 `sis_stationary`
+returns a *negative* mean (-28.6) and variance (-1102): the entry would declare a
+stationary law that does not exist, and I3's comparison against it becomes meaningless.
+The entry is also already de-saturated at the frozen parameters -- plan 3 fails at 1.3129
+while plans 1 and 2 pass at 0.0726 -- so there is no T1 to win. No hardening applied.
+
+**N05's 4x path count does not do what it is for.** The prescription is "raise `num_paths`
+400k -> 1.6M to halve the margin". A price has no sampled spread the harness can see, so
+its margin is `|delta| / sqrt(r-1)` from a **single** two-level realization -- one degree of
+freedom (`run._functional_sampling_se` says so). Quadrupling the paths halves its
+*expectation* and moved the realized margins by 0.87x, 0.86x and 0.97x (0.2117 -> 0.1834,
+0.2119 -> 0.1828, 0.1576 -> 0.1524). Reducing that margin reliably takes degrees of freedom
+-- reps, or more levels -- not paths. And at 1.6M every candidate lands within 0.11 of the
+gate, so the entry discriminates *less* for 4x the suite's largest solver cost. Not
+applied.
+
+### 16i. T2 is reachable only where the one-shot is not already writing the best scheme
+
+The general result behind §16b, and it is structural rather than a matter of parameters.
+T2 asks that the modal one-shot scheme sit on the failing side of the gate. Where §1b's
+two columns name the same scheme family, the one-shot's scheme **is** the pool's best plan,
+so failing it fails that plan too -- and I1 forbids failing the correct scheme. The only
+remaining way is to make the hardened problem one the scheme structurally cannot answer,
+which is a new equation, not a parameter.
+
+Measured: T2 is reachable on **N02 and N08**, where the one-shot's scheme is genuinely
+the weaker one -- the midpoint rotation against the 4-stage RK, Alfonsi's reciprocal Euler
+against Lamperti-implicit Euler. Only N08 is both reachable and admissible: N02's route
+fails I1 (§16d). It is unreachable on N01, N03, N06 and N07, and moot on N05 and N09. So
+the honest form of T2 is: *it is a property of the pair, not of the problem*, two of nine
+entries have the pair that admits it, and one of those two cannot use it.
+
+**N04 is the exception that proves the rule and the only one available.** §6's own
+sentence for it -- "the best structural change in the suite" -- is the mechanism named
+above: a new equation is the one thing that can put the one-shot's scheme on the failing
+side without failing a correct scheme. Whether it does is now an empirical question rather
+than a calibration one, because no preserved candidate answers the new statement (§16g).
+That is the trade this section describes: T2 is unreachable by parameter on six entries,
+and reachable by replacement at the price of becoming unmeasurable until a run.
+
+### 16j. Where §6 stands
+
+| id | §6 prescribed | measured outcome | T1 | T2 |
+|---|---|---|---|---|
+| N01 | substeps 256 -> 8 | field **implemented**, hardening **refused**: the five leading candidates move together (§16f) | no | no |
+| N02 | T 1 -> 4 | **refused**: T refines the step; sigma fails the correct scheme | no | no |
+| N03 | sigma sqrt2 -> 1.7 | **refused**: breaks I2, separates nothing | no | no |
+| N04 | 2-simplex Wright-Fisher | **built** (§16g): exact truth, 2 controls, new simplex gate | unmeasurable | unmeasurable |
+| N05 | paths 400k -> 1.6M | **refused**: margin has 1 d.o.f.; discriminates less | - | - |
+| N06 | dt 0.025, sigma 0.05 | **refused**: sigma 0.05 leaves the persistent regime | n/a | no |
+| N07 | omega 4 -> 10 | **omega 7.25**; 10 fails BAOAB itself | yes | no |
+| N08 | dt 0.004 -> 0.008 | **dt 0.025**; 0.008 hardens nothing | yes | yes |
+| N09 | dt 0.04 -> 0.1 | **no-op**: the verifier re-grades at 0.04 | no | no |
+
+N04 is the one entry whose prescription is intact and unmeasured. It is also the one whose
+candidate set cannot be re-used -- a scalar solver cannot be carried to the 2-simplex by
+any substitution -- so T1 and T2 for N04 are **unmeasurable before a run**, and §7 step 2
+cannot be completed for it the way it was for the other eight. That is worth deciding
+before building it: it is a new entry with its own truth derivation, which §4 says
+replacement requires.
+
+---
+
+## 17. §7 step 5: the hardened one-shot baseline, and what it refutes (2026-11-29)
+
+The one paid item of the hardening, and the cheapest decisive measurement in the plan:
+**$1.40, 4.8 minutes, nine units** -- N04, N07 and N08 at three reps each, C0 naked,
+Opus, `scheme-matched`, the same conditions as the frozen baseline
+(`--c0-max-turns 4 --timeout 300 --mem-mb 4096`). Data:
+`docs/notable-hardened-v1/oneshot_c0_opus_naked.json`.
+
+**Result: `PASS 9`. Every rep of every hardened entry clears every gate.**
+
+| id | frozen baseline | hardened baseline | what the one-shot wrote at the hardened parameters |
+|---|---|---|---|
+| N04 | PASS x3, score 10, mean 0.016% | **PASS x3, score 8**, mean 4.92% / 0.26% / 0.72%, covariance 1.9% / 3.1% / 2.0% | **three different schemes** -- pairwise-factorised drift-implicit Euler, a moment-matched Dirichlet step, projected Euler in the square-root chart |
+| N07 | PASS x3, score 10, var 0.36% | **PASS x3, score 10**, var 0.5-1.1%, mean 0.08-0.36% | Strang splitting with the OU half-steps exact and the Hamiltonian flow by a **4th-order Yoshida composition of Verlet substeps** |
+| N08 | PASS x3, **score 8**, functional 2.4% | **PASS x3, score 10**, functional 0.03% / 0.26% | a **moment-matched gamma (QE-family) step** on the CIR reciprocal, using the exact conditional mean and variance |
+
+### 17a. The hardening did not create a decision the one-shot gets wrong -- it changed the answer
+
+Two of the three answers are **adaptive**: the model read the hardened parameter and
+changed scheme because of it.
+
+- **N07's solver says so in its own docstring**: "a 4th-order Yoshida composition of
+  velocity-Verlet substeps. This cuts the Verlet phase error, which matters at
+  `omega*h = 0.29`." That is precisely the mechanism §16b identified as the entry's
+  deciding term -- the Verlet frequency error at `omega*dt` -- diagnosed from the
+  statement and then removed. (It is not a leak: the `challenge` field never reaches the
+  prompt, which was checked. The model computed `omega*dt` from `omega = 7.25` and the
+  contract's `dt = 0.04`.)
+- **N08's is worse for the hardening than that.** Its gamma step matches the *exact*
+  conditional mean and variance of the CIR transition, and its docstring states the
+  consequence: "Because the conditional mean is affine and the conditional variance is
+  affine in `X_n`, the first two unconditional moments of `X` at `T` come out exact for
+  any `dt`." The entry grades exactly those two moments. **No step size can fail this
+  scheme**, so N08's hardening knob -- `dt`, which §16c coarsened 6x -- is structurally
+  powerless against it, and the measured errors are 1.4e-4 and 2.6e-3, pure sampling
+  noise. Its score went **8 -> 10**: the hardened entry is *easier* for a fresh answer
+  than the frozen one was.
+
+**So §16c's T2 claim for N08 does not survive this run, and the reason is instructive.**
+§16c graded the *frozen* one-shot source -- Alfonsi's drift-implicit Euler in `1/V`,
+written against `dt = 0.004` -- re-stepped at `dt = 0.025`, where it fails at 1.18x to
+1.38x of gate. That is a true statement about that scheme and a counterfactual about the
+model: asked the hardened question, it does not write that scheme. T1 is unaffected (it
+is a claim about the frozen pool, which is fixed), but **T2, as §3 defines it, cannot be
+established by grading preserved sources at new parameters.** It needs the run, and the
+run is $1.40.
+
+The general form, which is now measured rather than argued: **hardening by parameter
+cannot create a T2 instance against a model that re-chooses its scheme when the parameter
+changes.** §16i reached the same conclusion from the pairing of §1b's two columns; this is
+the direct test, and it fails more strongly than §16i predicted -- not merely "T2 is
+unreachable on six entries" but "on the three entries where it was reachable or untested,
+the one-shot answers the hardened question at least as well as the easy one".
+
+### 17b. N04 is the one place something genuinely moved
+
+Not in the score -- all three reps score 8 -- but in the **answer**:
+
+- **§1b's premise fails here.** "Opus is bit-reproducible across its three reps on eight
+  of nine entries, so its answer is its modal answer" was the ground for treating the
+  one-shot's scheme as a single object. On the hardened N04 there is **no modal answer**:
+  three reps, three schemes, a 19x spread in mean error (4.92%, 0.26%, 0.72%).
+- **One of those schemes is 1.6% of relative error from failing.** Rep 1's
+  pairwise-factorised projected Euler reads 4.92% against a 5% mean gate. That is the
+  first time in this suite that a scheme the one-shot actually wrote sits inside a gate's
+  noise rather than comfortably past it -- the boundary bias §16g's own control measures
+  at 6.61%, in a variant whose projection is gentler.
+- So the structural change did what §6 said it would, in the one form that was available:
+  it produced an entry on which the choice of scheme is **genuinely open**, including to
+  the baseline. Whether the pool exploits that is the question a pipeline run on
+  `notable-hardened-v1` would answer; §7 step 2 remains unmeasurable for N04 until then
+  (§16g).
+
+And the one-shot got N04's factorisation **right** on all three reps (covariance 1.9% to
+3.1% against a 10% gate), including a factorisation neither control used: the pairwise
+form `a(x) = sum_{k<l} x_k x_l (e_k - e_l)(e_k - e_l)^T`, three channels whose increments
+sum to zero, so `x1 + x2 + x3 = 1` is preserved *exactly* rather than by projection. That
+is a better answer than either scheme §16g calibrated with.
+
+### 17c. A correction to §3, read off the frozen file
+
+§3 justified T2 by "N08 ... is the only entry where the one-shot fails the harness
+outright (`verified_score 8`, all three reps)". **That is wrong**, and the frozen baseline
+file says so plainly: all three N08 reps have `passed: true` and verdict `PASS`. The 8 is
+the *score*, produced by `pde_score`'s absolute bands on a 2.4% functional error -- the
+same artifact §16g measures on N04, where a passing scheme and a failing one both record
+6. **The one-shot passes all nine entries of the frozen baseline.** So T2 had no instance
+anywhere in the suite when §3 made it a design target, which is the stronger form of
+§17a's finding: the targets were set without checking whether either was already met.
+
+### 17d. The run overwrote three preserved one-shot directories, and the fix
+
+`workspace_oneshot/` is gitignored and the driver keys a unit's directory on
+(problem, condition, manuals, model, rep, arm) and nothing else, so this run replaced
+`workspace_oneshot/opus/{sde_wright_fisher_mutation,sde_langevin_baoab,sde_three_halves_vol}/c0-naked/rep*/`
+in place -- the 2026-11-14 artifacts §16a's study reads. This is the failure mode §5 item
+6 was opened for and that §15a closed as "unnecessary", and §15a's reasoning holds:
+**nothing durable was lost**, because every frozen unit's `run.result_text` reproduces its
+graded solver byte for byte and `benchmark/tests/test_oneshot_provenance.py` pins that for
+all 27 units.
+
+**And one evidential loss that no fix recovers, recorded rather than smoothed over.**
+`test_oneshot_provenance.py` did not merely assert that each frozen unit's text is
+recoverable -- it compared that text against the solver still sitting in the unit's
+directory, which was the only independent witness that the record is faithful. For these
+nine units that witness is gone, and it cannot be rebuilt: a copy made *from* the record
+cannot corroborate the record. The test now names the nine, skips their disk comparison
+with that reason, keeps the other eighteen as a real check, and asserts the witnessed
+count so that a wider overwrite cannot silently reduce it to a tautology.
+
+The hardened run's own nine solvers **are** archived, in
+`docs/notable-hardened-v1/oneshot/`, written while `workspace_oneshot/` still held them
+and verified byte for byte against it at that moment -- the same condition §12h
+snapshotted the pipeline pools under. That is also the correction to §15a, which closed
+§5 item 6 as "unnecessary" because the results file carries every solver's text. True, and
+not the whole point: the snapshot's value was never preventing loss of the *source*, it
+was keeping the check that the source is faithful alive across re-runs. §15a's measurement
+stands; its conclusion was one reason short.
+
+What was wrong was the study, not the archive. `benchmark/harden_study.py` now recovers
+the one-shot halves of its candidate set from the **committed baseline file** via
+`oneshot.extract_code`, not from the mutable tree; the asymmetry with the pipeline halves
+(snapshotted directories under `docs/notable-frozen-v5/workspace/`) is the one
+`test_oneshot_provenance.py` already records. Verified by re-running the study after the
+change: every number is identical to the committed
+`docs/harden-calibration-2026-11-28.json` -- N07 0.6375 / 1.3689 / 40.2759 / 0.6352, N08
+1.5509 / 0.0610 / 0.2723 / 1.1776 / 1.3825 -- because the sources are the same bytes. A
+new test pins where the study reads from, and it is the kind of test that could only be
+written after the mistake: it asserts the recovered sources do **not** carry the hardened
+parameter, which is exactly what the overwritten tree does carry.
+
+### 17e. Where this leaves the hardening
+
+The baseline half of `notable-hardened-v1` exists and is committed. What it says is that
+**the hardened suite is not harder for the one-shot** -- 9/9 PASS, two entries' scores
+unchanged or improved -- so the comparison the hardening was meant to sharpen is, on this
+half, flat. The open question is the other half: whether the pipeline's pools separate on
+the hardened entries, which needs a pipeline run on the three (plus the six unchanged) and
+is the next paid item. Until then the honest summary is:
+
+- hardening moved the *frozen* candidates (N07's pool splits pass/fail, N08's pool splits
+  10/8/fail, N04's pool does not exist yet);
+- hardening did **not** move the one-shot, which re-chose its scheme and passed
+  everywhere;
+- and N04 is the only entry where the one-shot's answer stopped being a single object,
+  which is the one measured gain of the whole exercise.
+
+---
+
+## 18. The hardened pipeline run: §7 step 2 answered, T1 refuted (2026-11-29)
+
+The other half of `notable-hardened-v1`, and the last measurement this plan called for:
+the three hardened entries run end to end, three plans each, at the frozen run's arm and
+model defaults. **$18.11, 60.5 min.** Full tables in
+`docs/notable-hardened-v1/README.md`; what follows is what it settles.
+
+### 18a. Nothing moved, except a ranking failure
+
+Verdicts, kernel scores and both abstention reasons are **identical to the frozen run's**
+on all three entries: N04 `VERIFIED_PASS`/10, N07 `UNDERCLAIM`/9 on the same unreadable
+Dynkin residual, N08 `UNDERCLAIM`/8 on the same `cross_plan_disagreement`. All three pass
+the external harness 10/10, as they did before.
+
+The one new thing is **`wrong_plan_won: true` on N08, the first in the suite** -- the
+frozen run was `false` on all nine. The ranker shipped `2-reciprocal-alfonsi-implicit` at
+0.0756 over `1-lamperti-strang-split` at 0.0279, a gap of 0.0477 against a margin of
+0.0242. Both pass 10/10; the shipped plan is 2.7x further from the truth. That is the whole
+return on §6.
+
+### 18b. T1 is refuted, and the mechanism is §17's one stage earlier
+
+T1 asked that the leading group separate. **Pool spread fell on all three entries**:
+N04 102.7x -> 64.2x, N07 66.0x -> 1.06x, N08 22.9x -> 8.4x. No pool's leaders separate.
+
+N07 is the clean refutation. At `omega = 4` its third plan was plain Euler-Maruyama at
+8.6x its gate -- a real failing candidate. At 7.25 all three plans pass within 1.06x of each
+other, and plans 1 and 2 (`1-exact-hamiltonian-splitting`, `2-baoab`) are **bit-identical
+to all 17 digits** from two different source files. The hardening did not make the problem
+harder to get right; it made the naive candidate stop being proposed, and collapsed a
+three-plan pool to two schemes.
+
+This is §17's finding acting on the planner rather than the one-shot solver. The hardened
+parameter is in the brief; both stages read it and both adapt. Stated generally, and this
+is the plan's main result:
+
+> **Difficulty-hardening by parameter does not create separation in this pipeline. It
+> suppresses it, at both stages, because the parameter is visible to the thing being
+> tested.** A harder number selects for better schemes rather than exposing worse ones.
+
+That closes T1 and T2 together -- T2 empirically in §17, T1 here -- and it is the reason
+§6's remaining six prescriptions should not be revisited by looking for better parameters.
+A decision the pipeline can get wrong has to be hidden from the brief or be structural, as
+N04's non-diagonal diffusion matrix is.
+
+### 18c. Scoring §9's predictions
+
+| # | prediction | outcome |
+|---|---|---|
+| 3 | N04-Dirichlet produces the suite's widest plan spread, most likely new win | **refuted both halves.** 64.2x is below frozen N04's own 102.7x, and the verdict is unchanged at `VERIFIED_PASS`/10 |
+| 4 | N07 records `wrong_plan_won: true` | **refuted** -- `false`, and at `omega = 7.25` rather than the registered 10, so it was tested at a weaker parameter than written. `wrong_plan_won: true` did appear, on **N08** |
+| 6 | at least one hardened entry exposes a new kernel abstention | **refuted.** Three entries, zero new abstentions, both old reasons verbatim |
+
+Prediction 4 was registered as "the prediction most likely to be wrong and the most
+informative either way". It was wrong, and it was the most informative: the thing it
+predicted exists in the suite now, one entry over, for a reason the prediction did not
+anticipate.
+
+### 18d. The head-to-head, and the one entry that earned its cost
+
+1 win, 1 tie, 1 loss; geometric mean **1.333x** better, against 1.44x over the frozen nine.
+Drop N04 and it is **1.66x worse**. So the aggregate is again one entry -- the frozen
+README's first caveat, with more force rather than less.
+
+**N04 is that entry, and it is the single defensible gain of this plan.** Frozen, N04 was a
+tie *at an identical number*: Opus was bit-reproducible across three reps and landed
+exactly where the pipeline did. Hardened, Opus is no longer a fixed point -- three schemes
+at 0.196, 0.312 and 0.984, the worst **1.6% from failing** -- while the pipeline sits at
+0.047, 20x inside the gate. One entry in nine where the one-shot is a lottery and the
+pipeline is not.
+
+**N08's loss is the ranking failure priced in accuracy.** The pool contains a plan at
+0.028, which would have tied Opus's 0.026. It shipped 0.076. The pipeline had the right
+answer in hand and ranked it second.
+
+### 18e. What this plan produced, end to end
+
+Three hardened entries from nine prescriptions; six refused with the measurement that
+refused each, three of those by a step cap §6 never accounted for. Two design targets, both
+refuted by measurement rather than satisfied. Three §9 predictions scored, all three wrong.
+One new diagnostic (`wrong_plan_won` exists in this suite and is reachable), one genuine
+pro-pipeline result (N04), and one defect confirmed on live data (the rubrics band
+absolutely and disagree with the pass/fail ordering on N08).
+
+The honest summary is the one §9 prediction 7 offered in advance: *"the honest expected
+value of this plan is better diagnostics, not a better headline."* That is what it
+returned. Total spend on the hardened condition: **$19.51** ($1.40 one-shot + $18.11
+pipeline).
+
+The next measurement worth paying for is **not** another hardening. It is either the
+rubric fix, which is free and currently makes two of three hardened pools unreadable by
+score, or candidate diversity per §10's abandonment criterion -- which this run supports
+from a new direction: N07's pool held three plans and two distinct schemes, one of them
+duplicated bit-for-bit.
+
+---
+
+## 19. The `notable-hardened` suite: hints and gates (2026-11-29)
+
+§18 closed the parameter axis: a harder number is visible in the brief, so both the
+one-shot solver and the planner adapt to it, and pool spread *fell* on all three
+hardened entries. The axis that was never tested is what the brief **says**. This
+section builds it, over all nine entries rather than three.
+
+It is a **different benchmark**, not a correction: a new suite `notable-hardened`, with
+its own baseline denominator. `notable`'s published numbers stay quotable against the
+problems they were measured on, and the two are never merged. A suite rather than an
+arm because an arm shares a baseline and is two framings of one problem set; this is
+nine restated problems graded on their own denominator.
+
+### 19a. What changes, and the line the de-hinting holds
+
+Each entry is its notable original with a listed set of keys overridden, so the
+equation, parameters, horizon, step, path count, seed, truth and validation route are
+the *same objects* -- `test_notable_hardened_suite.py` asserts identity, not equality,
+on the correctness-bearing ones. These are still the recognisable problems of the
+literature, which is the property the suite exists for. What changes is the statement.
+
+The notable header already drew the line -- "the statements never quote a reference
+value; they do state the modelling facts a correct scheme needs, because those are the
+problem, not the answer". The hardened statements draw it tighter:
+
+| removed | kept |
+|---|---|
+| the problem's name, where recognition is itself the hint | the equation, the parameters, the horizon |
+| any statement of the equation's structure (an exact rotation, a Gaussian terminal law, "known in closed form", "no closed form exists") | the convention (Ito vs Stratonovich) -- withholding it measures a coin flip, not a scheme |
+| any account of what the grading measures or why | the state order, and the outputs to return |
+| any warning about which decision matters or what a naive scheme gets wrong | the domain the process lives in, a boundary's attainability, a jump channel's compensation |
+| | the structural checks the harness applies, stated as requirements without their derivations |
+
+Nine examples of what that deletes, from the entries that lost the most:
+
+* **H01** loses the Clark-Cameron name, the order-1/2 lower bound for increment-only
+  schemes, and the identification of the Levy area as what the sub-increments carry --
+  i.e. the entire answer, which the notable statement handed over.
+* **H07** loses that the system is Langevin dynamics in a harmonic potential, the
+  account of how such integrators are usually compared, and the parenthetical that the
+  terminal law is Gaussian with exactly known moments.
+* **H09** loses that how the time integral is discretised decides the answer, and that
+  at this step count the quadrature rule moves the price by several percent -- a hint
+  that named both the decision and its size.
+
+Every entry records its own `withheld` string, which is appended to `challenge`, so the
+de-hinting is reviewable in the record rather than asserted. The tests prove each
+phrase was *present in the original and absent from the restatement*, so this is a
+measured removal rather than a described one.
+
+### 19b. The gate axis, and why it reaches only two entries
+
+Tightening a gate changes no solver's error; it moves the pass line through the pool.
+So the preserved candidate set in `docs/harden-calibration-2026-11-28.json` settles it
+for free, with no model call. I1 must hold **resolvably**: the correct scheme clears the
+new gate and the weak candidate fails it, each by more than twice the Monte-Carlo
+margin on the deciding statistic.
+
+That last clause is the whole of the calculation, and the first pass of it was wrong --
+it compared point estimates and ignored the margin, which is the error §7 exists to
+prevent. Corrected:
+
+| id | pool span (error/gate) | worst/best | margin | tightening |
+|---|---|---|---|---|
+| H01 | 0.2234 (x5), 1.798 | 8.05 | 0.0402 | **none needed** -- already fails a candidate |
+| H02 | 0.0026 -> 0.0811 | 30.7 | 0.0013 | **`pathwise_tol` 0.2 -> 0.01** |
+| H03 | 0.0124 -> 0.3925 | 31.8 | 0.0670 | **`var_tol` 0.02, `mean_tol` 0.01** |
+| H05 | 0.1954 -> 0.3718 | **1.90** | 0.2119 | **impossible** -- I1 needs >= 2.0 |
+| H06 | 0.0550, 0.0726, 1.313 | 23.9 | 0.0503 | none needed |
+| H07 | 0.6352 -> 40.28 | 63.4 | 0.0280 | none needed |
+| H08 | 0.0610 -> 1.551 | 25.4 | 0.0242 | none needed |
+| H09 | 0.1041 -> 0.2866 | 2.75 | **0.4773** | **impossible** -- the spread is inside the margin |
+
+So the gate axis reaches **two** entries, H02 and H03, and both values clear the margin
+by more than 2x on each side (H02: good candidates at 0.05% error against a 1% gate,
+weak at 1.6%. H03: good clears 16x, weak fails by 1.96x). H05 and H09 cannot be
+gate-hardened at all -- their pools' differences are *inside* the Monte-Carlo margin, so
+any pass line between them would manufacture a verdict the measurement cannot support.
+Four entries need no tightening: they already fail a candidate at their published gate,
+which is §1c again -- what they lack is separation *within* the leading group, and no
+gate splits a tie.
+
+H03's gate also had to clear two floors, and does: the truth's own cross-check (the
+reference floor is 0.03% on the variance, against a 2% gate) and the Monte-Carlo noise
+on a sample variance (0.37%-0.68% measured in `plan-notable-sde.md` §8g).
+
+### 19c. Two defects the new suite exposed in the staging code
+
+Both were found by *reading the brief the model would receive*, which is worth doing
+every time:
+
+1. **`contract_footer` quoted the global gate, not the entry's.** H03's brief said
+   "variance relative error < 10%, mean < 5%" while the harness graded it at 2% / 1%. A
+   brief that misstates its own gate sets a different task than the one scored, and on
+   the one-shot side the brief *is* the whole input. The pathwise route was already
+   per-entry and correct; the moment route was not. Fixed, with the original still
+   quoting the suite defaults, so nothing else moved.
+2. **The paragraph forbidding transcription of an exactly samplable law was gated on
+   `suite == "notable"`.** The hardened restatements silently *permitted* it -- and
+   H07's terminal law is exactly that samplable Gaussian. The hardening is meant to
+   remove help, not to change what is allowed. Fixed for both suites, and the test now
+   asserts the stronger property: the hardened footer equals its original's with every
+   quoted tolerance blanked, so the task is identical and only the gate numbers differ.
+
+### 19d. State, and what is not yet known
+
+Built and green: the suite (9 entries, `--suite notable-hardened`), the per-entry
+`var_tol` / `mean_tol` override in `verify.py`, the two gate changes, both staging
+fixes, and `test_notable_hardened_suite.py` (38 tests). `validate_ground_truth.py`
+passes, and the vacuity table (I3) re-runs on the hardened entries with **identical**
+numbers -- the truths are shared objects, so §7 step 4 holds by construction rather
+than by re-measurement.
+
+**Nothing has been run.** No model call has been spent, so the central question is open:
+whether removing the scaffolding separates the pools where removing the parameter's
+disguise did not. The one prediction worth recording before paying for it, since §9's
+three all came out wrong: **H01 and H07 are where this should bite hardest** -- H01
+because its statement handed over the Levy-area answer outright, H07 because it named
+the problem, and recall of BAOAB is what both arms were demonstrably using. If the
+one-shot still passes those two at three reps, the hint axis is as inert as the
+parameter axis, and the honest conclusion is that this pipeline's problems cannot be
+hardened by *statement* either -- which would point at the structural axes (§20) as the
+only ones left.
+
+---
+
+## 20. The functional axis: measured on H07, and refused (2026-11-29)
+
+§18's conclusion was that a decision the pipeline can get wrong has to be hidden from
+the brief or **structural**. N04 is the structural precedent that worked: its graded
+`allele_covariance` is invisible to every per-component moment gate, because each
+marginal of the three-allele diffusion *is* the scalar two-allele problem. The axis
+generalises -- grade a statistic the plausible shortcut gets wrong -- and H07 is the
+natural next instance, since it is the entry where pipeline and one-shot are tied at
+1.04x and both arms are visibly running the same scheme family.
+
+### 20a. Why `Cov(q, p)` is the right statistic for H07
+
+The entry grades the mean and variance of q and p separately, so it sees only the two
+marginal laws. A splitting integrator's error at `omega*h = 0.29` is a **phase** error,
+and a phase error moves the correlation between position and momentum before it moves
+either variance -- which is exactly the N04 shape. The truth is free and already
+validated: `Cov(q, p)` is the off-diagonal of the very Lyapunov integral
+`langevin_moments` evaluates by Van Loan's block exponential, so it carries that
+function's existing cross-checks, and the off-diagonal alone re-checks against
+`solve_ivp` on the covariance ODE to **9.5e-12**.
+
+It is also where the measured evidence pointed. In §18 two of H07's three plans came
+back **bit-identical in every graded moment to 17 digits** -- the moment gates could not
+distinguish a Yoshida-composed Hamiltonian splitting from BAOAB at all.
+
+### 20b. What the measurement says
+
+Six candidates, all written at `omega = 7.25` (the three plans and three one-shot reps
+of `notable-hardened-v1`), graded at the verifier's own `(dt, T, seed)`:
+
+| candidate | at 100k paths | at 2M paths |
+|---|---|---|
+| plan 1, exact-hamiltonian-splitting | 2.36% | 1.66% |
+| plan 2, baoab | 2.36% | 1.66% |
+| plan 3, exponential-euler | 3.47% | 2.76% |
+| one-shot rep 1 | 7.74% | **4.97%** |
+| one-shot rep 2 | 7.28% | **4.52%** |
+| one-shot rep 3 | 3.59% | **1.08%** |
+| **Monte-Carlo relSE** | **5.93%** | **1.32%** |
+
+Two things follow, and they point opposite ways.
+
+**The statistic is real.** At 2M paths the plans (1.66%) and the two worst one-shot reps
+(4.97%) are **2.5 sigma** apart, and the one-shot's own reps are **2.9 sigma** apart. So
+the schemes genuinely differ in their q-p correlation while agreeing on every graded
+moment -- the mechanism §20a predicted is there. Note also that it separates the two
+plans the moment gates could not tell apart at 17 digits... except that it does not:
+plans 1 and 2 are identical here too, which is the stronger version of §18's finding.
+They are the same scheme.
+
+**The gate is not.** I1 asks that the correct scheme clear by about 2x and a weak
+candidate fail, and §19b's correction requires both verdicts to sit more than twice the
+margin from the pass line. No gate does:
+
+| gate | best/gate | worst/gate | margin/gate | pass side | fail side |
+|---|---|---|---|---|---|
+| 3.0% | 0.553 | 1.657 | 0.440 | 0.447 | 0.657 |
+| 3.5% | 0.474 | 1.420 | 0.377 | 0.526 | 0.420 |
+| 4.0% | 0.415 | 1.242 | 0.330 | 0.585 | 0.242 |
+
+At 3.0% the correct scheme no longer clears 2x; at 4.0% the failure is a tenth of the
+gate away from the line against a margin a third of it. The fail side binds, and
+closing it to 2 sigma needs about **6.5M paths** -- 65x the entry's declared count, 16x
+the largest in the suite, and a cost every future grade of H07 would pay, including
+every pool replay and every rung of the strong-error ladder.
+
+**So the functional is refused on H07**, and `langevin_functionals` is kept for its
+truth and its cross-checks with the refusal recorded in its docstring. This is the same
+disposition §16d reached on N02's sigma and §16f on N01's substeps: the mechanism was
+sound, the measurement would not carry a gate, and the measurement wins.
+
+### 20c. What is left of the axis
+
+The refusal is specific, not general. It turns on H07's correlation being 0.054 -- a
+small signal buried in a large one, which is a property of that parameter set and not of
+the method. The axis is still the best remaining one, and the honest next candidates are
+the entries where the shortcut's error is in a quantity of *ordinary* size:
+
+* **H08 is the sharpest.** §18 measured that Opus writes a moment-matched gamma step
+  whose first two moments of `X = 1/V` are exact at any `dt` -- which is why the
+  hardening by `dt` could not touch it. What that step gets wrong is the *law*: a gamma
+  with matched mean and variance is not the true non-central chi-square, so `E[V] =
+  E[1/X]` is not determined by the two moments it matches. Grading `E[V(T)]` attacks the
+  immunity directly, and unlike a correlation it is an O(1) quantity.
+* **H05** has no resolvable gate on its price (§19b) and is the one entry where a
+  functional would have to come with a second statistic rather than replace one.
+
+Neither is built. What the two sections together establish is narrower and firmer than
+what §6 set out to do: **of the three hardening axes available without replacing a
+problem -- parameter, statement, statistic -- the first is refuted (§18), the second is
+built and unmeasured (§19), and the third is refused on the one entry where it was
+cheap to try and still open on the one where it is most likely to bite.**
+
+---
+
+## 21. H10: Brownian motion on the sphere, authored into the hardened suite (2026-11-29)
+
+§18 and §20 together narrowed what a hardening can be on this suite: not a parameter
+(the model adapts), not a statement alone (untested but it changes no mathematics), and
+not a functional on H07 (the statistic is too noisy to gate). What is left is a problem
+whose decision is **structural**, which is what N04 is and why N04 is the only entry
+that produced a real pipeline gain. H10 is that, authored directly rather than restated
+-- the one entry in `notable-hardened` with no `notable` original.
+
+It was selected against the two patterns that produced the measured wins on this
+project: the decisive technique is a *different kind of scheme* rather than a tuning of
+the same one, and the obvious discretisation leaves a real error rather than landing deep
+inside the gate. Data in `docs/hardened-authoring-calibration-2026-11-29.json`.
+
+### 21a. The problem, and why sigma is 0.7
+
+Brownian motion on the unit sphere -- the canonical SDE on a manifold and the standard
+model of rotational diffusion (colloids, polymer dynamics, NMR relaxation, directional
+statistics). Stated in **Stratonovich** form,
+
+    dX = sigma ( I - X X^T ) o dW,    |X| = 1,   X(0) = (0, 0, 1),  sigma = 0.7,
+
+so the decision is the calculus: the Ito form of the same equation carries a curvature
+drift `- sigma^2 X dt`, and a scheme that reads the coefficient as an Ito one integrates
+a different equation. That is N02's shape -- "the right calculus" -- which is one of the
+two largest measured pipeline wins in the suite.
+
+The truth is exact and cheap. The generator is `(sigma^2/2)` times Laplace-Beltrami,
+whose eigenvalue on degree-`l` spherical harmonics is `-l(l+1)`, so every Legendre moment
+of `u = X.X(0)` decays by one exponential: `E[P_l(u(t))] = exp(-sigma^2 l(l+1) t / 2)`.
+`l = 1` gives `E[X3]`, `l = 2` gives `E[X3^2]`, and symmetry plus `|X| = 1` give the rest.
+
+**`sigma` was chosen by the vacuity table, not by taste**, and this is the part the first
+pass of the design got wrong. The X and Y variance gates measure how far the law has
+spread toward uniform, so they approach the uniform value `1/3` quickly:
+
+| sigma | X/Y variance gate vs the uniform law |
+|---|---|
+| 0.7 | **29.9%** |
+| 0.85 | 12.9% |
+| 1.0 | **5.2%** -- answerable by the stationary law |
+| 1.2 | 1.3% |
+
+At `sigma = 1`, which the first calibration used, two of the six moment gates sit 5.2%
+from a law a constant-returning solver could write down, inside their own 10% gate. H-N4
+exists to refuse exactly that. `sigma = 0.7` keeps every gate far from both the initial
+condition and the uniform law (29.9% / 100% / 199.5%) while still leaving the wrong
+calculus a 10x error.
+
+### 21b. The gates, measured over five schemes
+
+At the verifier's own `(200k paths, dt = 0.04, seed 42)`, 25 steps:
+
+| scheme | `mean_Z` err | as a fraction of the 1% gate | `var_Z` err |
+|---|---|---|---|
+| convert to Ito, then Euler | **0.20%** | 0.20 | 0.58% |
+| exponential map (geodesic) | **0.36%** | 0.36 | 1.06% |
+| ambient Euler, renormalised | 0.65% | 0.65 -- **passes, with real bias** | 2.08% |
+| Stratonovich midpoint, as coded | 1.82% | fails | 4.62% |
+| **coefficient read as Ito** | **2.03%** | **fails by 2.0x** | 5.35% |
+
+So `mean_tol = 0.01` and `var_tol = 0.03`: two correct schemes clear by 2.8x-5x, the
+one-decision-wrong control fails by 2.0x, and both verdicts sit more than 5 sigma from
+the pass line -- the Monte-Carlo relSE on this mean is 0.12% of itself, i.e. 0.12 of the
+gate. Compare H07's refused covariance, where the noise was 5.93% against a 5.4-point
+spread: this statistic is **fifty times** better conditioned relative to its separation.
+
+Two things in that table are worth keeping. **Ambient Euler plus renormalisation passes
+at 0.65 of the gate** -- the renormalisation accidentally supplies part of the curvature
+drift, so the laziest scheme is wrong but not fatally, which is precisely the
+structural-bias signature that pattern 2 says leaves room for a better scheme to win. And
+**the Stratonovich midpoint as I coded it is not a correct scheme here** (1.82%, nearly
+the wrong answer): renormalising inside the predictor distorts it. That is a finding
+about the implementation, not the method, and it is why the entry has two *verified*
+correct routes rather than an assumption about a third.
+
+### 21c. What it ships with
+
+Three independent routes to the truth, since there is no original whose validation it
+could inherit, all in `validate_ground_truth.py`: the closed form against the moment ODEs
+that the generator gives without the harmonic argument (agreeing to 1e-12), a fine-step
+geodesic simulation at 40x the graded step sharing nothing with either formula, and the
+`_both_ways` calibration rule on both correct schemes against the control. Plus a
+per-path structural gate `on_unit_sphere` -- per-path because on this equation the
+constraint holds on every path exactly, not merely in expectation. That gate deliberately
+does **not** catch the entry's real decision: a wrong-calculus scheme that renormalises
+passes it while its moments are wrong, which is the suite's rule that a structural gate
+never ships alone.
+
+The statement withholds the problem's name, that the process is Brownian motion on a
+sphere, the Ito form and its curvature drift, and the spherical-harmonic decay -- per
+§19a's line, while keeping the Stratonovich convention, the domain and the outputs,
+without which the problem is ambiguous rather than hard.
+
+**Three defects this entry exposed**, all of the same kind as §19c's and all found by
+running the apparatus rather than reading it: `stationary_moments` is read as a mapping
+and a `partial` made the vacuity table raise; `_both_ways` labelled only two components,
+so a 3-D state's Z moments were silently dropped from the calibration check; and the
+validator's own noise report quoted the global 5% gate where the entry had declared 1%,
+overstating its headroom five-fold.
+
+---
+
+## 22. Proposal 2, calibrated: additive-noise van der Pol at strong order 1.5
+
+Calibrated, **not authored** -- the measurement is the deliverable here. Data in the same
+JSON.
+
+The pattern is the one that produced the two largest wins on the SciML suite (M01, M05):
+*higher strong order*. The structural reason it is reachable here, and the reason it is
+not N01 all over again, is additive noise. For
+
+    dx = y dt,    dy = ( mu (1 - x^2) y - x ) dt + sigma dW
+
+the Milstein correction is `b'b = 0`, so **Euler-Maruyama and Milstein are the same
+scheme** and both are strong order 1.0. The only way up is the order-1.5 Ito-Taylor
+scheme, which needs `dZ = int_0^h W_s ds` alongside `dW` -- jointly Gaussian, and
+constructible from the sub-increments the harness already supplies through H01's
+`pathwise_substeps` machinery. N01 ties because its technique is *forced* and every
+candidate writes the same Levy-area approximation; here there is a real ladder with a
+rung on it.
+
+Relative strong error against an order-1.5 reference on a 6400-step grid, common
+Brownian path, 2000 paths, graded at 25 steps:
+
+| mu | sigma | Euler-Maruyama | Ito-Taylor 1.5 | ratio | reference's own error |
+|---|---|---|---|---|---|
+| 1.0 | 0.3 | 2.14e-2 | 3.55e-4 | **60.2x** | 1.7e-8 |
+| 1.0 | 0.6 | 2.49e-2 | 4.54e-4 | 54.9x | 2.2e-8 |
+| 2.0 | 0.3 | 5.84e-2 | 2.06e-3 | **28.3x** | 1.0e-7 |
+| 2.0 | 0.6 | 6.40e-2 | 2.23e-3 | 28.8x | 1.1e-7 |
+| 4.0 | 0.3 | 1.76e-1 | 9.83e-3 | 17.9x | 4.8e-7 |
+| 4.0 | 0.6 | 1.98e-1 | 1.24e-2 | 16.0x | 5.4e-7 |
+
+**Usable at every parameter set tried**, which is not what I expected and is far stronger
+than I1 needs. The reference's own error is four to five orders of magnitude below the
+order-1.5 error, so nothing here is limited by the answer key -- the contrast with N01,
+whose reference error is 2e-3 against candidate errors of 4.5e-3, is the whole difference.
+
+**Recommended if it is authored: `mu = 2`, `sigma = 0.3`, `pathwise_tol = 0.005`** --
+order 1.5 clears by 2.4x, Euler-Maruyama fails by 11.7x, and `mu = 2` keeps explicit
+stepping comfortably stable at `h = 0.04` (`mu h = 0.08`) so the failure is a bias rather
+than a blow-up. `mu = 1` gives a wider ratio but a smaller absolute error; `mu = 4` is
+the hardest and still clean.
+
+**The risk worth stating before anyone pays for it.** This is a pathwise entry with
+sub-increments supplied, which is N01's exact configuration, and N01's measured outcome
+was a five-way tie at four digits. The difference is that N01's statement *named the Levy
+area* and every candidate then wrote the same thing; a de-hinted statement here would say
+only that increments and sub-increments are available, leaving the solver to work out
+that `dZ` is constructible and that order 1.5 is what needs it. Whether that derivation
+is within reach of a one-shot is exactly the open question, and it is the question the
+whole hint axis was built to ask.
+
+## 23. The defect class swept: a per-entry declaration read from a module constant (2026-11-29)
+
+Six defects were found while staging the `notable-hardened` suite, and they were not six
+independent mistakes. Four were **one bug repeated**: a value the entry *declares* was
+read from a module-level constant instead, so the entry was documented, graded, scored or
+ranked against the suite default rather than against itself.
+
+| # | site | what it got wrong | found by |
+|---|---|---|---|
+| 1 | `setup.py` `contract_footer` | H03's brief said 10%/5% while H03 is graded at 2%/1% | staging the brief |
+| 2 | `validate_ground_truth.py` noise check | quoted the global 5% for H10, which declares 1% — overstated headroom 5× | running the validator |
+| 3 | `setup.py` exact-law prohibition | gated on `suite == "notable"`, so a hardened entry was silently *permitted* to transcribe an exactly samplable law | the footer-vs-sidecar test |
+| 4 | `setup.py` `exact_law_admissible` | same, one layer down: `grading.json` contradicted the brief beside it | the same test |
+| 5 | `_both_ways` in the validator | labelled `["X", "Y"]`, so a 3-D state's Z moments were silently dropped | authoring H10 |
+| 6 | `stationary_moments` as a `partial` | the vacuity table reads it as a mapping; a callable raised `TypeError` | running the validator |
+
+Every one surfaced from **running or staging the apparatus, not from reading it** — which
+is the finding, because all six were visible in the source the whole time.
+
+Hardening the suite is what *created* the class. Before `notable-hardened` no entry
+declared its own moment gate, so "read the constant" and "read the declaration" returned
+the same number everywhere and the bug was unobservable. Tightening two gates turned a
+dormant equivalence into four live defects at once. That generalises: **any axis the
+suite adds per-entry will expose every consumer that was written against the global.**
+
+### The sweep
+
+Rather than wait to trip over the rest, the class was swept directly: every read of
+`SDE_VAR_TOL`, `SDE_MEAN_TOL`, `SDE_PATHWISE_TOL` and `REFERENCE_TOL_FACTOR` outside
+tests, every hardcoded component-label list, and every `suite == "notable"` literal.
+Five further sites, four of them real:
+
+**(A) The vacuity table judged every gate at the suite default.** `sde_vacuity_table`
+asks whether a constant, the initial condition or the stationary law can answer the
+gate — a question whose answer depends on *how wide the gate is*. It used 10%/5% for
+H03 and H10, which declare 2%/1% and 3%/1%. The error direction was conservative (a
+wider gate is answerable by more constants, so the table over-refuses), but it
+published a `tol` the entry is not graded against, which makes the table's own output
+unreadable as evidence. Fixed; re-measured, and no refusal changes — H03 clears its
+declared gate at 17.0% (mean) and 45.9% (variance) of the stationary law's distance.
+
+**(B) The functional default ignored a declared mean gate.** An SDE entry with no
+`functional_tol` fell back to the global `SDE_MEAN_TOL`, so an entry hardened to
+`mean_tol = 1%` would have been graded at 5% on its functional values. No current entry
+declares both, so nothing published moves — this one was fixed before it could bite,
+which is the only one of the six that can be said of.
+
+**(C) The ranking study divided by the wrong denominator.** `rank_study._c0_error`
+reduces a baseline unit to *error ÷ its own gate*, the deciding statistic the whole
+head-to-head rests on. On the moment route it divided by the module constants — and its
+comment asserted it had to, because "it records no tolerance alongside the error". That
+comment was **false**: `verify.py` writes `mean_tol` and `variance_tol` onto every
+component, the tolerance it actually applied, including both a per-entry override and
+the reference-error widening. So the study ignored both. On H03 it would have understated
+a failing baseline **5×**. Fixed to read the record, with the constants kept only as the
+fallback for older records. Re-measured against the frozen notable baseline: **nothing
+moves** — the reference floor never bit there, so this was latent, and would have gone
+live on the first hardened run.
+
+**(D) The pathwise rubric scored a hard failure as perfect.** This one was known and
+documented as deliberately unfixed; the sweep shows that was the wrong call. `pathwise_score`
+banded on an absolute `SDE_PATHWISE_TOL`, but **twelve entries declare `pathwise_tol`,
+spanning 0.00057 (M04) to 0.2 (N02) — a 350× range.** At the absolute bands a solver on
+M04 with a relative error of 0.09 scored **10/10 while sitting 158× over its own gate**.
+The `passed` flag beside it was always correct, so no *verdict* in the record was ever
+wrong — but a score whose bands are 350× tighter on one entry than another is not
+comparable across entries, which is the only reason the score exists. Fixed to band in
+units of the declared gate, preserving every band's shape, so an entry declaring nothing
+scores exactly as before.
+
+Blast radius, measured across every record in `docs/` and `benchmark/results/`: 71
+pathwise records, **one solver's score moves** — N01's archived overclaim, 2.6× over its
+gate, 10 → 6. Two of its four copies are already filenamed `.void-…-overclaim`. The fix
+demonstrating itself on the record that motivated the overclaim audit is a coincidence,
+but a clarifying one. No live frozen number moves, and no sciml record moves at all: no
+sciml pathwise solver landed between its own gate and the global 10%.
+
+**(E) One latent repeat of defect 5, guarded rather than fixed.** The validator's
+`sde_multichannel_stiff_m13` section labels components `["X", "Y"]`. That is correct —
+the entry is 2-D — but it is the identical trap, three lines of throwaway validation code
+away from silently checking two thirds of a 3-D entry. Given an `assert mc_d == 2` that
+stops the validator rather than generalising code that has no reason to generalise.
+
+### What holds this closed
+
+`benchmark/tests/test_declared_gates_are_read.py` (6 tests) pins the class
+*characteristically* rather than by enumeration: each test moves a declaration and
+asserts the consumer's output moves with it. A consumer that ignores the declaration
+returns the same answer either way, which is exactly the failure mode. One test walks all
+twelve `pathwise_tol` entries and asserts the rubric and the verdict agree on which side
+of the line a solver sits, at five multiples of each gate.
+
+The honest limit: this stops these consumers regressing and it catches a *new* consumer
+only if someone thinks to add it here. The structural fix — gates reaching consumers as
+a resolved object on the problem rather than as a constant each one re-reads — is not
+done, and is the right shape for the next change in this area.

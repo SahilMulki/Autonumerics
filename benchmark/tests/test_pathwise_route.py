@@ -297,7 +297,7 @@ def test_h3_noise_dimension_defaults_to_the_state_dimension():
     # ~~every SDE problem~~ -- N02 and N07 (plan-notable-sde.md) are the first entries
     # with fewer noise channels than states, and declare it.
     for p in P.sde_problems():
-        if p.get("suite") == "notable":
+        if p.get("suite") in ("notable", "notable-hardened"):
             continue
         assert V.sde_noise_dimension(p) == p["state_dimension"], p["slug"]
     assert V.sde_noise_dimension(TWO_CHANNEL) == 2
@@ -455,7 +455,7 @@ def test_no_problem_outside_the_new_suite_is_changed_by_any_of_this():
     problem does not read as a regression in this route.
     """
     for prob in P.PROBLEMS:
-        if prob.get("suite") in ("sciml", "notable"):
+        if prob.get("suite") in ("sciml", "notable", "notable-hardened"):
             continue
         md = S.contract_footer(prob)
         entry = S.manifest_entry(prob)
@@ -482,10 +482,12 @@ def test_the_pathwise_route_is_opt_in():
     # opted in on the same terms; N01 is the first entry graded against a pathwise
     # *reference* rather than a formula (H-N1).
     assert on_route == [p["slug"] for p in P.sciml_problems() + P.notable_problems()
+                        + P.notable_hardened_problems()
                         if p.get("ground_truth_kind") == "pathwise"]
-    assert len(on_route) == 10
+    # 12 since `notable-hardened` restated H01 and H02 on the same route (§19).
+    assert len(on_route) == 12
     for prob in P.sde_problems():
-        if prob.get("suite") in ("sciml", "notable"):
+        if prob.get("suite") in ("sciml", "notable", "notable-hardened"):
             continue
         assert V.sde_noise_dimension(prob) == prob["state_dimension"], prob["slug"]
         assert prob.get("noise_dimension") is None, prob["slug"]

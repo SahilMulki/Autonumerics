@@ -181,18 +181,28 @@ def contract_footer(problem, arm=None):
                 "This problem has no closed-form moments; the harness's ground truth is "
                 "computed independently of any formula. "
                 if problem.get("closed_form") is False else "")
+            # The *declared* gates, not the global defaults: an entry may tighten
+            # them per-problem (`var_tol` / `mean_tol`), and a brief that quotes 10%
+            # while the harness grades at 2% misstates the task it is setting. Found
+            # when the `notable-hardened` suite first staged H03 (§19).
+            var_gate = float(problem.get("var_tol") or V.SDE_VAR_TOL)
+            mean_gate = float(problem.get("mean_tol") or V.SDE_MEAN_TOL)
             moments = (
                 "the harness recomputes the terminal mean and variance at the arguments "
                 f"above and compares them to its own ground truth (variance relative error "
-                f"< {V.SDE_VAR_TOL * 100:g}%, and — unless the exact mean is within 0.01 of "
-                f"zero — mean relative error < {V.SDE_MEAN_TOL * 100:g}%)"
+                f"< {var_gate * 100:g}%, and — unless the exact mean is within 0.01 of "
+                f"zero — mean relative error < {mean_gate * 100:g}%)"
                 if problem.get("moments") else
                 "this problem has no terminal-moment formula, so the quantity of interest "
                 "below is the whole grade")
             scoring = (
                 f"{no_formula}Scoring is independent of any self-report: {moments}."
             )
-            if problem_suite(problem) == "notable":
+            # Both notable suites, or the hardened restatement would quietly be a
+            # *different task* rather than the same task stated with less help: without
+            # this paragraph nothing forbids transcribing an exactly samplable terminal
+            # law, which is precisely what H07 and H09 have. Caught by staging H07 (§19).
+            if problem_suite(problem) in ("notable", "notable-hardened"):
                 scoring += (UNRESTRICTED_LAW_PARAGRAPH if arm == "unrestricted"
                             else SCHEME_MATCHED_LAW_PARAGRAPH)
             if sde_functionals:
@@ -403,17 +413,106 @@ Requirements:
 """
 
 
+def exact_law_admissible(problem, arm=None):
+    """``(bool, reason)``: may a plan answer this problem by drawing its exact law?
+
+    The two prohibitions, and both are facts about how the problem is **staged and
+    graded**, not about any plan:
+
+    * a **pathwise**-graded problem hands the solver the Brownian increments and
+      compares terminal states path by path against a reference driven by the same
+      path. A draw from the terminal law is a fresh sample of the right distribution on
+      the wrong path, so it does not merely score badly -- it cannot score at all. The
+      harness additionally *excludes* a solver whose terminal states are identical at
+      ``dt``, ``dt/2`` and ``dt/4``, which is what an exact draw produces.
+    * the **scheme-matched** arm's brief says so in as many words:
+      `SCHEME_MATCHED_LAW_PARAGRAPH`, staged on every notable problem, requires a
+      discretised time-stepping scheme and states that sampling an available exact law
+      "is not what this problem measures".
+
+    This exists because `verifylib/pool.py` asks a pool to contain a plan that draws
+    any declared `terminal_law`, and on these problems that obligation asks for an
+    inadmissible answer. Measured over the frozen notable run
+    (`docs/plan-harden-notable.md` §13b), three of the seven live pool findings were
+    that: the conductor read each one, worked out that the technique was forbidden, and
+    declined -- recording the same reason three times, because the guard had no way to
+    know. This is the way for it to know.
+
+    One distinction is deliberately preserved, and it is the one §13c turns on: an
+    exact **terminal-law** draw -- one shot to ``T`` -- is what is forbidden. An exact
+    **transition** step, advancing step by step from the supplied increments with each
+    step exact in law, is a discretised scheme and is compliant everywhere.
+    """
+    if problem.get("ground_truth_kind") == "pathwise":
+        return False, ("the problem is graded path by path against a reference driven "
+                       "by the supplied increments: a draw from the terminal law is a "
+                       "fresh sample on a different path and cannot be graded at all")
+    # Both notable suites: `notable-hardened` stages the same paragraph (§19c), so a
+    # sidecar that called an exact law admissible there would contradict the brief
+    # staged beside it -- which is exactly what the sidecar drift guard caught.
+    if problem_suite(problem) in ("notable", "notable-hardened") and arm != "unrestricted":
+        return False, ("the scheme-matched brief requires a discretised time-stepping "
+                       "scheme and states that sampling an available exact law is not "
+                       "what the problem measures")
+    return True, None
+
+
+#: The harness-authored sidecar `write_problem_md` drops beside `problem.md`.
+#:
+#: **Why a separate file and not `problem_spec.json`.** That one is the *formulator's*
+#: artifact -- its extraction of the brief -- and `docs/plan-harden-notable.md` §5
+#: registered this work as "propagate `ground_truth_kind` into `problem_spec.json`".
+#: Doing it there would mean an agent transcribing a fact the harness already holds,
+#: which is the shape §11d and §13b both fault: a declaration whose only backing is
+#: that someone wrote it down. The grading route is not the formulator's to state. So
+#: it is written by the code that stages the brief, from the same problem dict that
+#: decides the brief's text, and the pool guard reads it where it exists.
+#:
+#: It is **optional by construction**: `verifylib/` ships in the plugin without
+#: `benchmark/`, and on a user's own problem there is no harness and no arm. Absent, the
+#: guard behaves exactly as it did before this file existed, which is also the
+#: conservative direction -- it reports the obligation rather than suppressing it.
+#:
+#: It carries **nothing the brief does not already state**, which is deliberate given
+#: this repo's leakage history: the route is in `problem.md` in as many words ("graded
+#: path by path"), the arm clause is a staged paragraph, and no value, tolerance or
+#: reference number goes in here. An agent that reads it learns what it was already
+#: told, in a form a program can also read.
+GRADING_FILE = "grading.json"
+
+
+def grading_entry(problem, arm=None):
+    """What `GRADING_FILE` carries: how this staging grades, for a machine to read."""
+    admissible, why = exact_law_admissible(problem, arm=arm)
+    entry = {
+        "id": problem["id"],
+        "slug": problem["slug"],
+        "arm": arm or DEFAULT_ARM,
+        "suite": problem_suite(problem),
+        "ground_truth_kind": problem.get("ground_truth_kind", "exact"),
+        "exact_terminal_law_admissible": admissible,
+    }
+    if why:
+        entry["exact_terminal_law_reason"] = why
+    return entry
+
+
 def write_problem_md(problem, workspace_root, arm=None):
-    """Write workspace/{slug}/problem.md. Returns the path written.
+    """Write workspace/{slug}/problem.md, and `grading.json` beside it. Returns the
+    path to the brief.
 
     ``arm`` is threaded from the runner rather than defaulted here, because the
     staged brief is the *only* thing that distinguishes the two arms of the sciml
-    comparison and a default would silently stage the wrong experiment."""
+    comparison and a default would silently stage the wrong experiment. The sidecar
+    records the arm it was staged under for the same reason: a workspace that does not
+    say which arm it is is a workspace whose findings cannot be read."""
     wdir = workspace_dir(problem["slug"], workspace_root, arm)
     os.makedirs(wdir, exist_ok=True)
     path = os.path.join(wdir, "problem.md")
     with open(path, "w") as fh:
         fh.write(problem["description"] + contract_footer(problem, arm=arm))
+    with open(os.path.join(wdir, GRADING_FILE), "w") as fh:
+        json.dump(grading_entry(problem, arm=arm), fh, indent=2)
     return path
 
 
@@ -566,7 +665,7 @@ def select(only):
     return chosen
 
 
-SUITES = ("main", "no-closed-form", "benchop", "sciml", "notable")
+SUITES = ("main", "no-closed-form", "benchop", "sciml", "notable", "notable-hardened")
 
 #: The two arms of the SciML comparison, and why they can never be averaged [H10].
 #:

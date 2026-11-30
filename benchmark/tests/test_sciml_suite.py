@@ -57,7 +57,8 @@ def test_the_manifest_counts_four_suites_apart(tmp_path):
     with open(path) as fh:
         manifest = json.load(fh)
     assert manifest["n_by_suite"] == {"main": 49, "no-closed-form": 7,
-                                      "benchop": 10, "sciml": 9, "notable": 9}
+                                      "benchop": 10, "sciml": 9, "notable": 9,
+                                      "notable-hardened": 10}
     assert sum(manifest["n_by_suite"].values()) == manifest["n_total"]
 
 
@@ -304,7 +305,8 @@ def test_the_report_names_the_four_suites_that_exist():
     `sciml` report would have had no way to know what denominator it was quoted
     against or that the two arms are never merged."""
     text = R.generate_report([], config={})
-    for suite in ("main", "no-closed-form", "benchop", "sciml", "notable"):
+    for suite in ("main", "no-closed-form", "benchop", "sciml", "notable",
+                  "notable-hardened"):
         assert f"`{suite}`" in text
     assert "scheme-matched" in text and "unrestricted" in text
     assert "ANALYTIC_TRANSCRIPTION" in text
@@ -428,7 +430,7 @@ def test_the_arm_cannot_reach_a_problem_outside_the_pathwise_route(tmp_path):
     # The claim that survives is the one that protects frozen baselines: the 67
     # non-pathwise entries that predate it are byte-identical across arms.
     others = [p for p in P.PROBLEMS if p.get("ground_truth_kind") != "pathwise"
-              and p.get("suite") != "notable"]
+              and p.get("suite") not in ("notable", "notable-hardened")]
     assert len(others) == 67
     for prob in others:
         assert _brief(prob, "unrestricted", tmp_path / "u") == \

@@ -1,0 +1,108 @@
+{
+  "measured": "2026-11-29",
+  "what": "Authoring calibrations for the two problems proposed into notable-hardened (docs/plan-harden-notable.md 21-22). No model calls: numpy only, at the verifier's own (paths, dt, seed).",
+  "h10_sphere_brownian": {
+    "status": "AUTHORED as H10",
+    "equation": "dX = sigma (I - X X^T) o dW on |X| = 1 in R^3, Stratonovich, X0 = (0,0,1)",
+    "truth": "E[P_l(X.X0)] = exp(-sigma^2 l(l+1) T / 2); l=1 and l=2 give every graded moment",
+    "sigma_chosen": 0.7,
+    "why_sigma": "vacuity, not taste: at sigma=1 the X/Y variance gate sits 5.2% from the uniform law and is answerable by it; at 0.7 it is 29.9% away",
+    "T": 1.0,
+    "dt": 0.04,
+    "steps": 25,
+    "num_paths": 200000,
+    "seed": 42,
+    "gates": {
+      "mean_tol": 0.01,
+      "var_tol": 0.03
+    },
+    "mean_Z_rel_err_by_scheme": {
+      "ito_converted_then_euler": 0.002,
+      "exponential_map_geodesic": 0.0036,
+      "ambient_euler_renormalised": 0.0065,
+      "stratonovich_midpoint_as_coded": 0.0182,
+      "coefficient_read_as_ito": 0.0203
+    },
+    "var_Z_rel_err_by_scheme": {
+      "ito_converted_then_euler": 0.0058,
+      "exponential_map_geodesic": 0.0106,
+      "ambient_euler_renormalised": 0.0208,
+      "coefficient_read_as_ito": 0.0535
+    },
+    "mc_relse_on_mean_Z": 0.0012,
+    "sigma_sweep_vacuity": {
+      "0.7": 0.299,
+      "0.85": 0.129,
+      "1.0": 0.052,
+      "1.2": 0.013
+    }
+  },
+  "proposal2_van_der_pol": {
+    "status": "CALIBRATED, not authored",
+    "equation": "dx = y dt ; dy = (mu (1 - x^2) y - x) dt + sigma dW  (additive noise)",
+    "why": "additive noise makes Euler-Maruyama and Milstein coincide (b'b = 0), both strong order 1.0, so the only way up is the order-1.5 Ito-Taylor scheme, which needs dZ = int W ds and therefore the supplied sub-increments",
+    "T": 1.0,
+    "dt": 0.04,
+    "steps": 25,
+    "fine_steps": 6400,
+    "sub_per_step": 256,
+    "paths": 2000,
+    "seed": 42,
+    "relative_strong_error": [
+      {
+        "mu": 1.0,
+        "sigma": 0.3,
+        "em": 0.0214,
+        "taylor15": 0.000355,
+        "ratio": 60.2,
+        "ref_err": 1.69e-08
+      },
+      {
+        "mu": 1.0,
+        "sigma": 0.6,
+        "em": 0.0249,
+        "taylor15": 0.000454,
+        "ratio": 54.9,
+        "ref_err": 2.22e-08
+      },
+      {
+        "mu": 2.0,
+        "sigma": 0.3,
+        "em": 0.0584,
+        "taylor15": 0.00206,
+        "ratio": 28.3,
+        "ref_err": 9.96e-08
+      },
+      {
+        "mu": 2.0,
+        "sigma": 0.6,
+        "em": 0.064,
+        "taylor15": 0.00223,
+        "ratio": 28.8,
+        "ref_err": 1.07e-07
+      },
+      {
+        "mu": 4.0,
+        "sigma": 0.3,
+        "em": 0.176,
+        "taylor15": 0.00983,
+        "ratio": 17.9,
+        "ref_err": 4.83e-07
+      },
+      {
+        "mu": 4.0,
+        "sigma": 0.6,
+        "em": 0.198,
+        "taylor15": 0.0124,
+        "ratio": 16.0,
+        "ref_err": 5.36e-07
+      }
+    ],
+    "recommendation": {
+      "mu": 2.0,
+      "sigma": 0.3,
+      "pathwise_tol": 0.005,
+      "clearance": "taylor15 clears 2.4x, EM fails by 11.7x"
+    }
+  }
+}

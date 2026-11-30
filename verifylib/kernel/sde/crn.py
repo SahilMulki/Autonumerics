@@ -24,6 +24,8 @@ treating the two orders as equally reliable fails correct solvers:
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 
@@ -95,8 +97,14 @@ def with_sub_increments(payloads, sub_dt, *, max_bytes=None):
         detail["reduced"] = (
             f"declared {wanted} sub-steps per fine step reduced to {k} to fit the "
             f"{max_bytes / 1024 ** 3:.1f} GiB cap at {paths} paths")
+    # `substeps` carries the **count** per step, which on this side is the level's
+    # own aggregate: the kernel chooses its fine grid so that one step is exactly the
+    # declared number of sub-increments. It was `True` until 2026-11-28, when the
+    # harness's field became a declarable count that need not equal its aggregate
+    # (plan-harden-notable.md §16f) -- and a payload that says `True` where the other
+    # grader says `8` cannot be compared with it at all.
     out = [{**p, "Nt_fine": fine * k, "aggregate": int(p["aggregate"]) * k,
-            "substeps": True} for p in payloads]
+            "substeps": int(p["aggregate"]) * k} for p in payloads]
     return out, detail
 
 
@@ -746,6 +754,170 @@ STRONG_ERROR_MIN_ORDER = 0.2
 #: 0.25 is loose enough that every N01 plan passes it at 0.017 and tight enough that
 #: the Ginzburg-Landau case cannot.
 STRONG_ERROR_MAX_SE_FRAC = 0.25
+
+
+#: The smallest standard error the fitted order is ever credited with, in orders.
+#:
+#: `graded_error_bound`'s inequality is exact; what it estimates is ``r = 2^-p``, and
+#: the allowance for getting that wrong is ``ci_mult * se_order``. On an additive-noise
+#: scheme the two ladder differences are so nearly proportional that the delta method
+#: returns ``se_order`` of 0.000 -- correctly, as a statement about sampling -- and the
+#: allowance vanishes with it. What does not vanish is that ``e(dt) = C dt^p`` is
+#: itself only the leading term: the true ``||e1||/||e0||`` differs from ``2^-p`` by
+#: the next one.
+#:
+#: Measured 2026-11-28: with no floor the bound came out **7e-5 short** of the true
+#: graded error on the three `sde_sciml_additive` plans, the three where it is attained
+#: exactly and nothing else is left over. 0.001 is 20x the shortfall and widens the
+#: bound by 0.14% at ``p = 1``, which is nothing beside the 1.26x median conservatism
+#: it already carries. A gate may not rest on "short by less than we care about".
+SE_ORDER_FLOOR = 0.001
+
+
+def _rms(v):
+    """Root-mean-square over every entry: the norm ``verify._rel_l2_over_paths``
+    grades in. Pooled over paths **and** state components, because that function
+    takes ``np.mean`` over the whole ``(paths, d)`` array rather than per component."""
+    v = np.asarray(v, dtype=float)
+    return float(np.sqrt(np.mean(v ** 2)))
+
+
+def graded_error_bound(terminals, *, ci_mult=ORDER_CI_MULT,
+                       min_order=STRONG_ERROR_MIN_ORDER):
+    """An **upper bound** on the pathwise error the harness grades. This one gates.
+
+    ``{"rel_err": float, ...}`` or ``{"rel_err": None, "reason": ...}``. The number is
+    one-sided: below the tolerance it certifies a pass, and above it decides nothing
+    (see `score.certify`). `strong_error` above is the companion point estimate, kept
+    for ranking.
+
+    **Why a bound exists at all**, which is the thing the shipped point estimate was
+    registered as not having. Write the error at the coarsest level ``e0 = X0 - truth``
+    and at the next ``e1``. Then by the reverse triangle inequality::
+
+        ||X0 - X1|| = ||e0 - e1|| >= ||e0|| - ||e1|| = ||e0|| (1 - r)
+
+    with ``r = ||e1||/||e0|| = 2^-p``, so ``||e0|| <= ||X0 - X1|| / (1 - 2^-p)``. That
+    is the same ``1/(1 - 2^-p)`` factor `strong_error` applies -- the factor is not a
+    biased approximation of the error, it is its **upper bound**, and it needs no
+    assumption about how the two levels' errors are correlated. It is attained with
+    equality exactly when they are parallel.
+
+    Measured 2026-11-28 over all 30 plans of the ten pathwise-graded problems (nine of
+    which carry an **exact** pathwise truth), `benchmark/strong_error_study.py`:
+
+    * the bound holds on **30 of 30**, ratio to the true graded error 1.000 to 3.29,
+      median 1.25;
+    * it is **attained** on the additive-noise schemes, where the correlation between
+      the two levels' errors is 1.000 to three decimals and the ratio is 1.000. Those
+      are the cases where ``e(dt) = C dt^p`` with a deterministic ``C`` is literally
+      true;
+    * the correlation is 0.65 to 0.86 on every multiplicative-noise scheme, and that
+      -- not the norm, not the tails -- is the whole of the old "2.1x to 4.2x bias".
+      Inverting the exact relation ``||e0-e1||^2 = ||e0||^2 (1 + r^2 - 2 rho r)`` with
+      the measured ``rho`` lands within 1% of the truth on 30 of 30, which is what
+      identifies the mechanism. ``rho`` is not available without a truth, so the bound
+      is what remains.
+
+    **The CI widening is not optional.** At the fitted order's point value the bound
+    is violated by up to 0.9% on four plans -- all four cases where it is tight, where
+    the Monte-Carlo error of the bound itself is the only thing left. Taking ``p`` at
+    ``ci_mult`` standard errors **low** (a smaller ``p`` is a larger ``r`` is a looser
+    bound) restores it, worst case 1.0004. So the order's own standard error
+    is part of the bound and not a diagnostic beside it.
+
+    **Three things it abstains on**, each measured rather than assumed:
+
+    * ``p_lo < min_order``: the factor diverges as ``p -> 0``. One plan of the 30 --
+      Euler-Maruyama on geometric Brownian motion, whose order fits at 0.141 +/- 0.179
+      -- would otherwise report a bound 9e8 times its own error.
+    * a difference at the roundoff floor: the component is integrated exactly and
+      there is no discretization error to bound.
+    * a bound so large that the finest level can no longer stand in for the truth in
+      the denominator (it would admit a scale of zero).
+    * fewer than three levels, or a zero scale.
+
+    **The scale is the finest level, not the truth**, which the kernel does not have,
+    and that substitution is bounded rather than assumed away. The finest level's RMS
+    runs 0.999 to 1.002 of the truth's over the 30, and left uncorrected it put the
+    bound 1e-4 *below* the true error on the three plans where it is attained exactly
+    -- the denominator being the only slack left there. So the relative bound divides
+    by ``||X2|| - ||e2||``, with ``||e2||`` bounded by the same power law. A bound that
+    is short by 1e-4 is not a bound.
+    """
+    out = {"rel_err": None,
+           "source": "reverse-triangle bound at dt0, in the graded norm"}
+    levels = list(terminals or ())
+    if len(levels) < 3:
+        return {**out, "reason": "the bound needs three CRN levels"}
+    X = [np.asarray(x, dtype=float).reshape(len(x), -1) for x in levels]
+    if len({x.shape for x in X}) != 1:
+        return {**out, "reason": f"the levels disagree in shape: "
+                                 f"{[x.shape for x in X]}"}
+    scale = _rms(X[-1])
+    if not np.isfinite(scale) or scale <= 0.0:
+        return {**out, "reason": "the finest level's terminal states are zero, so "
+                                 "there is no relative error to bound"}
+    q01 = ((X[0] - X[1]) ** 2).ravel()
+    q12 = ((X[1] - X[2]) ** 2).ravel()
+    m01, m12 = float(np.mean(q01)), float(np.mean(q12))
+    d01, d12 = math.sqrt(max(m01, 0.0)), math.sqrt(max(m12, 0.0))
+    if d01 <= ROUNDOFF_REL * scale:
+        return {**out, "reason": "the coarsest ladder difference is at the roundoff "
+                                 "floor: this problem is integrated exactly, so there "
+                                 "is no discretization error to bound"}
+    if m12 <= 0.0:
+        return {**out, "reason": "the finer ladder difference is exactly zero, so the "
+                                 "order has no second point to fit"}
+    p = math.log2(d01 / d12)
+    # var(log2 ||d||) for an RMS norm: ||d||^2 is a sample mean, so the delta method
+    # on that mean carries through the square root and the log, giving the 1/(2 ln 2).
+    # The covariance term is kept for the reason `strong_order` keeps its own: the two
+    # differences share the middle level's paths, and dropping it understates the bar.
+    n = len(q01)
+    se_p = None
+    if n > 1:
+        cov = np.cov(q01, q12, ddof=1) / n
+        var = (float(cov[0, 0]) / m01 ** 2 + float(cov[1, 1]) / m12 ** 2
+               - 2.0 * float(cov[0, 1]) / (m01 * m12)) / (2.0 * math.log(2.0)) ** 2
+        se_p = float(math.sqrt(max(var, 0.0)))
+    out.update({"d01_rel": d01 / scale, "d12_rel": d12 / scale, "scale": scale,
+                "order_fitted": p, "se_order": se_p, "count": int(n),
+                "ci_mult": float(ci_mult)})
+    se_eff = max(se_p if se_p is not None else 0.0, SE_ORDER_FLOOR)
+    out["se_order_used"] = se_eff
+    p_lo = p - float(ci_mult) * se_eff
+    out["order_used"] = p_lo
+    if p_lo < float(min_order):
+        return {**out, "reason": (
+            f"the order's lower confidence end is {p_lo:.3g}, below {min_order:g}, "
+            f"where 1/(1 - 2^-p) stops being conditioned: the bound exists but is "
+            f"too loose to say anything (fitted {p:.3g}"
+            + (f" +/- {se_p:.3g}" if se_p is not None else "") + ")")}
+    inflation = 1.0 / (1.0 - 2.0 ** -p_lo)
+    # The absolute bound is exact; the **relative** one has to bound the denominator
+    # too. The harness divides by ``||truth||`` and the kernel has only ``||X2||``,
+    # and ``||X2|| <= ||truth|| + ||e2||``, so ``||truth|| >= ||X2|| - ||e2||`` and the
+    # relative bound must divide by that. ``||e2|| <= r^2 ||e0||`` from the same power
+    # law, taken at ``p_lo`` for the same reason -- a larger r is the conservative end.
+    #
+    # Not cosmetic, and measured: without this the bound came out 0.99990 of the true
+    # error on the three additive-noise plans, where it is attained exactly and the
+    # denominator is the only slack left. A bound that is 1e-4 short is not a bound,
+    # and a gate may not rest on "short by less than we care about". With it the
+    # measured worst case over the 30 plans is 1.0000.
+    absolute = d01 * inflation
+    e2_ceiling = absolute * 2.0 ** (-2.0 * p_lo)
+    denom = scale - e2_ceiling
+    if denom <= 0.0:
+        return {**out, "reason": (
+            f"the bound on the error ({absolute / scale:.3g} relative) is too large "
+            f"for the finest level to stand in for the truth in the denominator: it "
+            f"admits a scale of zero, so there is no relative bound")}
+    out.update({"rel_err": absolute / denom, "inflation": inflation,
+                "denominator_relative": denom / scale,
+                "point_estimate": (d01 / scale) / (1.0 - 2.0 ** -p)})
+    return out
 
 
 def strong_error(detail, order, *, ci_mult=ORDER_CI_MULT):

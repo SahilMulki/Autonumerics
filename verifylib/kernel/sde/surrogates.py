@@ -12,6 +12,8 @@ worse than no surrogate at all.
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 from ...operator import evaluate
@@ -106,6 +108,10 @@ def kolmogorov(spec, *, widen=1.5):
     (plan §11 D7). A boundary coinciding with a support the spec *gates* on is the
     state space's own edge, and widening across it measures a different problem.
     :func:`declared_support` reads those, and :func:`_widen` holds them.
+
+    The **scale** the widening happens on is likewise a property of the declared state
+    space: on a positive half-line it is geometric, so a 1.5x widening cannot leave the
+    domain. `_widen` records which it used in ``widen_geometry``.
     """
     kol = (spec.get("verification") or {}).get("kolmogorov") or {}
     bounds = kol.get("bounds")
@@ -132,7 +138,7 @@ def kolmogorov(spec, *, widen=1.5):
     payoffs = kol.get("payoffs") or ["x", "x**2"]
     Nx, Nt = int(kol.get("Nx", 4001)), int(kol.get("Nt", 4000))
     support = declared_support(spec)
-    wide, pinned = _widen(bounds, widen, support)
+    wide, pinned, geometry = _widen(bounds, widen, support)
     got = {}
     for label, span in (("base", bounds), ("wide", wide)):
         got[label] = [_solve_backward(spec, params, T, span, Nx, Nt, phi, float(x0))
@@ -154,7 +160,7 @@ def kolmogorov(spec, *, widen=1.5):
                               f"space in `verification.declared_support` so the "
                               f"widening is pinned at the real boundary.",
                     "bounds": list(bounds), "widened": wide, "pinned": pinned,
-                    "declared_support": list(support)}
+                    "widen_geometry": geometry, "declared_support": list(support)}
             return None, {"reason": f"the backward Kolmogorov solve failed on the "
                                     f"base span {list(bounds)}",
                           "bounds": list(bounds)}
@@ -167,7 +173,7 @@ def kolmogorov(spec, *, widen=1.5):
         out["variance"] = m2 - m1 * m1
     detail = {"route": "kolmogorov", "truncation_shift": shifts,
               "bounds": list(bounds), "widened": wide, "pinned": pinned,
-              "declared_support": list(support)}
+              "widen_geometry": geometry, "declared_support": list(support)}
     if len(pinned) == 2:
         # Nothing artificial was widened, so the guard measured nothing. It passes
         # -- correctly, there is no truncation to be insensitive to -- and says so,
@@ -229,16 +235,39 @@ def declared_support(spec):
 
 
 def _widen(bounds, factor, support=(None, None)):
-    """``(widened bounds, names of the sides held)``.
+    """``(widened bounds, names of the sides held, geometry)``.
 
-    The *span* grows by ``factor`` either way. What changes is the anchor: with
-    nothing declared it is the midpoint, as before; with a boundary pinned by a
-    declared support the span grows away from that boundary, which is the far-field
-    widening a formulator checking a one-sided domain would do by hand. Measured on
-    ``sde_ginzburg_landau_s6``: ``[0, 24]`` at 1.5x becomes ``[0, 36]``, reproducing
-    the spec's own recorded 0.36% shift to three figures, where symmetric widening
-    produced ``[-6, 30]`` -- an artificial boundary at ``x = -6``, across the point
-    where ``g(x) = sigma*x`` degenerates, over a region the process never visits.
+    The *span* grows by ``factor`` every way. What changes is the anchor and the
+    scale:
+
+    * with a boundary **pinned** by a declared support the span grows away from that
+      boundary, which is the far-field widening a formulator checking a one-sided
+      domain would do by hand. Measured on ``sde_ginzburg_landau_s6``: ``[0, 24]`` at
+      1.5x becomes ``[0, 36]``, reproducing the spec's own recorded 0.36% shift to
+      three figures, where symmetric widening produced ``[-6, 30]`` -- an artificial
+      boundary at ``x = -6``, across the point where ``g(x) = sigma*x`` degenerates,
+      over a region the process never visits;
+    * on a **strictly positive domain** whose declared support is bounded below by
+      zero, the widening is **geometric** -- the span grows by ``factor`` in ``log x``
+      -- so the widened domain stays inside the state space by construction;
+    * otherwise it is arithmetic about the midpoint, as before.
+
+    **Why the geometric branch exists** (2026-11-28). ``sde_aitsahalia_rate`` declares
+    ``[0.05, 10]`` on a process living on ``X > 0`` whose drift carries ``a_m1 / X``.
+    Neither bound coincides with the support, so nothing pins, and the arithmetic
+    widening is ``[-2.4375, 12.4875]`` -- straight through the singularity at zero and
+    out of the equation's domain, which returns a non-finite answer. Its own spec says
+    so in prose: *"a widening that extends the lower edge to X <= 0 leaves the
+    equation's domain and is not a meaningful sensitivity test"*, and records that
+    declaring the support edge at 0.0 instead pins the bound but makes the base
+    reference NaN, since the coefficient is evaluated at the grid's first point.
+
+    So the fix is not a side the spec may exempt -- it is the scale the widening is
+    performed on, which a positive multiplicative process picks out on its own. It is
+    **not gameable**: a spec cannot choose which boundary to skip, and the geometric
+    widening moves *both* edges (``[0.05, 10]`` becomes ``[0.0133, 37.6]``), so it is a
+    strictly stronger test than the upward-only study the formulator ran by hand. Both
+    spans solve, and the measured shift is 1.3e-07.
     """
     lo, hi = float(bounds[0]), float(bounds[1])
     span = (hi - lo) * float(factor)
@@ -247,13 +276,24 @@ def _widen(bounds, factor, support=(None, None)):
               if isinstance(declared, (int, float))
               and abs(edge - float(declared)) <= PIN_RTOL * max(1.0, abs(float(declared)))]
     if len(pinned) == 2:
-        return [lo, hi], pinned
+        return [lo, hi], pinned, "held"
     if pinned == ["lower"]:
-        return [lo, lo + span], pinned
+        return [lo, lo + span], pinned, "arithmetic"
     if pinned == ["upper"]:
-        return [hi - span, hi], pinned
+        return [hi - span, hi], pinned, "arithmetic"
+    # A declared lower support of zero or above, on bounds that are themselves
+    # strictly positive: the state space is a positive half-line and `log x` is the
+    # scale the far field lives on. `lo > 0` is required and not merely implied --
+    # `sde_ginzburg_landau_s6`'s `[0, 24]` has a declared support of 0 and a bound
+    # *at* it, which the pin above has already handled, and `log 0` is not a number.
+    low_support = support[0]
+    if (isinstance(low_support, (int, float)) and not isinstance(low_support, bool)
+            and float(low_support) >= 0.0 and lo > 0.0 and hi > 0.0):
+        centre = 0.5 * (math.log(lo) + math.log(hi))
+        half = 0.5 * float(factor) * math.log(hi / lo)
+        return [math.exp(centre - half), math.exp(centre + half)], pinned, "geometric"
     mid, half = 0.5 * (lo + hi), 0.5 * span
-    return [mid - half, mid + half], pinned
+    return [mid - half, mid + half], pinned, "arithmetic"
 
 
 def _solve_backward(spec, params, T, bounds, Nx, Nt, phi, x0):

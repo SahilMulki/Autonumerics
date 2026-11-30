@@ -327,10 +327,19 @@ def test_only_the_notable_suite_declares_sde_diagnostics():
     domain gates of N03, N04, N06 and N08. Every other SDE entry still declares none."""
     declared = [p["slug"] for p in P.PROBLEMS
                 if p["type"] == "sde" and p.get("diagnostics")]
+    # The `notable-hardened` restatements inherit their originals' diagnostics by
+    # construction (§19): the gate is part of the scenario, not of the scaffolding.
     assert declared == ["sde_kubo_oscillator", "sde_aitsahalia_rate",
                         "sde_wright_fisher_mutation", "sde_sis_epidemic",
-                        "sde_three_halves_vol"]
-    assert all(P.by_slug(s).get("suite") == "notable" for s in declared)
+                        "sde_three_halves_vol",
+                        "sde_kubo_oscillator_hardened",
+                        "sde_aitsahalia_rate_hardened",
+                        "sde_wright_fisher_mutation_hardened",
+                        "sde_sis_epidemic_hardened",
+                        "sde_three_halves_vol_hardened",
+                        "sde_sphere_brownian_hardened"]
+    assert all(P.by_slug(s).get("suite") in ("notable", "notable-hardened")
+               for s in declared)
 
 
 def test_a_structural_gate_never_ships_alone_on_an_sde_problem():

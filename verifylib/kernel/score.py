@@ -833,27 +833,39 @@ def certify(evidence):
         # moments.
         #
         # **The cap keys on `strong_rel_err_gated`, not on the presence of a
-        # number.** Since 2026-11-22 the kernel does publish a `strong_rel_err` --
-        # `crn.strong_error`'s self-convergence estimate -- and that number is
-        # deliberately not allowed to lift this cap. It is calibrated for *ranking*,
-        # where a shared bias is free, and it runs 2.1x to 4.2x above the harness's
-        # true graded error with a bias that grows as the fitted order falls. A gate
-        # would be decided by exactly that bias: N01's shipped plan estimates 0.0180
-        # against a 0.02 gate, a 10% margin on a 2x-biased statistic. Certifying on
-        # it would be the same mistake this cap exists to stop, moved one step later.
+        # number**, and two different numbers reach here with two different rights.
+        #
+        # `strong_rel_err` -- `crn.strong_error`'s per-component self-convergence
+        # estimate -- is deliberately not allowed to lift this cap, and never was. It
+        # is calibrated for *ranking*, where a shared bias is free. Measured over 30
+        # plans it lands between 0.54x and 4.45x of the harness's graded error, so it
+        # is not even reliably conservative: a gate decided by it would certify a plan
+        # whose true error is 1.8x what it claims. N01's shipped plan estimates 0.0180
+        # against a 0.02 gate, a 10% margin on a statistic with that spread.
+        #
+        # `strong_rel_err_bound` -- `crn.graded_error_bound` -- is allowed to, since
+        # 2026-11-28. It is an upper bound in the norm the harness grades rather than
+        # an estimate, so `bound <= tol` *proves* the gate is cleared. `bound > tol`
+        # proves nothing and lands here, which is why this reason distinguishes the
+        # three ways the gate can go undecided instead of calling them all "not
+        # measured". See `sde/driver._strong_gate_cleared`.
         measured = evidence.get("strong_rel_err")
+        bound = evidence.get("strong_rel_err_bound")
+        if isinstance(bound, (int, float)) and not isinstance(bound, bool):
+            why = (f"the kernel's upper bound on it ({float(bound):.3g}) is above "
+                   f"that line, which leaves the gate undecided rather than failed "
+                   f"-- a bound above the line is consistent with a true error well "
+                   f"below it")
+        elif isinstance(measured, (int, float)) and not isinstance(measured, bool):
+            why = (f"the ladder could not bound it (the per-component estimate "
+                   f"{float(measured):.3g} is calibrated for ranking only and may "
+                   f"not certify), so the gate could not be evaluated")
+        else:
+            why = ("nothing measured a strong error, so the gate could not be "
+                   "evaluated; moment evidence does not stand in for it")
         caps.append({"source": "strong_gate_not_measured", "score": 9,
-                     "reason": (
-                         f"the problem declares a pathwise strong-error gate "
-                         f"(strong_rel_err_max {strong_tol:g}) and the kernel's "
-                         f"strong error ({measured:.3g}) is a self-convergence "
-                         f"estimate calibrated for ranking only, so the gate could "
-                         f"not be evaluated"
-                         if isinstance(measured, (int, float)) else
-                         f"the problem declares a pathwise strong-error gate "
-                         f"(strong_rel_err_max {strong_tol:g}) and nothing measured "
-                         f"a strong error, so the gate could not be evaluated; "
-                         f"moment evidence does not stand in for it")})
+                     "reason": (f"the problem declares a pathwise strong-error gate "
+                                f"(strong_rel_err_max {strong_tol:g}) and {why}")})
     not_reported_fn = list(evidence.get("not_reported_functionals") or [])
     if not_reported_fn:
         # The same rule as above, for a declared scalar quantity of interest. A gate
@@ -867,9 +879,19 @@ def certify(evidence):
         # A plan that cannot fit in the grader's memory ceiling has not been shown to
         # work, however good its moments are: the run that produces the graded answer
         # is the one that has to complete. `sandbox.DEFAULT_MEM_MB` is the same 4096 MB
-        # `benchmark/run.py` verifies under, but `RLIMIT_AS` is advisory on macOS and
-        # ignored outright for most allocations, so the ceiling cannot be *enforced*
-        # here -- only measured. This is the measurement binding.
+        # `benchmark/run.py` verifies under, and `RLIMIT_AS` is advisory on macOS and
+        # ignored outright for most allocations -- so until 2026-11-28 the ceiling
+        # could not be *enforced* here, only measured, and this cap was the
+        # measurement binding.
+        #
+        # It is enforced now, by the resident-set watchdog in `sandbox.supervise`,
+        # and that does not make this cap dead. It narrows what reaches it: a solver
+        # that *stays* above the ceiling is killed and never returns a peak at all,
+        # so what still arrives here is the solver that spiked above it between two
+        # 250 ms polls and finished -- which is exactly the plan whose graded run, at
+        # a larger path count, would not finish. The cap and the watchdog catch the
+        # two halves of one failure, and the watchdog's own sampled figure
+        # deliberately does not feed this one: see `sandbox.RSS_POLL_S`.
         #
         # Capped at 4 rather than failed: the arithmetic is real and the plan may be
         # numerically correct, so this is "not demonstrated at the graded scale",

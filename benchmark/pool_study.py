@@ -33,11 +33,30 @@ import pathlib
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+for _p in (str(ROOT), str(ROOT / "benchmark")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+import problems as _problems  # noqa: E402
+import setup as _setup  # noqa: E402
 
 from benchmark.rank_study import CORPORA, workspace_for  # noqa: E402
 from verifylib import pool  # noqa: E402
+
+
+def reconstructed_grading(pid, arm):
+    """The `pool.GRADING_FILE` entry a run of ``pid`` under ``arm`` would have had.
+
+    Workspaces staged before 2026-11-28 carry no sidecar, and `pool.check_terminal_law`
+    and `pool.check_conditioning` now stand down where the staging forbids or cannot
+    grade an exact-law draw. Replaying the old pools therefore needs the entry, and it
+    is *reconstructed* rather than written into the snapshot: the route, the suite and
+    the arm are properties of the problem and the run's config, so a frozen artifact
+    does not have to be edited to say what it already was. ``None`` for an id this
+    checkout does not know, which replays it unconditioned.
+    """
+    problem = next((p for p in _problems.PROBLEMS if p["id"] == pid), None)
+    return None if problem is None else _setup.grading_entry(problem, arm=arm)
 
 
 def corpus_problems(name):
@@ -55,14 +74,22 @@ def corpus_problems(name):
             continue
         tree = ROOT / workspace_for(rel)
         for record in json.loads(path.read_text())["results"]:
-            out[record["id"]] = (record["slug"], tree / record["slug"])
-    return [(pid, slug, d) for pid, (slug, d) in sorted(out.items())]
+            # The arm comes from the record, not from a default: the whole point of the
+            # grading sidecar is that a pool's findings cannot be read without knowing
+            # which arm staged it, and the frozen run wrote the arm down per entry.
+            out[record["id"]] = (record["slug"], tree / record["slug"],
+                                 record.get("arm"))
+    return [(pid, slug, d, arm) for pid, (slug, d, arm) in sorted(out.items())]
 
 
 def tree_problems(tree):
-    """``[(slug, slug, dir)]`` for every problem directory under one workspace tree."""
+    """``[(slug, slug, dir, None)]`` for every problem directory under one tree.
+
+    No arm: a live tree carries its own `grading.json` where it was staged after
+    2026-11-28, and nothing else here knows what staged it. ``None`` means "read the
+    directory", which is the behaviour that file exists for."""
     base = ROOT / tree
-    return [(d.name, d.name, d) for d in sorted(base.iterdir())
+    return [(d.name, d.name, d, None) for d in sorted(base.iterdir())
             if (d / "problem_spec.json").is_file()] if base.is_dir() else []
 
 
@@ -83,13 +110,16 @@ def _kind(path):
     return "boundary-fact" if path.startswith("verification.") else "other"
 
 
-def study(problems):
+def study(problems, *, reconstruct=True):
     rows = []
-    for pid, slug, directory in problems:
-        found = pool.check_problem(str(directory))
+    for pid, slug, directory, arm in problems:
+        grade = (reconstructed_grading(pid, arm)
+                 if reconstruct and arm is not None else None)
+        found = pool.check_problem(str(directory), grade=grade)
         rows.append({
             "id": pid, "slug": slug, "dir": str(directory.relative_to(ROOT)),
             "exists": directory.is_dir(),
+            "grading": grade or pool.grading(str(directory)) or None,
             "findings": [{**f.as_dict(), "kind": _kind(f.path)} for f in found],
         })
     return rows
@@ -127,6 +157,10 @@ def main(argv=None):
     ap.add_argument("--tree", help="a workspace tree to walk instead of a corpus, "
                                    "e.g. `workspace` for the live one.")
     ap.add_argument("--slugs", nargs="*", help="restrict to these problem slugs.")
+    ap.add_argument("--no-reconstruct", action="store_true",
+                    help="do not reconstruct the grading sidecar for a corpus staged "
+                         "before it existed; replays the obligations unconditioned, "
+                         "which is what the findings looked like before 2026-11-28.")
     ap.add_argument("--json", metavar="PATH", help="write the rows to a JSON file")
     args = ap.parse_args(argv)
 
@@ -141,7 +175,7 @@ def main(argv=None):
         print(f"=== {label}: no problem directories found")
         return 0
 
-    rows = study(problems)
+    rows = study(problems, reconstruct=not args.no_reconstruct)
     summary = show(label, rows)
     if args.json:
         pathlib.Path(args.json).write_text(

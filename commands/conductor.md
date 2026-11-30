@@ -98,6 +98,17 @@ If `STATE.phase == init`:
    the plan-creator cannot supply the technique, say so in STATE.md and carry it through to
    REPORT.md as a verification gap: the reader needs to know the pool's ceiling was set here.
 
+   **You no longer have to work out whether the brief permits the technique.** The first two rows
+   ask for a plan that draws an exact law or integrates a component out with fresh randomness, and
+   on some problems that answer is inadmissible — a scheme-matched brief forbids it outright, and a
+   path-by-path grading cannot score it at all. The guard now reads the harness's own
+   `grading.json` beside `problem.md` and stands those two rows down where they cannot be met, so a
+   finding you see is one you can act on. Before 2026-11-28 it could not, and four of the seven
+   findings on the notable run were this: each was read, diagnosed and declined by hand, the same
+   reason recorded three separate times. If `grading.json` is absent (a user's own problem, outside
+   this benchmark) the rows are unconditioned and the old reading applies — check the brief
+   yourself before re-dispatching.
+
    **Why this is a phase and not advice.** `sde_heston_call_feller` and `sde_heston_call_hivar` are
    the same problem class under the same code and declare the same `terminal_law`. One pool
    contained an exact non-central χ² transition; the other contained three discretisations of it and

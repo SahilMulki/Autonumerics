@@ -196,13 +196,23 @@ def _c0_error(verify):
     errs, tols = v.get("functional_errs") or {}, v.get("functional_tol_used") or {}
     if errs:
         return max(e / (tols.get(k) or v["functional_tol"]) for k, e in errs.items())
-    # The moment route. Unlike the other two it records no tolerance alongside the
-    # error, so the gate comes from the module that applied it -- which is why these
-    # are imported rather than restated. Four of the nine notable entries are graded
-    # here (N03, N04, N06, N07), and before this they simply had no baseline column.
+    # The moment route. Four of the nine notable entries are graded here (N03, N04,
+    # N06, N07), and before this they simply had no baseline column.
+    #
+    # The gate comes from the record, not from this module's constants. `verify.py`
+    # writes `mean_tol`/`variance_tol` onto every component -- the tolerance it
+    # *actually applied*, including both the per-entry `var_tol`/`mean_tol` override
+    # and the reference-error widening -- so dividing by the module default was wrong
+    # twice over: it ignored a hardened entry's tightened gate (understating H03's
+    # baseline error 5x) and it ignored the reference floor wherever that floor bit.
+    # The constants remain only as the fallback for a record written before verify.py
+    # recorded its tolerances, so a frozen baseline stays readable.
     scaled = []
     for c in v.get("components") or []:
-        for moment, tol in (("variance", SDE_VAR_TOL), ("mean", SDE_MEAN_TOL)):
+        for moment, fallback in (("variance", SDE_VAR_TOL), ("mean", SDE_MEAN_TOL)):
+            key = "variance_tol" if moment == "variance" else "mean_tol"
+            tol = c.get(key)
+            tol = float(tol) if isinstance(tol, (int, float)) and tol else fallback
             # `near_zero_mean` is read per component rather than off the top-level
             # `worst_*`, for the same reason `run.plan_harness_error` does: the
             # rubric skips a near-zero mean, so a component's mean error must not

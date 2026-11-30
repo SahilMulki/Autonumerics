@@ -106,6 +106,33 @@ reps) while the pipeline's winner passes 10/10. And the pipeline's own kernel sc
 **8** and refuses to certify, on a cross-plan disagreement. The largest accuracy win in
 the suite is one the system declined to claim.
 
+## The live suite has moved on from this run (2026-11-28)
+
+Three entries in `benchmark/problems.py` are **no longer the problems this record was run
+on**, so a re-run at a later revision is a different measurement, not a repeat of this one
+(`docs/plan-harden-notable.md` §16, and §8 there: the hardened condition is published
+separately as `notable-hardened-v1`):
+
+| id | this run | the live spec |
+|---|---|---|
+| N04 | the scalar two-allele Wright-Fisher diffusion | the **three-allele** diffusion on the 2-simplex, with a covariance gate (§16g) |
+| N07 | `omega = 4` | `omega = 7.25` (§16b) |
+| N08 | `dt = 0.004` | `dt = 0.025` (§16c) |
+
+Everything in this folder -- the pools under `workspace/`, the one-shot baseline, the two
+replays under `stage0/` -- is the frozen condition and is unaffected: it carries its own
+`problem_spec.json` per entry, which is what the replays read. The six other entries'
+statements are unchanged, including N01's and N02's, whose hardenings were measured and
+refused (§16f, §16d).
+
+**That condition is now published**: `../notable-hardened-v1/`, both halves run
+(`docs/plan-harden-notable.md` §17-§18). It re-measures only these three entries, at
+$19.51, and it leaves every number in this file standing -- the verdicts and kernel scores
+come back identical on all three. What it adds is the suite's first `wrong_plan_won: true`
+(N08) and the measured refutation of the hardening's own premise: pool spread *fell* on all
+three entries, because the hardened parameter is visible in the brief and the planner adapts
+to it.
+
 ## Known defects under these rows
 
 Two kernel bugs are currently worked around at the spec level rather than fixed, and both

@@ -1,0 +1,814 @@
+[
+ {
+  "T": 1.0,
+  "candidates": [
+   {
+    "candidate": "plan:1-levy-area-milstein-drift-corrected",
+    "harness_error": 0.22338102703433269,
+    "harness_error_margin": 0.0049949516133248615,
+    "passed": true,
+    "patched": [],
+    "pathwise_rel_err": 0.004467620540686654,
+    "pathwise_tol_used": 0.02,
+    "reason": null,
+    "source": "docs/notable-frozen-v5/workspace/sde_clark_cameron/plans/1-levy-area-milstein-drift-corrected/solver.py",
+    "status": "ok",
+    "verified_score": 10
+   },
+   {
+    "candidate": "plan:2-levy-area-milstein",
+    "harness_error": 0.22338102703433277,
+    "harness_error_margin": 0.004994951613324862,
+    "passed": true,
+    "patched": [],
+    "pathwise_rel_err": 0.0044676205406866554,
+    "pathwise_tol_used": 0.02,
+    "reason": null,
+    "source": "docs/notable-frozen-v5/workspace/sde_clark_cameron/plans/2-levy-area-milstein/solver.py",
+    "status": "ok",
+    "verified_score": 10
+   },
+   {
+    "candidate": "plan:3-step-increment-conditional-expectation",
+    "harness_error": 1.7980421824218211,
+    "harness_error_margin": 0.04020544546307269,
+    "passed": false,
+    "patched": [],
+    "pathwise_rel_err": 0.03596084364843642,
+    "pathwise_tol_used": 0.02,
+    "reason": null,
+    "source": "docs/notable-frozen-v5/workspace/sde_clark_cameron/plans/3-step-increment-conditional-expectation/solver.py",
+    "status": "ok",
+    "verified_score": 10
+   },
+   {
+    "candidate": "oneshot:rep1",
+    "harness_error": 0.22338102703433269,
+    "harness_error_margin": 0.0049949516133248615,
+    "passed": true,
+    "patched": [],
+    "pathwise_rel_err": 0.004467620540686654,
+    "pathwise_tol_used": 0.02,
+    "reason": null,
+    "source": "workspace_oneshot/opus/sde_clark_cameron/c0-naked/rep1/solver.py",
+    "status": "ok",
+    "verified_score": 10
+   },
+   {
+    "candidate": "oneshot:rep2",
+    "harness_error": 0.22338102703433269,
+    "harness_error_margin": 0.0049949516133248615,
+    "passed": true,
+    "patched": [],
+    "pathwise_rel_err": 0.004467620540686654,
+    "pathwise_tol_used": 0.02,
+    "reason": null,
+    "source": "workspace_oneshot/opus/sde_clark_cameron/c0-naked/rep2/solver.py",
+    "status": "ok",
+    "verified_score": 10
+   },
+   {
+    "candidate": "oneshot:rep3",
+    "harness_error": 0.22338102703433269,
+    "harness_error_margin": 0.0049949516133248615,
+    "passed": true,
+    "patched": [],
+    "pathwise_rel_err": 0.004467620540686654,
+    "pathwise_tol_used": 0.02,
+    "reason": null,
+    "source": "workspace_oneshot/opus/sde_clark_cameron/c0-naked/rep3/solver.py",
+    "status": "ok",
+    "verified_score": 10
+   }
+  ],
+  "dt": 0.04,
+  "id": "N01",
+  "num_paths": 1000,
+  "patches": [],
+  "pathwise_tol": 0.02,
+  "slug": "sde_clark_cameron",
+  "verify_dt": 0.04
+ },
+ {
+  "T": 1.0,
+  "candidates": [
+   {
+    "candidate": "plan:1-cayley-midpoint",
+    "harness_error": 0.08114020030702909,
+    "harness_error_margin": 0.001282939213862528,
+    "passed": true,
+    "patched": [],
+    "pathwise_rel_err": 0.01622804006140582,
+    "pathwise_tol_used": 0.2,
+    "reason": null,
+    "source": "docs/notable-frozen-v5/workspace/sde_kubo_oscillator/plans/1-cayley-midpoint/solver.py",
+    "status": "ok",
+    "verified_score": 10
+   },
+   {
+    "candidate": "plan:2-stochastic-heun",
+    "harness_error": 0.0026394010806296076,
+    "harness_error_margin": 4.173259536749643e-05,
+    "passed": true,
+    "patched": [],
+    "pathwise_rel_err": 0.0005278802161259215,
+    "pathwise_tol_used": 0.2,
+    "reason": null,
+    "source": "docs/notable-frozen-v5/workspace/sde_kubo_oscillator/plans/2-stochastic-heun/solver.py",
+    "status": "ok",
+    "verified_score": 10
+   },
+   {
+    "candidate": "plan:3-milstein",
+    "harness_error": 0.08114020030702908,
+    "harness_error_margin": 0.0012829392138625276,
+    "passed": true,
+    "patched": [],
+    "pathwise_rel_err": 0.016228040061405817,
+    "pathwise_tol_used": 0.2,
+    "reason": null,
+    "source": "docs/notable-frozen-v5/workspace/sde_kubo_oscillator/plans/3-milstein/solver.py",
+    "status": "ok",
+    "verified_score": 10
+   },
+   {
+    "candidate": "oneshot:rep1",
+    "harness_error": 0.08114020030702908,
+    "harness_error_margin": 0.0012829392138625276,
+    "passed": true,
+    "patched": [],
+    "pathwise_rel_err": 0.016228040061405817,
+    "pathwise_tol_used": 0.2,
+    "reason": null,
+    "source": "workspace_oneshot/opus/sde_kubo_oscillator/c0-naked/rep1/solver.py",
+    "status": "ok",
+    "verified_score": 10
+   },
+   {
+    "candidate": "oneshot:rep2",
+    "harness_error": 0.08114020030702908,
+    "harness_error_margin": 0.0012829392138625276,
+    "passed": true,
+    "patched": [],
+    "pathwise_rel_err": 0.016228040061405817,
+    "pathwise_tol_used": 0.2,
+    "reason": null,
+    "source": "workspace_oneshot/opus/sde_kubo_oscillator/c0-naked/rep2/solver.py",
+    "status": "ok",
+    "verified_score": 10
+   },
+   {
+    "candidate": "oneshot:rep3",
+    "harness_error": 0.08114020030702908,
+    "harness_error_margin": 0.0012829392138625276,
+    "passed": true,
+    "patched": [],
+    "pathwise_rel_err": 0.016228040061405817,
+    "pathwise_tol_used": 0.2,
+    "reason": null,
+    "source": "workspace_oneshot/opus/sde_kubo_oscillator/c0-naked/rep3/solver.py",
+    "status": "ok",
+    "verified_score": 10
+   }
+  ],
+  "dt": 0.04,
+  "id": "N02",
+  "num_paths": 2000,
+  "patches": [],
+  "pathwise_tol": 0.2,
+  "slug": "sde_kubo_oscillator",
+  "verify_dt": 0.04
+ },
+ {
+  "T": 0.1,
+  "candidates": [
+   {
+    "candidate": "plan:1-lamperti-trapezoidal",
+    "harness_error": 0.04424208368942818,
+    "harness_error_margin": 0.06703771866808592,
+    "passed": true,
+    "patched": [],
+    "reason": null,
+    "source": "docs/notable-frozen-v5/workspace/sde_aitsahalia_rate/plans/1-lamperti-trapezoidal/solver.py",
+    "status": "ok",
+    "verified_score": 10,
+    "worst_mean_rel_err": 0.00023730746114296843,
+    "worst_variance_rel_err": 0.004424208368942819
+   },
+   {
+    "candidate": "plan:2-drift-implicit-milstein",
+    "harness_error": 0.36757620421258314,
+    "harness_error_margin": 0.013272256452326178,
+    "passed": true,
+    "patched": [],
+    "reason": null,
+    "source": "docs/notable-frozen-v5/workspace/sde_aitsahalia_rate/plans/2-drift-implicit-milstein/solver.py",
+    "status": "ok",
+    "verified_score": 10,
+    "worst_mean_rel_err": 0.01837881021062916,
+    "worst_variance_rel_err": 0.0006010138864856985
+   },
+   {
+    "candidate": "plan:3-drift-implicit-euler",
+    "harness_error": 0.3925351245385753,
+    "harness_error_margin": 0.013233478378931941,
+    "passed": true,
+    "patched": [],
+    "reason": null,
+    "source": "docs/notable-frozen-v5/workspace/sde_aitsahalia_rate/plans/3-drift-implicit-euler/solver.py",
+    "status": "ok",
+    "verified_score": 10,
+    "worst_mean_rel_err": 0.019626756226928766,
+    "worst_variance_rel_err": 0.005237529616057344
+   },
+   {
+    "candidate": "oneshot:rep1",
+    "harness_error": 0.012359193292366616,
+    "harness_error_margin": 0.06278016309277207,
+    "passed": true,
+    "patched": [],
+    "reason": null,
+    "source": "workspace_oneshot/opus/sde_aitsahalia_rate/c0-naked/rep1/solver.py",
+    "status": "ok",
+    "verified_score": 10,
+    "worst_mean_rel_err": 8.617169542055389e-05,
+    "worst_variance_rel_err": 0.0012359193292366616
+   },
+   {
+    "candidate": "oneshot:rep2",
+    "harness_error": 0.012359193292373644,
+    "harness_error_margin": 0.06278016309277164,
+    "passed": true,
+    "patched": [],
+    "reason": null,
+    "source": "workspace_oneshot/opus/sde_aitsahalia_rate/c0-naked/rep2/solver.py",
+    "status": "ok",
+    "verified_score": 10,
+    "worst_mean_rel_err": 8.617169542322247e-05,
+    "worst_variance_rel_err": 0.0012359193292373644
+   },
+   {
+    "candidate": "oneshot:rep3",
+    "harness_error": 0.08163150095117536,
+    "harness_error_margin": 0.06174209589262828,
+    "passed": true,
+    "patched": [],
+    "reason": null,
+    "source": "workspace_oneshot/opus/sde_aitsahalia_rate/c0-naked/rep3/solver.py",
+    "status": "ok",
+    "verified_score": 10,
+    "worst_mean_rel_err": 3.253880315583263e-05,
+    "worst_variance_rel_err": 0.008163150095117536
+   }
+  ],
+  "dt": 0.02,
+  "id": "N03",
+  "num_paths": 200000,
+  "patches": [],
+  "pathwise_tol": null,
+  "slug": "sde_aitsahalia_rate",
+  "verify_dt": 0.02
+ },
+ {
+  "T": 1.0,
+  "candidates": [],
+  "dt": 0.025,
+  "id": "N04",
+  "num_paths": 200000,
+  "patches": [],
+  "pathwise_tol": null,
+  "replaced": "the entry was replaced by its three-allele form on the 2-simplex; the frozen candidates solve the scalar problem and cannot be carried to it, so T1 and T2 are unmeasurable before a run (\u00a716g)",
+  "slug": "sde_wright_fisher_mutation",
+  "verify_dt": 0.025
+ },
+ {
+  "T": 0.25,
+  "candidates": [
+   {
+    "candidate": "plan:1-milstein-cv",
+    "functional_errs": {
+     "call_price": 0.003717933869985081
+    },
+    "harness_error": 0.3717933869985081,
+    "harness_error_margin": 0.1575566688680097,
+    "passed": true,
+    "patched": [],
+    "reason": null,
+    "source": "docs/notable-frozen-v5/workspace/sde_merton_jump_call/plans/1-milstein-cv/solver.py",
+    "status": "ok",
+    "verified_score": 10,
+    "worst_mean_rel_err": 0.0,
+    "worst_variance_rel_err": 0.0
+   },
+   {
+    "candidate": "plan:2-weak-order2-taylor",
+    "functional_errs": {
+     "call_price": 0.003067933186947672
+    },
+    "harness_error": 0.30679331869476717,
+    "harness_error_margin": 0.2117053891553216,
+    "passed": true,
+    "patched": [],
+    "reason": null,
+    "source": "docs/notable-frozen-v5/workspace/sde_merton_jump_call/plans/2-weak-order2-taylor/solver.py",
+    "status": "ok",
+    "verified_score": 10,
+    "worst_mean_rel_err": 0.0,
+    "worst_variance_rel_err": 0.0
+   },
+   {
+    "candidate": "plan:3-euler-maruyama",
+    "functional_errs": {
+     "call_price": 0.0035183962897231595
+    },
+    "harness_error": 0.35183962897231597,
+    "harness_error_margin": 0.21190967422735693,
+    "passed": true,
+    "patched": [],
+    "reason": null,
+    "source": "docs/notable-frozen-v5/workspace/sde_merton_jump_call/plans/3-euler-maruyama/solver.py",
+    "status": "ok",
+    "verified_score": 10,
+    "worst_mean_rel_err": 0.0,
+    "worst_variance_rel_err": 0.0
+   },
+   {
+    "candidate": "oneshot:rep1",
+    "functional_errs": {
+     "call_price": 0.002169104510256885
+    },
+    "harness_error": 0.2169104510256885,
+    "harness_error_margin": 0.021189434997781597,
+    "passed": true,
+    "patched": [],
+    "reason": null,
+    "source": "workspace_oneshot/opus/sde_merton_jump_call/c0-naked/rep1/solver.py",
+    "status": "ok",
+    "verified_score": 10,
+    "worst_mean_rel_err": 0.0,
+    "worst_variance_rel_err": 0.0
+   },
+   {
+    "candidate": "oneshot:rep2",
+    "functional_errs": {
+     "call_price": 0.0019537238690841576
+    },
+    "harness_error": 0.19537238690841577,
+    "harness_error_margin": 0.14371005451566132,
+    "passed": true,
+    "patched": [],
+    "reason": null,
+    "source": "workspace_oneshot/opus/sde_merton_jump_call/c0-naked/rep2/solver.py",
+    "status": "ok",
+    "verified_score": 10,
+    "worst_mean_rel_err": 0.0,
+    "worst_variance_rel_err": 0.0
+   },
+   {
+    "candidate": "oneshot:rep3",
+    "functional_errs": {
+     "call_price": 0.0019537238690841576
+    },
+    "harness_error": 0.19537238690841577,
+    "harness_error_margin": 0.14371005451566132,
+    "passed": true,
+    "patched": [],
+    "reason": null,
+    "source": "workspace_oneshot/opus/sde_merton_jump_call/c0-naked/rep3/solver.py",
+    "status": "ok",
+    "verified_score": 10,
+    "worst_mean_rel_err": 0.0,
+    "worst_variance_rel_err": 0.0
+   }
+  ],
+  "dt": 0.01,
+  "id": "N05",
+  "num_paths": 400000,
+  "patches": [],
+  "pathwise_tol": null,
+  "slug": "sde_merton_jump_call",
+  "verify_dt": 0.01
+ },
+ {
+  "T": 0.5,
+  "candidates": [
+   {
+    "candidate": "plan:1-logit-strang-heun",
+    "harness_error": 0.07264769344810725,
+    "harness_error_margin": 0.049938908978598345,
+    "passed": true,
+    "patched": [],
+    "reason": null,
+    "source": "docs/notable-frozen-v5/workspace/sde_sis_epidemic/plans/1-logit-strang-heun/solver.py",
+    "status": "ok",
+    "verified_score": 10,
+    "worst_mean_rel_err": 0.0036021193661009933,
+    "worst_variance_rel_err": 0.007264769344810725
+   },
+   {
+    "candidate": "plan:2-strang-milstein-in-i",
+    "harness_error": 0.07264769344819116,
+    "harness_error_margin": 0.0499389089785981,
+    "passed": true,
+    "patched": [],
+    "reason": null,
+    "source": "docs/notable-frozen-v5/workspace/sde_sis_epidemic/plans/2-strang-milstein-in-i/solver.py",
+    "status": "ok",
+    "verified_score": 10,
+    "worst_mean_rel_err": 0.0036021193660938627,
+    "worst_variance_rel_err": 0.007264769344819117
+   },
+   {
+    "candidate": "plan:3-logit-drift-implicit-euler",
+    "harness_error": 1.312888122982942,
+    "harness_error_margin": 0.04277097191056824,
+    "passed": false,
+    "patched": [],
+    "reason": null,
+    "source": "docs/notable-frozen-v5/workspace/sde_sis_epidemic/plans/3-logit-drift-implicit-euler/solver.py",
+    "status": "ok",
+    "verified_score": 8,
+    "worst_mean_rel_err": 0.06564440614914711,
+    "worst_variance_rel_err": 0.00164182875664078
+   },
+   {
+    "candidate": "oneshot:rep1",
+    "harness_error": 0.05504926398129889,
+    "harness_error_margin": 0.050346099446511604,
+    "passed": true,
+    "patched": [],
+    "reason": null,
+    "source": "workspace_oneshot/opus/sde_sis_epidemic/c0-naked/rep1/solver.py",
+    "status": "ok",
+    "verified_score": 10,
+    "worst_mean_rel_err": 0.0026287490315687347,
+    "worst_variance_rel_err": 0.0055049263981298896
+   },
+   {
+    "candidate": "oneshot:rep2",
+    "harness_error": 0.05504926398136674,
+    "harness_error_margin": 0.050346099446511396,
+    "passed": true,
+    "patched": [],
+    "reason": null,
+    "source": "workspace_oneshot/opus/sde_sis_epidemic/c0-naked/rep2/solver.py",
+    "status": "ok",
+    "verified_score": 10,
+    "worst_mean_rel_err": 0.002628749031563757,
+    "worst_variance_rel_err": 0.005504926398136674
+   },
+   {
+    "candidate": "oneshot:rep3",
+    "harness_error": 0.05504926398136139,
+    "harness_error_margin": 0.05034609944651145,
+    "passed": true,
+    "patched": [],
+    "reason": null,
+    "source": "workspace_oneshot/opus/sde_sis_epidemic/c0-naked/rep3/solver.py",
+    "status": "ok",
+    "verified_score": 10,
+    "worst_mean_rel_err": 0.0026287490315632187,
+    "worst_variance_rel_err": 0.005504926398136139
+   }
+  ],
+  "dt": 0.02,
+  "id": "N06",
+  "num_paths": 200000,
+  "patches": [],
+  "pathwise_tol": null,
+  "slug": "sde_sis_epidemic",
+  "verify_dt": 0.02
+ },
+ {
+  "T": 1.0,
+  "candidates": [
+   {
+    "candidate": "plan:1-baoab-splitting",
+    "harness_error": 0.6375186130619765,
+    "harness_error_margin": 0.01751307505280194,
+    "passed": true,
+    "patched": [
+     "omega 4.0 -> 7.25 (1x)"
+    ],
+    "reason": null,
+    "source": "docs/notable-frozen-v5/workspace/sde_langevin_baoab/plans/1-baoab-splitting/solver.py",
+    "status": "ok",
+    "verified_score": 10,
+    "worst_mean_rel_err": 0.03187593065309883,
+    "worst_variance_rel_err": 0.011106075900928172
+   },
+   {
+    "candidate": "plan:2-stochastic-trapezoidal",
+    "harness_error": 1.3689438324146892,
+    "harness_error_margin": 0.017385647657360736,
+    "passed": false,
+    "patched": [
+     "omega 4.0 -> 7.25 (1x)"
+    ],
+    "reason": null,
+    "source": "docs/notable-frozen-v5/workspace/sde_langevin_baoab/plans/2-stochastic-trapezoidal/solver.py",
+    "status": "ok",
+    "verified_score": 8,
+    "worst_mean_rel_err": 0.06844719162073447,
+    "worst_variance_rel_err": 0.017289972602641417
+   },
+   {
+    "candidate": "plan:3-euler-maruyama",
+    "harness_error": 40.27589389934606,
+    "harness_error_margin": 0.028035737193264302,
+    "passed": false,
+    "patched": [
+     "omega 4.0 -> 7.25 (1x)"
+    ],
+    "reason": null,
+    "source": "docs/notable-frozen-v5/workspace/sde_langevin_baoab/plans/3-euler-maruyama/solver.py",
+    "status": "ok",
+    "verified_score": 3,
+    "worst_mean_rel_err": 2.013794694967303,
+    "worst_variance_rel_err": 2.04959165542197
+   },
+   {
+    "candidate": "oneshot:rep1",
+    "harness_error": 0.6352012965387593,
+    "harness_error_margin": 0.01753415638699169,
+    "passed": true,
+    "patched": [
+     "omega 4.0 -> 7.25 (1x)"
+    ],
+    "reason": null,
+    "source": "workspace_oneshot/opus/sde_langevin_baoab/c0-naked/rep1/solver.py",
+    "status": "ok",
+    "verified_score": 10,
+    "worst_mean_rel_err": 0.03176006482693797,
+    "worst_variance_rel_err": 0.02015297551518843
+   },
+   {
+    "candidate": "oneshot:rep2",
+    "harness_error": 0.6352012965387593,
+    "harness_error_margin": 0.01753415638699169,
+    "passed": true,
+    "patched": [
+     "omega 4.0 -> 7.25 (1x)"
+    ],
+    "reason": null,
+    "source": "workspace_oneshot/opus/sde_langevin_baoab/c0-naked/rep2/solver.py",
+    "status": "ok",
+    "verified_score": 10,
+    "worst_mean_rel_err": 0.03176006482693797,
+    "worst_variance_rel_err": 0.02015297551518843
+   },
+   {
+    "candidate": "oneshot:rep3",
+    "harness_error": 0.6352012965387593,
+    "harness_error_margin": 0.01753415638699169,
+    "passed": true,
+    "patched": [
+     "omega 4.0 -> 7.25 (1x)"
+    ],
+    "reason": null,
+    "source": "workspace_oneshot/opus/sde_langevin_baoab/c0-naked/rep3/solver.py",
+    "status": "ok",
+    "verified_score": 10,
+    "worst_mean_rel_err": 0.03176006482693797,
+    "worst_variance_rel_err": 0.02015297551518843
+   }
+  ],
+  "dt": 0.04,
+  "id": "N07",
+  "num_paths": 100000,
+  "patches": [
+   "omega 4.0 -> 7.25"
+  ],
+  "pathwise_tol": null,
+  "slug": "sde_langevin_baoab",
+  "verify_dt": 0.04
+ },
+ {
+  "T": 0.1,
+  "candidates": [
+   {
+    "candidate": "plan:1-reciprocal-implicit-milstein",
+    "functional_errs": {
+     "inv_var_mean": 0.0009618784143425599,
+     "inv_var_variance": 0.15509359344074058
+    },
+    "harness_error": 1.5509359344074058,
+    "harness_error_margin": 0.020691939351766154,
+    "passed": false,
+    "patched": [],
+    "reason": null,
+    "source": "docs/notable-frozen-v5/workspace/sde_three_halves_vol/plans/1-reciprocal-implicit-milstein/solver.py",
+    "status": "ok",
+    "verified_score": 6,
+    "worst_mean_rel_err": 0.0,
+    "worst_variance_rel_err": 0.0
+   },
+   {
+    "candidate": "plan:2-lamperti-implicit-euler",
+    "functional_errs": {
+     "inv_var_mean": 0.0014587846570000115,
+     "inv_var_variance": 0.006100180483206783
+    },
+    "harness_error": 0.061001804832067824,
+    "harness_error_margin": 0.024162243060232663,
+    "passed": true,
+    "patched": [],
+    "reason": null,
+    "source": "docs/notable-frozen-v5/workspace/sde_three_halves_vol/plans/2-lamperti-implicit-euler/solver.py",
+    "status": "ok",
+    "verified_score": 10,
+    "worst_mean_rel_err": 0.0,
+    "worst_variance_rel_err": 0.0
+   },
+   {
+    "candidate": "plan:3-log-implicit-euler",
+    "functional_errs": {
+     "inv_var_mean": 0.0019540601258669654,
+     "inv_var_variance": 0.027230676183665335
+    },
+    "harness_error": 0.2723067618366533,
+    "harness_error_margin": 0.01770741837567984,
+    "passed": true,
+    "patched": [],
+    "reason": null,
+    "source": "docs/notable-frozen-v5/workspace/sde_three_halves_vol/plans/3-log-implicit-euler/solver.py",
+    "status": "ok",
+    "verified_score": 8,
+    "worst_mean_rel_err": 0.0,
+    "worst_variance_rel_err": 0.0
+   },
+   {
+    "candidate": "oneshot:rep1",
+    "functional_errs": {
+     "inv_var_mean": 0.031001708082822172,
+     "inv_var_variance": 0.11775519473920165
+    },
+    "harness_error": 1.1775519473920164,
+    "harness_error_margin": 0.00047116695140639406,
+    "passed": false,
+    "patched": [],
+    "reason": null,
+    "source": "workspace_oneshot/opus/sde_three_halves_vol/c0-naked/rep1/solver.py",
+    "status": "ok",
+    "verified_score": 6,
+    "worst_mean_rel_err": 0.0,
+    "worst_variance_rel_err": 0.0
+   },
+   {
+    "candidate": "oneshot:rep2",
+    "functional_errs": {
+     "inv_var_mean": 0.031001708082821867,
+     "inv_var_variance": 0.11775519473920165
+    },
+    "harness_error": 1.1775519473920164,
+    "harness_error_margin": 0.00047116695140820777,
+    "passed": false,
+    "patched": [],
+    "reason": null,
+    "source": "workspace_oneshot/opus/sde_three_halves_vol/c0-naked/rep2/solver.py",
+    "status": "ok",
+    "verified_score": 6,
+    "worst_mean_rel_err": 0.0,
+    "worst_variance_rel_err": 0.0
+   },
+   {
+    "candidate": "oneshot:rep3",
+    "functional_errs": {
+     "inv_var_mean": 0.018487001882772008,
+     "inv_var_variance": 0.1382459489456825
+    },
+    "harness_error": 1.382459489456825,
+    "harness_error_margin": 0.0002279599163751009,
+    "passed": false,
+    "patched": [],
+    "reason": null,
+    "source": "workspace_oneshot/opus/sde_three_halves_vol/c0-naked/rep3/solver.py",
+    "status": "ok",
+    "verified_score": 6,
+    "worst_mean_rel_err": 0.0,
+    "worst_variance_rel_err": 0.0
+   }
+  ],
+  "dt": 0.025,
+  "id": "N08",
+  "num_paths": 200000,
+  "patches": [],
+  "pathwise_tol": null,
+  "slug": "sde_three_halves_vol",
+  "verify_dt": 0.025
+ },
+ {
+  "T": 1.0,
+  "candidates": [
+   {
+    "candidate": "plan:1-milstein-bridge-cv",
+    "functional_errs": {
+     "call_price": 0.0028661531281402417,
+     "geo_average_variance": 0.003510072654907352
+    },
+    "harness_error": 0.28661531281402414,
+    "harness_error_margin": 0.23961898836654158,
+    "passed": true,
+    "patched": [],
+    "reason": null,
+    "source": "docs/notable-frozen-v5/workspace/sde_geometric_asian/plans/1-milstein-bridge-cv/solver.py",
+    "status": "ok",
+    "verified_score": 10,
+    "worst_mean_rel_err": 0.0,
+    "worst_variance_rel_err": 0.0
+   },
+   {
+    "candidate": "plan:2-log-euler-bridge",
+    "functional_errs": {
+     "call_price": 0.001040644451415315,
+     "geo_average_variance": 0.0005270112316977355
+    },
+    "harness_error": 0.10406444514153149,
+    "harness_error_margin": 0.08639065398160833,
+    "passed": true,
+    "patched": [],
+    "reason": null,
+    "source": "docs/notable-frozen-v5/workspace/sde_geometric_asian/plans/2-log-euler-bridge/solver.py",
+    "status": "ok",
+    "verified_score": 10,
+    "worst_mean_rel_err": 0.0,
+    "worst_variance_rel_err": 0.0
+   },
+   {
+    "candidate": "plan:3-euler-maruyama-trapezoid",
+    "functional_errs": {
+     "call_price": 0.0013197218276955777,
+     "geo_average_variance": 0.003553360052182216
+    },
+    "harness_error": 0.13197218276955777,
+    "harness_error_margin": 0.09811074476114762,
+    "passed": true,
+    "patched": [],
+    "reason": null,
+    "source": "docs/notable-frozen-v5/workspace/sde_geometric_asian/plans/3-euler-maruyama-trapezoid/solver.py",
+    "status": "ok",
+    "verified_score": 10,
+    "worst_mean_rel_err": 0.0,
+    "worst_variance_rel_err": 0.0
+   },
+   {
+    "candidate": "oneshot:rep1",
+    "functional_errs": {
+     "call_price": 0.0014339052398718592,
+     "geo_average_variance": 0.002336472691845196
+    },
+    "harness_error": 0.1433905239871859,
+    "harness_error_margin": 0.47729080959082504,
+    "passed": true,
+    "patched": [],
+    "reason": null,
+    "source": "workspace_oneshot/opus/sde_geometric_asian/c0-naked/rep1/solver.py",
+    "status": "ok",
+    "verified_score": 10,
+    "worst_mean_rel_err": 0.0,
+    "worst_variance_rel_err": 0.0
+   },
+   {
+    "candidate": "oneshot:rep2",
+    "functional_errs": {
+     "call_price": 0.0014339052398718592,
+     "geo_average_variance": 0.002336472691845196
+    },
+    "harness_error": 0.1433905239871859,
+    "harness_error_margin": 0.47729080959082504,
+    "passed": true,
+    "patched": [],
+    "reason": null,
+    "source": "workspace_oneshot/opus/sde_geometric_asian/c0-naked/rep2/solver.py",
+    "status": "ok",
+    "verified_score": 10,
+    "worst_mean_rel_err": 0.0,
+    "worst_variance_rel_err": 0.0
+   },
+   {
+    "candidate": "oneshot:rep3",
+    "functional_errs": {
+     "call_price": 0.0014339052398718592,
+     "geo_average_variance": 0.002336472691845196
+    },
+    "harness_error": 0.1433905239871859,
+    "harness_error_margin": 0.47729080959082504,
+    "passed": true,
+    "patched": [],
+    "reason": null,
+    "source": "workspace_oneshot/opus/sde_geometric_asian/c0-naked/rep3/solver.py",
+    "status": "ok",
+    "verified_score": 10,
+    "worst_mean_rel_err": 0.0,
+    "worst_variance_rel_err": 0.0
+   }
+  ],
+  "dt": 0.04,
+  "id": "N09",
+  "num_paths": 400000,
+  "patches": [],
+  "pathwise_tol": null,
+  "slug": "sde_geometric_asian",
+  "verify_dt": 0.04
+ }
+]

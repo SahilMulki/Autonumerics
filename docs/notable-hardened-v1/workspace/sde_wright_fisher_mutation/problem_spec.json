@@ -1,0 +1,343 @@
+{
+  "id": "sde_wright_fisher_mutation",
+  "equation_type": "SDE",
+  "sde_family": "wright_fisher_mutation_3allele",
+  "state_dimension": 2,
+  "noise_dimension": 3,
+  "noise_structure": "multiplicative",
+  "linear": false,
+  "stiff": false,
+  "equation": "dx_i = (theta_i - theta*x_i)/2 dt + sum_j sigma_ij(x) dW_j, i = 1, 2, with sigma sigma^T = a, a_ij(x) = x_i (delta_ij - x_j); state (x1, x2) = (X, Y) on the simplex x1 >= 0, x2 >= 0, x1 + x2 <= 1; x3 = 1 - x1 - x2",
+  "parameters": {
+    "X_0": 0.05,
+    "Y_0": 0.15,
+    "theta_1": 0.5,
+    "theta_2": 0.5,
+    "theta_3": 0.5,
+    "theta": 1.5
+  },
+  "time_interval": {
+    "T0": 0.0,
+    "T": 1.0
+  },
+  "initial_condition": {
+    "law": "deterministic",
+    "value": [
+      "X_0",
+      "Y_0"
+    ]
+  },
+  "milstein_eligible": false,
+  "milstein_ineligible_reason": "levy_area",
+  "diffusion_derivative": "Not used: the diffusion is a 2x3 matrix driven by three independent channels and the commutativity condition does not hold, so a Milstein correction needs the Levy areas of the channel pairs. The coefficients are also non-Lipschitz (sqrt) on the attainable boundary faces.",
+  "milstein_correction": null,
+  "analytic_moments": {
+    "has_analytic_solution": true,
+    "state_dimension": 2,
+    "mean_expression": "theta_1/theta + (X_0 - theta_1/theta)*np.exp(-theta*t/2)",
+    "variance_expression": "X_0**2*np.exp(-(theta+1)*t) + (theta_1+1)*((theta_1/theta)*(1 - np.exp(-(theta+1)*t))/(theta+1) + (X_0 - theta_1/theta)*(np.exp(-theta*t/2) - np.exp(-(theta+1)*t))/(theta/2+1)) - (theta_1/theta + (X_0 - theta_1/theta)*np.exp(-theta*t/2))**2",
+    "mean_X": "theta_1/theta + (X_0 - theta_1/theta)*np.exp(-theta*t/2)",
+    "variance_X": "X_0**2*np.exp(-(theta+1)*t) + (theta_1+1)*((theta_1/theta)*(1 - np.exp(-(theta+1)*t))/(theta+1) + (X_0 - theta_1/theta)*(np.exp(-theta*t/2) - np.exp(-(theta+1)*t))/(theta/2+1)) - (theta_1/theta + (X_0 - theta_1/theta)*np.exp(-theta*t/2))**2",
+    "mean_Y": "theta_2/theta + (Y_0 - theta_2/theta)*np.exp(-theta*t/2)",
+    "variance_Y": "Y_0**2*np.exp(-(theta+1)*t) + (theta_2+1)*((theta_2/theta)*(1 - np.exp(-(theta+1)*t))/(theta+1) + (Y_0 - theta_2/theta)*(np.exp(-theta*t/2) - np.exp(-(theta+1)*t))/(theta/2+1)) - (theta_2/theta + (Y_0 - theta_2/theta)*np.exp(-theta*t/2))**2",
+    "covariance_XY": "X_0*Y_0*np.exp(-(theta+1)*t) + (theta_1*theta_2/theta)*(1 - np.exp(-(theta+1)*t))/(theta+1) + 0.5*(theta_1*(Y_0 - theta_2/theta) + theta_2*(X_0 - theta_1/theta))*(np.exp(-theta*t/2) - np.exp(-(theta+1)*t))/(theta/2+1) - (theta_1/theta + (X_0 - theta_1/theta)*np.exp(-theta*t/2))*(theta_2/theta + (Y_0 - theta_2/theta)*np.exp(-theta*t/2))",
+    "values_at_T": {
+      "mean_X": 0.19949614339004582,
+      "variance_X": 0.04920683840155012,
+      "mean_Y": 0.2467327986641473,
+      "variance_Y": 0.0632228803034971,
+      "allele_covariance": -0.013431041141051772
+    },
+    "derivation": "Generator L f = sum_i (theta_i - theta x_i)/2 d_i f + 1/2 sum_ij x_i(delta_ij - x_j) d_ij f maps degree-n polynomials to degree-n polynomials. L x_i = (theta_i - theta x_i)/2; L x_i^2 = (theta_i+1) x_i - (theta+1) x_i^2; L x_1 x_2 = (theta_1 x_2 + theta_2 x_1)/2 - (theta+1) x_1 x_2. The resulting triangular linear ODE system (rates theta/2 and theta+1) is solved in closed form above and integrated independently in verification.moment_ode; the two agree to 3e-14 at T = 1. Stationary limits 1/3, 0.2, 1/15 match Dirichlet(1/2,1/2,1/2).",
+    "component_note": "mean_expression / variance_expression are component 0 (X = x1), identical to mean_X / variance_X; they are what the spec-level reference check pairs with verification.moment_ode. Y and the covariance were cross-checked by integrating the full 5-moment ODE (scipy, rtol 1e-12): agreement to 3e-14."
+  },
+  "drift_expression": "[(theta_1 - theta*X[:, 0])/2, (theta_2 - theta*X[:, 1])/2]  (prose for the solver; evaluated form is verification.generator.drift)",
+  "diffusion_expression": "2x3 matrix G with G_ik = sqrt(x_k)*(delta_ik - x_i), k = 1..3, x_3 = 1 - x_1 - x_2; G G^T = a. Any other factorisation of a is equally correct (see verification.generator.diffusion_matrix for the evaluated form)",
+  "diffusion_matrix_expression": "a_ij(x) = x_i*(delta_ij - x_j): a_11 = X(1-X), a_22 = Y(1-Y), a_12 = a_21 = -X*Y. Factorised as G_ik = sqrt(x_k)(delta_ik - x_i) over three channels",
+  "diffusion_derivative_expression": null,
+  "evaluation_thresholds": {
+    "variance_rel_err_max": 0.1,
+    "mean_rel_err_max": 0.05,
+    "near_zero_mean_threshold": 0.01,
+    "num_paths": 50000,
+    "graded_num_paths": 200000,
+    "seed": 42,
+    "dt": 0.025,
+    "dt0": 0.025,
+    "conv_levels": 3,
+    "stability_check": null,
+    "ci_mult": 2.0,
+    "functionals": {
+      "allele_covariance": {
+        "rel_tol": 0.1,
+        "gate": true
+      }
+    }
+  },
+  "verification": {
+    "expected_provenance": "analytic",
+    "moment_ode": {
+      "state": [
+        "m1",
+        "m2",
+        "s11",
+        "s22",
+        "s12"
+      ],
+      "rhs": [
+        "(theta_1 - theta*m1)/2",
+        "(theta_2 - theta*m2)/2",
+        "(theta_1 + 1)*m1 - (theta + 1)*s11",
+        "(theta_2 + 1)*m2 - (theta + 1)*s22",
+        "0.5*(theta_1*m2 + theta_2*m1) - (theta + 1)*s12"
+      ],
+      "initial": [
+        "X_0",
+        "Y_0",
+        "X_0**2",
+        "Y_0**2",
+        "X_0*Y_0"
+      ],
+      "closes_exactly": true,
+      "mean_from": "m1",
+      "variance_from": "s11 - m1**2",
+      "applies_to_component": 0,
+      "applies_to_name": "X",
+      "note": "Exact closure: drift affine and a_ij quadratic, so first and second moments form a closed linear system. The same hierarchy gives component 1 (Y): mean m2, variance s22 - m2**2; and the graded functional Cov(X(T), Y(T)) = s12 - m1*m2 = -0.0134310 at T = 1."
+    },
+    "kolmogorov": null,
+    "kolmogorov_note": "Not needed: the moment hierarchy closes exactly. A 2-D backward solve on the simplex is possible but adds nothing the moment ODE does not already give to machine precision.",
+    "stationary_density": {
+      "ergodic": true,
+      "note": "Stationary law is Dirichlet(1/2, 1/2, 1/2) on the 2-simplex; the scalar stationary-density route does not apply to a vector state, and T = 1 (slowest rate theta/2 = 0.75) is far from stationarity, so it is not a reference for the graded moments."
+    },
+    "terminal_law": null,
+    "terminal_law_note": "The transition law at finite T is a spectral series (Griffiths), not one of the implemented laws; no terminal_law is declared.",
+    "generator": {
+      "drift": [
+        "(theta_1 - theta*X[:, 0])/2",
+        "(theta_2 - theta*X[:, 1])/2"
+      ],
+      "diffusion_matrix": [
+        [
+          "np.sqrt(np.maximum(X[:, 0], 0.0))*(1 - X[:, 0])",
+          "-X[:, 0]*np.sqrt(np.maximum(X[:, 1], 0.0))",
+          "-X[:, 0]*np.sqrt(np.maximum(1 - X[:, 0] - X[:, 1], 0.0))"
+        ],
+        [
+          "-X[:, 1]*np.sqrt(np.maximum(X[:, 0], 0.0))",
+          "np.sqrt(np.maximum(X[:, 1], 0.0))*(1 - X[:, 1])",
+          "-X[:, 1]*np.sqrt(np.maximum(1 - X[:, 0] - X[:, 1], 0.0))"
+        ]
+      ],
+      "note": "G_ik = sqrt(x_k)(delta_ik - x_i) against three independent channels; G G^T = x_i delta_ij - x_i x_j exactly on the simplex (uses x1 + x2 + x3 = 1). Check: phi = X*Y gives L phi = (theta_1*Y + theta_2*X)/2 - (theta+1)*X*Y."
+    },
+    "expected_weak_order": 1.0,
+    "expected_strong_order": 0.5,
+    "expected_strong_order_milstein": 1.0,
+    "dynkin_test_functions": [
+      "X[:, 0]**2",
+      "X[:, 0]*X[:, 1]",
+      "np.exp(X[:, 0] + 2*X[:, 1])"
+    ],
+    "constraints": [
+      {
+        "name": "finite",
+        "expr": "np.all(np.isfinite(X), axis=1)",
+        "gate": true,
+        "note": "harness: every returned terminal state is finite"
+      },
+      {
+        "name": "simplex",
+        "expr": "(X[:, 0] >= 0) & (X[:, 1] >= 0) & (X[:, 0] + X[:, 1] <= 1)",
+        "gate": true,
+        "note": "harness: every terminal state non-negative and summing to at most 1; the exact process never leaves the simplex"
+      }
+    ],
+    "invariants": [
+      {
+        "name": "estimator_stability",
+        "gate": false,
+        "n_batches": 20,
+        "note": "batch-means check that num_paths has settled"
+      }
+    ],
+    "structural_facts": {
+      "attainable_boundary": "each face x_i = 0 is attainable (theta_i/2 = 1/4 < 1/2) and sqrt(x_i) is non-Lipschitz there; boundary treatment decides moment bias"
+    },
+    "theoretical_order": 0.5
+  },
+  "implementation_notes": "Three-allele Wright-Fisher diffusion with parent-independent mutation, theta_i = 1/2. State (x1, x2), x3 = 1 - x1 - x2, X_0 = (0.05, 0.15), T = 1. Diffusion given as the matrix a; any sigma with sigma sigma^T = a is admissible, but the verification kernel supplies dW with noise_dimension = 3 channels (natural factorisation G_ik = sqrt(x_k)(delta_ik - x_i)), so plans should consume a (num_paths, Nt, 3) increment array. A discretised time-stepping scheme at the given dt is REQUIRED; sampling an exact terminal law is not allowed. Plain Euler-Maruyama leaves the simplex; schemes must keep every terminal state finite, >= 0 and with x1 + x2 <= 1 (gated), without a post-hoc state clip that hides the excursion (boundary-preserving treatment such as coefficient truncation plus a principled projection/reflection, or a splitting with a boundary-preserving sub-step, should be declared and justified). Contract: solve_sde(num_paths, dt, T, seed=42) -> dict with terminal_paths (num_paths, 2), empirical_mean, empirical_variance (ddof=1), functionals['allele_covariance'] = Cov(x1(T), x2(T)) with ddof=1. Seed with np.random.default_rng(seed); Nt = max(1, round(T/dt)), dt = T/Nt; no work at import; standard library + numpy only. Called at num_paths=200000 and 50000 with dt=0.025, T=1, seed=42; the two estimates must differ and agree within sampling noise. Milstein is ineligible (Levy area, non-commutative 3-channel noise).",
+  "requirements": [
+    {
+      "id": "R1",
+      "kind": "equation",
+      "quote": "dx_i = ( theta_i - theta x_i ) / 2 dt + sum_j sigma_ij(x) dW_j,    i = 1, 2",
+      "status": "mapped",
+      "spec_path": "equation, verification.generator.drift, verification.moment_ode.rhs, drift_expression"
+    },
+    {
+      "id": "R2",
+      "kind": "parameter",
+      "quote": "theta_1 = theta_2 = theta_3 = 1/2, theta = theta_1 + theta_2 + theta_3 = 3/2",
+      "status": "mapped",
+      "spec_path": "parameters.theta_1, parameters.theta_2, parameters.theta_3, parameters.theta"
+    },
+    {
+      "id": "R3",
+      "kind": "domain",
+      "quote": "on the simplex x1 >= 0, x2 >= 0, x1 + x2 <= 1",
+      "status": "mapped",
+      "spec_path": "verification.constraints"
+    },
+    {
+      "id": "R4",
+      "kind": "initial_condition",
+      "quote": "The state is (x1, x2), in that order, starting at (0.05, 0.15)",
+      "status": "mapped",
+      "spec_path": "parameters.X_0, parameters.Y_0, initial_condition.value"
+    },
+    {
+      "id": "R5",
+      "kind": "domain",
+      "quote": "over the time interval [0, 1]",
+      "status": "mapped",
+      "spec_path": "time_interval"
+    },
+    {
+      "id": "R6",
+      "kind": "equation",
+      "quote": "a_ij(x) = x_i ( delta_ij - x_j ),        i, j = 1, 2",
+      "status": "mapped",
+      "spec_path": "diffusion_matrix_expression, verification.generator.diffusion_matrix, verification.moment_ode.rhs"
+    },
+    {
+      "id": "R7",
+      "kind": "method",
+      "quote": "Any sigma(x) with sigma sigma^T = a is a correct diffusion coefficient; which one you use is yours to choose, and so is how many Brownian channels you drive it with.",
+      "status": "ambiguous",
+      "spec_path": "noise_dimension, verification.generator.diffusion_matrix",
+      "note": "The kernel's CRN ladder needs one fixed channel count, but problem.md leaves it to the solver. Chose noise_dimension = 3 with the standard multi-allele Wright-Fisher factorisation G_ik = sqrt(x_k)(delta_ik - x_i) (G G^T = a exactly on the simplex, no singular denominators at the faces, unlike a 2-channel Cholesky). Plans must consume 3-channel increments for the CRN/Dynkin ladder; the graded harness call draws its own randomness so this does not restrict the graded run."
+    },
+    {
+      "id": "R8",
+      "kind": "other",
+      "quote": "the boundary faces are **attainable** -- the process reaches a face with positive probability and is pushed back by the mutation drift",
+      "status": "mapped",
+      "spec_path": "verification.structural_facts.attainable_boundary, implementation_notes"
+    },
+    {
+      "id": "R9",
+      "kind": "evaluation",
+      "quote": "The harness checks that every returned terminal state is finite, non-negative and sums to at most 1.",
+      "status": "mapped",
+      "spec_path": "verification.constraints"
+    },
+    {
+      "id": "R10",
+      "kind": "evaluation",
+      "quote": "the means and variances of x1(T) and x2(T), returned as `terminal_paths` of shape `(num_paths, 2)`",
+      "status": "mapped",
+      "spec_path": "analytic_moments.mean_X, analytic_moments.variance_X, analytic_moments.mean_Y, analytic_moments.variance_Y"
+    },
+    {
+      "id": "R11",
+      "kind": "evaluation",
+      "quote": "allele_covariance    Cov( x1(T), x2(T) )   (use ddof=1)",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.functionals.allele_covariance, analytic_moments.covariance_XY"
+    },
+    {
+      "id": "R12",
+      "kind": "evaluation",
+      "quote": "the first two moments solve a closed triangular linear ODE system, and the stationary law is Dirichlet(1/2, 1/2, 1/2)",
+      "status": "mapped",
+      "spec_path": "verification.moment_ode, analytic_moments, verification.stationary_density"
+    },
+    {
+      "id": "R13",
+      "kind": "evaluation",
+      "quote": "solve_sde(num_paths=200000, dt=0.025, T=1, seed=42)",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.graded_num_paths, evaluation_thresholds.dt, evaluation_thresholds.seed, time_interval.T"
+    },
+    {
+      "id": "R14",
+      "kind": "evaluation",
+      "quote": "and then again with `num_paths=50000`, everything else unchanged",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.num_paths"
+    },
+    {
+      "id": "R15",
+      "kind": "method",
+      "quote": "Use the `dt` you are given (do not hardcode a different step).",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.dt, implementation_notes"
+    },
+    {
+      "id": "R16",
+      "kind": "method",
+      "quote": "Seed all randomness with `np.random.default_rng(seed)` (not `np.random.seed`).",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.seed, implementation_notes"
+    },
+    {
+      "id": "R17",
+      "kind": "method",
+      "quote": "Round the step count: `Nt = max(1, round(T / dt))`, then `dt = T / Nt`.",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R18",
+      "kind": "method",
+      "quote": "Keep `solve_sde` importable \u2014 no work at module load outside `if __name__ == \"__main__\"`.",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R19",
+      "kind": "method",
+      "quote": "Use the Python standard library and numpy only.",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R20",
+      "kind": "evaluation",
+      "quote": "variance relative error < 10%, and \u2014 unless the exact mean is within 0.01 of zero \u2014 mean relative error < 5%",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.variance_rel_err_max, evaluation_thresholds.mean_rel_err_max, evaluation_thresholds.near_zero_mean_threshold"
+    },
+    {
+      "id": "R21",
+      "kind": "method",
+      "quote": "**A discretised time-stepping scheme is required.** Advance the state step by step at the `dt` you are given.",
+      "status": "mapped",
+      "spec_path": "implementation_notes, verification.dynkin_test_functions, verification.expected_strong_order"
+    },
+    {
+      "id": "R22",
+      "kind": "evaluation",
+      "quote": "`allele_covariance` must be within 10% (relative) of the reference value.",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.functionals.allele_covariance.rel_tol"
+    },
+    {
+      "id": "R23",
+      "kind": "evaluation",
+      "quote": "It is read from the `functionals` dict you return, and it is gated independently of the moments",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.functionals.allele_covariance.gate"
+    },
+    {
+      "id": "R24",
+      "kind": "evaluation",
+      "quote": "They must differ \u2014 two Monte-Carlo estimates taken at different sample sizes do \u2014 and they must agree to within the sampling noise the two counts imply.",
+      "status": "ambiguous",
+      "spec_path": "evaluation_thresholds.num_paths, evaluation_thresholds.graded_num_paths, implementation_notes",
+      "note": "spec-vocabulary reports no evaluation_thresholds key for a two-path-count consistency check. Both counts are carried (num_paths = 50000, graded_num_paths = 200000) and the rule is stated in implementation_notes; the harness enforces it, the kernel does not."
+    }
+  ]
+}

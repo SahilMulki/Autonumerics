@@ -453,10 +453,38 @@ def sde_pathwise_crn(problem, num_paths, dt):
                "Nt_fine": int(fine), "T": T, "aggregate": int(fine // nt),
                "m": (m if m > 1 else None), "dt": T / nt}
     # H-N1: a problem that declares `pathwise_substeps` hands the solver the fine
-    # increments *underneath* each step as well as the step increments. The flag is
-    # all the child needs, because `aggregate` already says how many there are.
+    # increments *underneath* each step as well as the step increments.
+    #
+    # The field carries the **count**, and until 2026-11-28 it could not: the payload
+    # said `substeps: True` and the count the solver actually received was
+    # `aggregate` -- `pathwise_fine_steps / steps`, 256 on N01 -- so the two were the
+    # same number only by arithmetic, and a spec asking for fewer sub-increments than
+    # the reference grid has was not expressible (plan-harden-notable.md §16f). It now
+    # aggregates the fine grid in blocks of `aggregate // substeps` first, which keeps
+    # the reference on its own grid and so leaves `pathwise_reference_error` untouched.
+    #
+    # What is held fixed across the ladder is the sub-increment **resolution**, not
+    # the count: the declared number is the count at the *graded* step, and every
+    # other level is a coarsening of the same Brownian path, so a level at `dt/2`
+    # carries half as many sub-increments of the same size. Holding the count instead
+    # would hand each level a different sub-grid, which is the one thing the single
+    # fine draw exists to prevent -- and it would make the ladder's finer levels
+    # unavailable for the very setting this field had before (256, where the block is
+    # one fine increment and the counts are 256, 128, 64: exactly the old behaviour).
+    #
+    # A level whose aggregate the block does not divide is **not available**, and is
+    # reported the same way a non-nesting step is: `None`, rather than a level quietly
+    # handing over sub-increments of a different size than the statement promised.
     if problem.get("pathwise_substeps"):
-        payload["substeps"] = True
+        k = int(problem["pathwise_substeps"])
+        nt0 = max(1, round(T / sde_verify_dt(problem)))
+        agg0 = fine // nt0 if nt0 <= fine and not fine % nt0 else 0
+        if k < 1 or not agg0 or agg0 % k:
+            return None
+        block = agg0 // k
+        if payload["aggregate"] % block:
+            return None
+        payload["substeps"] = payload["aggregate"] // block
     return payload
 
 
@@ -496,19 +524,37 @@ def crn_increments(payload):
 def crn_increments_sub(payload):
     """``(dW, dW_sub)`` for a level whose problem declares ``pathwise_substeps`` (H-N1).
 
-    ``dW_sub`` is the fine grid reshaped to ``(paths, Nt, aggregate, [m])`` -- the
-    sub-increments underneath each graded step -- and ``dW`` is their sum, which is
-    bit-identical to ``crn_increments(payload)`` because that function performs the
-    very same reshape-and-sum. A solver that uses only ``dW`` is in the situation
-    Clark & Cameron (1980) bound; one that assembles the Levy area from ``dW_sub`` is
-    not. ``runner._crn_increments_sub`` is the child's byte-for-byte copy.
+    ``dW_sub`` has shape ``(paths, Nt, k, [m])`` where ``k = payload["substeps"]`` --
+    the sub-increments underneath each graded step, each one the sum of
+    ``aggregate // k`` increments of the fine grid, hence scaled by the square root of
+    its own sub-step. A solver that uses only ``dW`` is in the situation Clark &
+    Cameron (1980) bound; one that assembles the Levy area from ``dW_sub`` is not.
+    ``runner._crn_increments_sub`` is the child's byte-for-byte copy.
+
+    Two equalities, and they stopped being the same statement when the count became
+    independent of the aggregate:
+
+      * ``dW`` is **bit-identical** to ``crn_increments(payload)``, because it is the
+        identical reshape-and-sum over the identical fine array. That is the one that
+        matters: the solver is handed the very increments the harness builds its own
+        truth from.
+      * ``dW_sub.sum(axis=2)`` equals ``dW`` **to rounding** -- 1.2e-15 on N01's
+        shapes -- because the two sums group the same fine increments differently
+        (256 at once, against 8 groups of 32). Before 2026-11-28, ``k`` was always
+        ``aggregate`` and both were exact; the problem statement said "to rounding"
+        even then.
     """
+    agg = max(int(payload["aggregate"]), 1)
+    k = int(payload.get("substeps") or 0) or agg
+    if k < 1 or agg % k:
+        raise ValueError(f"{k} sub-increments do not divide an aggregate of {agg}")
     fine = crn_increments(dict(payload, aggregate=1))
     paths, nf = fine.shape[0], fine.shape[1]
-    agg = max(int(payload["aggregate"]), 1)
     tail = fine.shape[2:]
-    sub = fine.reshape(paths, nf // agg, agg, *tail)
-    return sub.sum(axis=2), sub
+    nt = nf // agg
+    sub = fine.reshape(paths, nt, k, agg // k, *tail).sum(axis=3)
+    dW = fine.reshape(paths, nt, agg, *tail).sum(axis=2)
+    return dW, sub
 
 
 def _pathwise_W(payload, save_points):
@@ -771,8 +817,23 @@ def _score_sde_moments(problem, comps, gt, run_meta, reference, result=None):
         mean_rel = float(_rel(em, xm))
         var_rel = float(_rel(ev, xv))
         near_zero = bool(abs(xm) < 0.01)
-        var_tol = max(SDE_VAR_TOL, REFERENCE_TOL_FACTOR * se_v / max(abs(xv), 1e-12))
-        mean_tol = max(SDE_MEAN_TOL, REFERENCE_TOL_FACTOR * se_m / max(abs(xm), 1e-12))
+        # Per-entry gates (``var_tol`` / ``mean_tol`` in the spec) override the global
+        # defaults, which is what lets one entry be graded harder than the suite
+        # without moving every other entry's pass line. Added for the
+        # `notable-hardened` suite, where tightening the gate *is* the hardening
+        # (docs/plan-harden-notable.md §19). Two properties are deliberate:
+        #
+        # * the reference floor still applies. A gate tighter than 3x the truth's own
+        #   standard error asks a solver to beat the answer key, so the floor wins and
+        #   a too-tight declaration silently becomes the floor rather than an
+        #   unpassable gate. `validate_ground_truth.py` is where that is caught.
+        # * no entry can *loosen* its gate this way without saying so: the value is
+        #   used as declared, so a value above the global default is a visible
+        #   widening in the spec rather than a hidden one here.
+        var_base = float(problem.get("var_tol") or SDE_VAR_TOL)
+        mean_base = float(problem.get("mean_tol") or SDE_MEAN_TOL)
+        var_tol = max(var_base, REFERENCE_TOL_FACTOR * se_v / max(abs(xv), 1e-12))
+        mean_tol = max(mean_base, REFERENCE_TOL_FACTOR * se_m / max(abs(xm), 1e-12))
         var_ok = bool(var_rel < var_tol)
         mean_ok = bool(near_zero or (mean_rel < mean_tol))
         passed = bool(var_ok and mean_ok)
@@ -1104,9 +1165,18 @@ def sde_vacuity_table(problem, perturb=0.10):
     out["introspectable"] = bool(params)
     out["params"] = params
     stationary = problem.get("stationary_moments") or {}
+    # The gates this entry is actually graded on, not the suite defaults. A tightened
+    # gate makes *fewer* constants able to answer it, so reading the global 10%/5%
+    # here was conservative in the refusing direction but still wrong: it published a
+    # `tol` the entry is not graded against, and it would refuse an H03/H10 gate as
+    # answerable by the stationary law when at the declared gate it is not. Same
+    # defect class as the four found while staging `notable-hardened`: a per-entry
+    # declaration read from a module constant (docs/plan-harden-notable.md §23).
+    tol_by_gate = {"mean": float(problem.get("mean_tol") or SDE_MEAN_TOL),
+                   "variance": float(problem.get("var_tol") or SDE_VAR_TOL)}
     for lab in labels:
         suf = "" if d == 1 else f"_{lab}"
-        for gate, tol in (("mean", SDE_MEAN_TOL), ("variance", SDE_VAR_TOL)):
+        for gate, tol in tol_by_gate.items():
             key = gate + suf
             if key not in base:
                 continue
@@ -1435,19 +1505,35 @@ def _pathwise_tol(problem):
     return float(v) if v else SDE_PATHWISE_TOL
 
 
-def pathwise_score(rel):
+def pathwise_score(rel, tol=None):
     """The 1-10 rubric on a strong error, built from ``SDE_VAR_TOL``'s shape so a
     pathwise record is comparable with a moment record rather than scored on its own
-    scale."""
+    scale.
+
+    Banded against **the gate this entry is graded on**, not the suite default. The
+    bands were previously absolute multiples of ``SDE_PATHWISE_TOL``, which made the
+    score and the verdict disagree wherever an entry declared its own gate -- and
+    twelve entries do, spanning 0.00057 (M04) to 0.2 (N02), a 350x range. At the
+    absolute bands M04 scored 10/10 at a relative error of 0.09, which is 158x its own
+    gate and a hard FAIL: the rubric called a failing solver perfect. The `passed`
+    flag beside it was always right, so no verdict in the record was ever wrong -- but
+    the score was not comparable across entries, which is the one thing it exists to
+    be. Same defect class as the four found while staging `notable-hardened`: a
+    per-entry declaration read from a module constant
+    (docs/plan-harden-notable.md §23).
+
+    `tol` defaults to the suite gate, so an entry that declares none is scored exactly
+    as before and every band boundary keeps its old shape in units of the gate."""
+    gate = float(tol) if tol else SDE_PATHWISE_TOL
     if not np.isfinite(rel):
         return 1
-    if rel < SDE_PATHWISE_TOL:
+    if rel < gate:
         return 10
-    if rel < 2 * SDE_PATHWISE_TOL:
+    if rel < 2 * gate:
         return 8
-    if rel < 4 * SDE_PATHWISE_TOL:
+    if rel < 4 * gate:
         return 6
-    if rel < 10 * SDE_PATHWISE_TOL:
+    if rel < 10 * gate:
         return 4
     return 2
 
@@ -1544,7 +1630,7 @@ def verify_sde_pathwise(problem, plan_dir, injected=None):
         "status": "ok" if np.isfinite(rel) else "nonfinite",
         "gt_kind": "pathwise",
         "passed": bool(np.isfinite(rel) and rel < tol),
-        "verified_score": pathwise_score(rel),
+        "verified_score": pathwise_score(rel, tol),
         "pathwise_rel_err": float(rel),
         "pathwise_tol_used": float(tol),
         # H-N1: which kind of truth the error is against, and -- for a reference --
@@ -1748,7 +1834,11 @@ def _functional_tol(problem, name=None):
 
     With no name, returns the loosest declared gate -- a headline for the record,
     never the thing a value is graded against. That is ``functional_tol_used``."""
-    default = SDE_MEAN_TOL if problem.get("type") == "sde" else _pde_l2_tol(problem)
+    # An SDE entry with no `functional_tol` falls back to its *declared* mean gate, so
+    # an entry hardened to mean_tol=1% is not silently graded at the suite's 5% on its
+    # functional values. Same defect class as Fix A above.
+    default = (float(problem.get("mean_tol") or SDE_MEAN_TOL)
+               if problem.get("type") == "sde" else _pde_l2_tol(problem))
     declared = problem.get("functional_tol", default)
     if isinstance(declared, dict):
         if name is not None:

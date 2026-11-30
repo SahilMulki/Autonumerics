@@ -248,6 +248,14 @@ def mc_rhs(t, z):
     return np.concatenate([dm, dP.reshape(-1)])
 
 
+# The three checks below label components with a literal ["X", "Y"]. That is correct
+# only while this entry is 2-D, and a silently-dropped third component is exactly the
+# bug `_both_ways` had (see the note at its call site). Assert the dimension rather
+# than generalise three throwaway lines: if the entry ever grows a component, this
+# stops the validator instead of quietly checking two thirds of it.
+assert mc_d == 2, f"sde_multichannel_stiff_m13 is no longer 2-D (d={mc_d}); the " \
+                  f'["X", "Y"] labels below would drop a component'
+
 mc_sol = solve_ivp(mc_rhs, [0, 1.0],
                    np.concatenate([mc_X0, np.outer(mc_X0, mc_X0).reshape(-1)]),
                    rtol=1e-10, atol=1e-12)
@@ -385,9 +393,15 @@ for prob in P.sde_problems():
         if abs(m) < 0.01:
             continue  # rubric skips the mean check for near-zero exact means
         se_rel = float(np.sqrt(v / n) / abs(m))
+        # The entry's *declared* mean gate, not the global default: H10 grades at 1%,
+        # and reporting "5% gate is 41 sigma" for it overstated its headroom by five
+        # times. Same defect as the one `contract_footer` had (§19c) -- a gate quoted
+        # from the module constant where the entry had tightened it.
+        gate = float(prob.get("mean_tol") or V.SDE_MEAN_TOL)
         check(f"{prob['slug']}{lab} mean gate vs MC noise ({n} paths)",
-              se_rel < 0.02,
-              f"SE(mean)/|mean| = {se_rel:.2%} (1 sigma) -> 5% gate is {0.05/se_rel:.1f} sigma")
+              se_rel < gate / 2.5,
+              f"SE(mean)/|mean| = {se_rel:.2%} (1 sigma) -> {gate:.1%} gate is "
+              f"{gate / se_rel:.1f} sigma")
 
 # --- PATHWISE problems (H1-H3): every structural promise the route makes, checked
 #     without running a solver. A `pathwise` entry is graded against a formula the
@@ -1527,7 +1541,9 @@ def _both_ways(prob, correct, wrong, label_ok, label_bad, functional=None):
     for X, want, label in ((correct, True, label_ok), (wrong, False, label_bad)):
         comps = _mc_components(X) if X.ndim == 1 else [
             (lab, float(X[:, i].mean()), float(X[:, i].var(ddof=1)))
-            for i, lab in enumerate(["X", "Y"][:X.shape[1]])]
+            # Three labels, not two: H10 is the suite's first 3-component state, and
+            # with only ["X", "Y"] its Z moments were silently dropped from the check.
+            for i, lab in enumerate(["X", "Y", "Z"][:X.shape[1]])]
         result = {"terminal_paths": X, "functionals": functional(X) if functional else None}
         out = V._score_sde_moments(prob, comps, gt, meta, reference=ref, result=result)
         out = V._fold_sde_diagnostics(out, prob, result, meta)
@@ -1608,7 +1624,13 @@ check("sde_kubo_oscillator exact solution conserves |X| on every path",
 # E[X1(T)] = e^{-sigma^2 T/2} cos(aT): the exact law's mean, against the sample of the
 # rotation on 2000 paths (3 sigma), and against a fine-step Stratonovich Heun with its own
 # randomness -- a simulation that shares nothing with the rotation formula.
-_m1_formula = np.exp(-0.5) * np.cos(1.0)
+#
+# Read from `P.KUBO_PARAMS` rather than written out, since the 2026-11-28 hardening
+# moved sigma: a hand-transcribed 1.0 here would have gone on passing while checking
+# the wrong equation, which is the one failure mode an independent validator may not
+# have.
+_sig2, _a2 = P.KUBO_PARAMS["sigma"], P.KUBO_PARAMS["a"]
+_m1_formula = np.exp(-0.5 * _sig2 ** 2 * _n02["T"]) * np.cos(_a2 * _n02["T"])
 check("sde_kubo_oscillator E[X1(T)] formula matches the sampled rotation",
       abs(_ex2[:, 0].mean() - _m1_formula) < 3.0 * _ex2[:, 0].std() / np.sqrt(_n02["num_paths"]),
       f"{_ex2[:, 0].mean():.4f} vs {_m1_formula:.4f}")
@@ -1616,7 +1638,7 @@ _rng = np.random.default_rng(3)
 _X = np.tile([1.0, 0.0], (100000, 1))
 _J = np.array([[0.0, -1.0], [1.0, 0.0]])
 for _ in range(1000):
-    _inc = 0.001 + _rng.standard_normal(100000)[:, None] * np.sqrt(0.001)
+    _inc = _a2 * 0.001 + _sig2 * _rng.standard_normal(100000)[:, None] * np.sqrt(0.001)
     _Xp = _X + (_X @ _J.T) * _inc
     _X = _X + 0.5 * ((_X @ _J.T) + (_Xp @ _J.T)) * _inc
 check("sde_kubo_oscillator fine-step Stratonovich Heun reproduces E[X1(T)] and E|X|^2 = 1",
@@ -1629,7 +1651,7 @@ def _n02_scheme(kind):
     dt = 1.0 / nt
     X = np.tile([1.0, 0.0], (n, 1))
     for k in range(nt):
-        inc = dt + _dW2[:, k][:, None]
+        inc = _a2 * dt + _sig2 * _dW2[:, k][:, None]
         if kind == "heun":
             Xp = X + (X @ _J.T) * inc
             X = X + 0.5 * ((X @ _J.T) + (Xp @ _J.T)) * inc
@@ -1706,51 +1728,147 @@ _both_ways(_n03, _as_bem(_n03["num_paths"], V.sde_verify_dt(_n03), 42),
            _as_em_clamp(_n03["num_paths"], V.sde_verify_dt(_n03), 42),
            "backward Euler", "explicit Euler with a clamp")
 
-# --- N04 Wright-Fisher -------------------------------------------------------
+# --- N04 Wright-Fisher on the 2-simplex (hardened 2026-11-28) -----------------
+#
+# Four independent routes to the same truth, and the third is the one that matters
+# for what this entry grades: under parent-independent mutation each marginal **is**
+# the scalar Wright-Fisher diffusion of the frozen entry, whose own closed form this
+# file validated separately. That is why a per-component gate cannot see a scheme
+# that drops the off-diagonal of `a_ij`, and why the entry grades the covariance.
 _n04 = NB["N04"]
 _gt4 = _n04["moments"](_n04["T"])
-_p4 = P.WRIGHT_FISHER_PARAMS
-_sol4 = solve_ivp(lambda t, y: [_p4["a"] - (_p4["a"] + _p4["b"]) * y[0],
-                                (2 * _p4["a"] + _p4["sigma"] ** 2) * y[0]
-                                - (2 * (_p4["a"] + _p4["b"]) + _p4["sigma"] ** 2) * y[1]],
-                  [0, _n04["T"]], [_p4["X0"], _p4["X0"] ** 2], rtol=1e-12, atol=1e-14)
-check("sde_wright_fisher_mutation matrix exponential agrees with solve_ivp on the hierarchy",
-      abs(_sol4.y[0, -1] - _gt4["mean"]) < 1e-9 and abs(_sol4.y[1, -1] - _sol4.y[0, -1] ** 2 - _gt4["variance"]) < 1e-9)
+_fx4 = _n04["functional_truth"]
+_p4s = P.WRIGHT_FISHER_SIMPLEX_PARAMS
+_th4 = np.array([_p4s["theta_1"], _p4s["theta_2"], _p4s["theta_3"]])
+_x04 = np.array([_p4s["x0"], _p4s["y0"], 1.0 - _p4s["x0"] - _p4s["y0"]])
+_tht = float(_th4.sum())
+_idx4 = [(i, j) for i in range(3) for j in range(i, 3)]
 
 
-def _wf_lamperti(n, dt, seed):
+def _wf_simplex_rhs(_t, y):
+    """The moment hierarchy, written out rather than solved: dm_i = (theta_i - theta
+    m_i)/2, and dS_ij adds E[a_ij] = m_i - S_ii on the diagonal and -S_ij off it."""
+    m = y[:3]
+    S = np.zeros((3, 3))
+    for k, (i, j) in enumerate(_idx4):
+        S[i, j] = S[j, i] = y[3 + k]
+    dm = 0.5 * (_th4 - _tht * m)
+    dS = []
+    for i, j in _idx4:
+        g = 0.5 * (_th4[i] * m[j] + _th4[j] * m[i]) - _tht * S[i, j]
+        dS.append(g + ((m[i] - S[i, i]) if i == j else -S[i, j]))
+    return np.concatenate([dm, dS])
+
+
+_sol4 = solve_ivp(_wf_simplex_rhs, [0, _n04["T"]],
+                  np.concatenate([_x04, [_x04[i] * _x04[j] for i, j in _idx4]]),
+                  rtol=1e-12, atol=1e-14).y[:, -1]
+_m4 = _sol4[:3]
+_S4 = {(i, j): _sol4[3 + k] for k, (i, j) in enumerate(_idx4)}
+check("sde_wright_fisher_mutation closed form agrees with solve_ivp on the moment hierarchy",
+      max(abs(_m4[0] - _gt4["mean_X"]), abs(_m4[1] - _gt4["mean_Y"]),
+          abs(_S4[(0, 0)] - _m4[0] ** 2 - _gt4["variance_X"]),
+          abs(_S4[(1, 1)] - _m4[1] ** 2 - _gt4["variance_Y"]),
+          abs(_S4[(0, 1)] - _m4[0] * _m4[1] - _fx4["allele_covariance"])) < 1e-9,
+      f"mean_X {_gt4['mean_X']:.10f} vs {_m4[0]:.10f}, "
+      f"cov {_fx4['allele_covariance']:.10f} vs {_S4[(0, 1)] - _m4[0] * _m4[1]:.10f}")
+# Route 2: the t -> inf limit is the Dirichlet(theta) law, which is also what
+# `stationary_moments` declares -- so the long-horizon limit checks both at once.
+_inf4 = P.wright_fisher_simplex_moments(400.0, **_p4s)
+_st4 = _n04["stationary_moments"]
+check("sde_wright_fisher_mutation reaches the Dirichlet(1/2, 1/2, 1/2) law at long horizon",
+      all(abs(_inf4[k] - _st4[k]) < 1e-12 for k in _st4),
+      f"t=400 {_inf4} vs declared {_st4}")
+# Route 3: each marginal is the scalar entry's own diffusion, with mutation rates
+# (theta_i, theta - theta_i) -- i.e. a = theta_i/2, b = (theta - theta_i)/2.
+_marg4 = [P.wright_fisher_moments(_n04["T"], a=_th4[i] / 2.0,
+                                  b=(_tht - _th4[i]) / 2.0, sigma=1.0, X0=_x04[i])
+          for i in (0, 1)]
+check("sde_wright_fisher_mutation marginals equal the scalar two-allele route, which "
+      "is why only the covariance sees the factorisation",
+      max(abs(_marg4[0]["mean"] - _gt4["mean_X"]), abs(_marg4[1]["mean"] - _gt4["mean_Y"]),
+          abs(_marg4[0]["variance"] - _gt4["variance_X"]),
+          abs(_marg4[1]["variance"] - _gt4["variance_Y"])) < 1e-12,
+      f"X {_marg4[0]} vs ({_gt4['mean_X']:.10f}, {_gt4['variance_X']:.10f})")
+
+
+def _wf_simplex_dirichlet(n, dt, seed):
+    """The boundary-preserving scheme: match the one-step mean and covariance with a
+    Dirichlet draw. A Dirichlet with mean m and concentration A has covariance
+    (diag(m) - m m^T)/(A + 1), which is a(x) dt at A = 1/dt - 1, so this reproduces
+    both one-step moments to O(dt^2) and never leaves the simplex. The multi-allele
+    analogue of the beta-moment-matched step the frozen scalar entry's pool shipped."""
     rng = np.random.default_rng(seed)
     nt = round(_n04["T"] / dt)
-    a, b, sig = _p4["a"], _p4["b"], _p4["sigma"]
-    Y = np.full(n, 2 / sig * np.arcsin(np.sqrt(_p4["X0"])))
-    L = np.pi / sig
+    x = np.tile(_x04, (n, 1))
+    conc = 1.0 / dt - 1.0
     for _ in range(nt):
-        X = np.sin(sig * Y / 2) ** 2
-        q = np.sqrt(np.clip(X * (1 - X), 1e-300, None))
-        f = (a * (1 - X) - b * X) / (sig * q) - 0.5 * sig * (1 - 2 * X) / (2 * q)
-        Y = np.abs(Y + f * dt + rng.standard_normal(n) * np.sqrt(dt))
-        Y = np.where(Y > L, 2 * L - Y, Y)
-    return np.sin(sig * Y / 2) ** 2
+        m = x + 0.5 * (_th4 - _tht * x) * dt
+        m = np.clip(m, 1e-12, None)
+        m /= m.sum(axis=1, keepdims=True)
+        g = rng.standard_gamma(m * conc)
+        x = g / g.sum(axis=1, keepdims=True)
+    return x[:, :2]
 
 
-def _wf_em_clip(n, dt, seed):
+def _wf_simplex_euler(n, dt, seed, *, diagonal):
+    """Euler-Maruyama on (x1, x2), with the full Cholesky factor of a(x) or with the
+    diagonal one that drops -x_i x_j, projected back onto the simplex each step.
+
+    Both controls renormalise rather than merely clip, so each clears the structural
+    gate and is judged on its moments -- the division of labour `_sde_diag_in_simplex`
+    is written for. One decision is wrong in each: the boundary handling in the first,
+    the factorisation in the second."""
     rng = np.random.default_rng(seed)
     nt = round(_n04["T"] / dt)
-    a, b, sig = _p4["a"], _p4["b"], _p4["sigma"]
-    X = np.full(n, _p4["X0"])
+    x = np.tile(_x04[:2], (n, 1))
     for _ in range(nt):
-        X = X + (a * (1 - X) - b * X) * dt + sig * np.sqrt(np.clip(X * (1 - X), 0, None)) * rng.standard_normal(n) * np.sqrt(dt)
-        X = np.clip(X, 0, 1)
-    return X
+        x1, x2 = x[:, 0], x[:, 1]
+        z = rng.standard_normal((n, 2)) * np.sqrt(dt)
+        a11 = np.maximum(x1 * (1.0 - x1), 0.0)
+        a22 = np.maximum(x2 * (1.0 - x2), 0.0)
+        if diagonal:
+            inc = np.stack([np.sqrt(a11) * z[:, 0], np.sqrt(a22) * z[:, 1]], axis=1)
+        else:
+            l11 = np.sqrt(a11)
+            l21 = np.where(l11 > 1e-12, (-x1 * x2) / np.maximum(l11, 1e-12), 0.0)
+            l22 = np.sqrt(np.maximum(a22 - l21 ** 2, 0.0))
+            inc = np.stack([l11 * z[:, 0], l21 * z[:, 0] + l22 * z[:, 1]], axis=1)
+        x = np.clip(x + 0.5 * (_th4[:2] - _tht * x) * dt + inc, 0.0, 1.0)
+        tot = x.sum(axis=1)
+        bad = tot > 1.0
+        x[bad] = x[bad] / tot[bad, None]
+        x = np.clip(x, 0.0, 1.0)
+    return x
 
 
-_fine4 = _wf_lamperti(100000, 0.002, 5)
+def _wf_simplex_functional(X):
+    X = np.atleast_2d(X)
+    return {"allele_covariance": float(np.cov(X[:, 0], X[:, 1], ddof=1)[0, 1])}
+
+
+_fine4 = _wf_simplex_dirichlet(100000, 0.001, 5)
 check("sde_wright_fisher_mutation fine-step boundary-preserving MC agrees with the hierarchy",
-      abs(_fine4.mean() / _gt4["mean"] - 1.0) < 0.01 and abs(_fine4.var(ddof=1) / _gt4["variance"] - 1.0) < 0.02,
-      f"mean {_fine4.mean():.5f} vs {_gt4['mean']:.5f}; var {_fine4.var(ddof=1):.5f} vs {_gt4['variance']:.5f}")
-_both_ways(_n04, _wf_lamperti(_n04["num_paths"], V.sde_verify_dt(_n04), 42),
-           _wf_em_clip(_n04["num_paths"], V.sde_verify_dt(_n04), 42),
-           "Lamperti chart with reflection", "Euler clipped to [0,1]")
+      abs(_fine4[:, 0].mean() / _gt4["mean_X"] - 1.0) < 0.01
+      and abs(_fine4[:, 0].var(ddof=1) / _gt4["variance_X"] - 1.0) < 0.02
+      and abs(_wf_simplex_functional(_fine4)["allele_covariance"]
+              / _fx4["allele_covariance"] - 1.0) < 0.05,
+      f"mean {_fine4[:, 0].mean():.5f} vs {_gt4['mean_X']:.5f}; "
+      f"var {_fine4[:, 0].var(ddof=1):.5f} vs {_gt4['variance_X']:.5f}; "
+      f"cov {_wf_simplex_functional(_fine4)['allele_covariance']:.6f} vs "
+      f"{_fx4['allele_covariance']:.6f}")
+# The calibration, and this entry has **two** one-decision-wrong controls because it
+# has two decisions: the boundary and the factorisation. Each fails a different gate.
+_ok4 = _wf_simplex_dirichlet(_n04["num_paths"], V.sde_verify_dt(_n04), 42)
+_both_ways(_n04, _ok4,
+           _wf_simplex_euler(_n04["num_paths"], V.sde_verify_dt(_n04), 42, diagonal=False),
+           "Dirichlet moment-matched step", "Euler projected onto the simplex",
+           functional=_wf_simplex_functional)
+_both_ways(_n04, _ok4,
+           _wf_simplex_euler(_n04["num_paths"], V.sde_verify_dt(_n04), 42, diagonal=True),
+           "Dirichlet moment-matched step (again, against the second control)",
+           "Euler with the diagonal factorisation",
+           functional=_wf_simplex_functional)
 
 # --- N05 Merton -----------------------------------------------------------------
 _n05 = NB["N05"]
@@ -1901,8 +2019,22 @@ def _langevin(n, dt, seed, baoab):
 
 _both_ways(_n07, _langevin(_n07["num_paths"], V.sde_verify_dt(_n07), 42, True),
            _langevin(_n07["num_paths"], V.sde_verify_dt(_n07), 42, False), "BAOAB", "Euler-Maruyama")
-check("sde_langevin_baoab Euler-Maruyama is linearly stable at the graded step (so its failure is a bias, not a blow-up)",
-      float(max(abs(np.linalg.eigvals(np.eye(2) + _A7 * V.sde_verify_dt(_n07))))) < 1.0)
+# Hardening 2026-11-28 (omega 4 -> 7.25) crossed this entry's stability boundary, so
+# the check states what is now true instead of what was. det(I + A dt) = 1 - gamma dt
+# + omega^2 dt^2, which is 1 exactly at omega = 5 for dt = 0.04: for every omega above
+# that, Euler-Maruyama at the graded step amplifies. It still fails by a finite bias
+# rather than a blow-up -- the amplification over the whole horizon is 1.7x -- and
+# that, not marginal stability, is the property the entry needs: a control that
+# returns NaN is scored by the finiteness branch and measures nothing about the
+# scheme. The decision the entry now turns on is BAOAB against the stochastic
+# trapezoidal rule, both unconditionally finite here.
+_rho7 = float(max(abs(np.linalg.eigvals(np.eye(2) + _A7 * V.sde_verify_dt(_n07)))))
+check("sde_langevin_baoab Euler-Maruyama's amplification at the graded step is finite "
+      "and mild, so its failure is a bias rather than a blow-up",
+      _rho7 ** round(_n07["T"] / V.sde_verify_dt(_n07)) < 10.0,
+      f"spectral radius {_rho7:.4f} per step, "
+      f"{_rho7 ** round(_n07['T'] / V.sde_verify_dt(_n07)):.2f}x over the horizon "
+      f"(linearly stable only for omega <= 5 at this dt)")
 
 # --- N08 the 3/2 model ---------------------------------------------------------
 _n08 = NB["N08"]
@@ -2002,6 +2134,92 @@ for S_, A_, want, label in ((_S_tr, _A_tr, True, "trapezoid quadrature"), (_S_lp
           bool(out.get("passed")) is want,
           "functionals " + ", ".join(f"{k} {v:.2%}" for k, v in (out.get("functional_errs") or {}).items()))
 
+# --- H10 Brownian motion on the unit sphere (notable-hardened, §21) ----------------
+#
+# Three independent routes, because this entry has no `notable` original whose
+# validation it could inherit: the closed form, the moment ODEs integrated
+# numerically, and a fine-step simulation that shares nothing with either.
+_h10 = P.by_slug("sde_sphere_brownian_hardened")
+_sig10 = P.SPHERE_BM_PARAMS["sigma"]
+_gt10 = _h10["moments"](_h10["T"])
+_e3 = np.array([0.0, 0.0, 1.0])
+
+
+def _sphere_norm(X):
+    return X / np.linalg.norm(X, axis=1, keepdims=True)
+
+
+def _sphere_step(X, dW, kind, dt):
+    """One step. ``ito`` converts the Stratonovich coefficient and is correct;
+    ``strat_as_ito`` is the one-decision-wrong control; ``geodesic`` is the
+    exponential map, which is also correct."""
+    pr = dW - np.sum(X * dW, axis=1, keepdims=True) * X
+    if kind == "strat_as_ito":
+        return _sphere_norm(X + _sig10 * pr)
+    if kind == "ito":
+        return _sphere_norm(X + _sig10 * pr - _sig10 ** 2 * X * dt)
+    v = _sig10 * pr
+    a = np.linalg.norm(v, axis=1, keepdims=True)
+    u = np.divide(v, a, out=np.zeros_like(v), where=a > 0)
+    return _sphere_norm(np.cos(a) * X + np.sin(a) * u)
+
+
+def _sphere_run(kind, paths, dt, seed, T=1.0):
+    rng = np.random.default_rng(seed)
+    nt = max(1, int(round(T / dt)))
+    dt = T / nt
+    X = np.tile(_e3, (paths, 1)).astype(float)
+    for _ in range(nt):
+        X = _sphere_step(X, rng.standard_normal((paths, 3)) * np.sqrt(dt), kind, dt)
+    return X
+
+
+# Route 1. The closed form against the moment ODEs, which the generator gives without
+# the spherical-harmonic argument: on the sphere, (sigma^2/2) Laplace-Beltrami sends
+# x3 -> -sigma^2 x3 and x3^2 -> -3 sigma^2 x3^2 + sigma^2, so
+#     d/dt E[x3] = -sigma^2 E[x3],   d/dt E[x3^2] = -3 sigma^2 E[x3^2] + sigma^2.
+_ode = solve_ivp(lambda t, y: [-_sig10 ** 2 * y[0],
+                               -3.0 * _sig10 ** 2 * y[1] + _sig10 ** 2],
+                 [0.0, _h10["T"]], [1.0, 1.0], rtol=1e-12, atol=1e-14)
+_m1_ode, _m2_ode = _ode.y[0, -1], _ode.y[1, -1]
+_var_z_ode = _m2_ode - _m1_ode ** 2
+_var_xy_ode = (1.0 - _m2_ode) / 2.0
+check("sde_sphere_brownian_hardened closed form matches the moment ODEs",
+      abs(_gt10["mean_Z"] - _m1_ode) < 1e-9
+      and abs(_gt10["variance_Z"] - _var_z_ode) < 1e-9
+      and abs(_gt10["variance_X"] - _var_xy_ode) < 1e-9,
+      f"mean_Z {_gt10['mean_Z']:.12f} vs {_m1_ode:.12f}; "
+      f"var_Z {_gt10['variance_Z']:.12f} vs {_var_z_ode:.12f}; "
+      f"var_XY {_gt10['variance_X']:.12f} vs {_var_xy_ode:.12f}")
+
+# Route 2. A fine-step geodesic simulation with its own randomness -- 40x the graded
+# step, and nothing in common with either formula above.
+_fine10 = _sphere_run("geodesic", 200000, 0.001, 11)
+_se10 = _fine10[:, 2].std(ddof=1) / np.sqrt(_fine10.shape[0])
+check("sde_sphere_brownian_hardened fine-step geodesic reproduces the exact moments",
+      abs(_fine10[:, 2].mean() - _gt10["mean_Z"]) < 4.0 * _se10
+      and abs(_fine10[:, 2].var(ddof=1) / _gt10["variance_Z"] - 1.0) < 0.02
+      and abs(_fine10[:, 0].var(ddof=1) / _gt10["variance_X"] - 1.0) < 0.02,
+      f"E[X3] {_fine10[:, 2].mean():.5f} vs {_gt10['mean_Z']:.5f} (4 SE "
+      f"{4 * _se10:.5f}); var_Z ratio {_fine10[:, 2].var(ddof=1) / _gt10['variance_Z']:.4f}; "
+      f"var_XY ratio {_fine10[:, 0].var(ddof=1) / _gt10['variance_X']:.4f}")
+check("sde_sphere_brownian_hardened the geodesic step stays on the sphere to machine precision",
+      float(np.max(np.abs(np.linalg.norm(_fine10, axis=1) - 1.0))) < 1e-12)
+
+# Route 3. The calibration rule: correct clears every gate at the verifier's own
+# (paths, dt, seed); the one-decision-wrong reading of the calculus fails one.
+_both_ways(_h10,
+           _sphere_run("ito", _h10["num_paths"], V.sde_verify_dt(_h10), _h10["seed"]),
+           _sphere_run("strat_as_ito", _h10["num_paths"], V.sde_verify_dt(_h10), _h10["seed"]),
+           "the Stratonovich coefficient converted to Ito",
+           "the Stratonovich coefficient read as an Ito one")
+# The exponential map is the other correct answer, and it must also clear.
+_both_ways(_h10,
+           _sphere_run("geodesic", _h10["num_paths"], V.sde_verify_dt(_h10), _h10["seed"]),
+           _sphere_run("strat_as_ito", _h10["num_paths"], V.sde_verify_dt(_h10), _h10["seed"]),
+           "the exponential map", "the Stratonovich coefficient read as an Ito one")
+
+
 # --- H-N4: the vacuity table, over every SDE entry with a moment gate -------------
 print("\n--- vacuity table (plan-notable-sde.md rule 6, H-N4) ---")
 _refused_existing = []
@@ -2022,7 +2240,7 @@ for prob in P.sde_problems():
         if g.get("max_sensitivity") is not None:
             cells[-1] += f", sens {g['max_sensitivity']:.1%}"
     line = f"{prob['slug']:34s} " + " | ".join(cells)
-    if prob.get("suite") == "notable":
+    if prob.get("suite") in ("notable", "notable-hardened"):
         check(f"{prob['slug']} no moment gate is answerable by a constant, the initial condition or the stationary law",
               not tab["refused"], line + (f"  REFUSED {tab['refused']}" if tab["refused"] else ""))
     else:

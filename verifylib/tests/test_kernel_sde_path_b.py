@@ -845,7 +845,8 @@ def test_the_truncation_guard_holds_a_boundary_a_declared_support_pins():
     gl = {"verification": {"constraints": [
         {"name": "positivity", "expr": "X > 0", "gate": True}]}}
     assert declared_support(gl) == (0.0, None)
-    assert _widen([0.0, 24.0], 1.5, declared_support(gl)) == ([0.0, 36.0], ["lower"])
+    assert _widen([0.0, 24.0], 1.5, declared_support(gl)) == (
+        [0.0, 36.0], ["lower"], "arithmetic")
 
     # An *ungated* support is a diagnostic and fixes nothing: `sde_ornstein_uhlenbeck`
     # reports `|X| < 12` without gating it, and reading it would re-measure a guard
@@ -853,14 +854,16 @@ def test_the_truncation_guard_holds_a_boundary_a_declared_support_pins():
     ou = {"verification": {"constraints": [
         {"name": "support", "expr": "np.abs(X) < 12.0", "gate": False}]}}
     assert declared_support(ou) == (None, None)
-    assert _widen([-6.0, 6.0], 1.5, declared_support(ou)) == ([-9.0, 9.0], [])
+    assert _widen([-6.0, 6.0], 1.5, declared_support(ou)) == (
+        [-9.0, 9.0], [], "arithmetic")
 
     # A gated support that does not coincide with the bounds pins nothing either:
     # `sde_double_well_langevin` gates `[-8, 8]` and solves on `[-3, 3]`.
     dw = {"verification": {"constraints": [
         {"name": "support", "bounds": [-8.0, 8.0], "gate": True}]}}
     assert declared_support(dw) == (-8.0, 8.0)
-    assert _widen([-3.0, 3.0], 1.5, declared_support(dw)) == ([-4.5, 4.5], [])
+    assert _widen([-3.0, 3.0], 1.5, declared_support(dw)) == (
+        [-4.5, 4.5], [], "arithmetic")
 
 
 def test_a_truncation_guard_that_cannot_be_evaluated_does_not_pass(tmp_path):
@@ -894,18 +897,25 @@ def test_a_truncation_guard_that_cannot_be_evaluated_does_not_pass(tmp_path):
     assert not (max([float("nan")]) >= 0.1 * 0.10)          # passed -- the defect
 
 
-def test_the_widening_that_crosses_a_singularity_is_refused_and_says_so():
-    """`sde_aitsahalia_rate`, the spec the bug was found on. Its drift carries
-    `X**-1` terms and its declared `[0.05, 10]` becomes `[-2.44, 12.49]` at the
-    mandatory 1.5x -- a span through `X = 0`, where the coefficients are not finite.
-    So the guard *itself* manufactured the `nan` that it then failed to notice.
+def test_the_positive_domain_is_widened_on_the_scale_it_lives_on():
+    """`sde_aitsahalia_rate`, the spec two separate defects were found on.
 
-    Two assertions worth making separately: the route is refused, and the refusal
-    names the widened span rather than the problem, because the reference on the base
-    span is fine and the fix is a spec declaration. Its own formulator wrote this
-    finding into the spec's ambiguity ledger -- "the guard is effectively not run and
-    surrogate trust rests on the formulator's study" -- so the kernel agreeing with
-    it is the point.
+    Its drift carries `X**-1` and its declared `[0.05, 10]` became `[-2.44, 12.49]` at
+    the mandatory 1.5x -- a span through `X = 0`, where the coefficients are not
+    finite. So the guard *itself* manufactured the `nan` that, until 2026-11-28, it
+    then failed to notice. Fixing the notice (fail-closed) cost the problem its
+    certification, correctly, because the guard had never run.
+
+    This is the second half: the widening is performed in `log x` where the declared
+    state space is a positive half-line, so it cannot leave the domain. The spec
+    already carries the gated `positivity` constraint that says so -- which is why
+    this needed no spec change at all, contrary to how the work was registered -- and
+    its own formulator had written the diagnosis into the ambiguity ledger: *"a
+    widening that extends the lower edge to X <= 0 leaves the equation's domain and is
+    not a meaningful sensitivity test"*.
+
+    It is a **stronger** test than the upward-only study the formulator ran by hand,
+    because it moves both edges: `[0.05, 10]` becomes `[0.0133, 37.6]`.
     """
     from verifylib.kernel.sde import surrogates
 
@@ -917,20 +927,63 @@ def test_the_widening_that_crosses_a_singularity_is_refused_and_says_so():
     with open(path, encoding="utf-8") as fh:
         spec = json.load(fh)
 
+    # The spec needed nothing added: the support is already declared and gated.
+    assert surrogates.declared_support(spec) == (0.0, None)
+
+    got, detail = surrogates.kolmogorov(spec)
+    assert got is not None, detail
+    assert detail["widen_geometry"] == "geometric"
+    assert detail["bounds"] == [0.05, 10.0]
+    # Inside the domain at both ends, and wider than the base span at both ends.
+    lo, hi = detail["widened"]
+    assert 0.0 < lo < 0.05 and hi > 10.0, detail["widened"]
+    assert lo == pytest.approx(0.013296, rel=1e-4)
+    assert hi == pytest.approx(37.606, rel=1e-4)
+    # The guard genuinely ran, and the shift is tiny -- the same order as N06's, which
+    # is the other `reference`-route entry and the one that always worked.
+    assert max(detail["truncation_shift"]) < 1e-5, detail["truncation_shift"]
+
+    # ...so the route is available, and the mean it returns is the formulator's own
+    # independently computed value (their CN study: mean 0.7488676, var 0.0493644).
+    ref, why = surrogates.best(spec, trust_tol=0.10)
+    assert ref is not None, why
+    assert ref["mean"] == pytest.approx(0.7488676, abs=5e-7)
+    assert ref["variance"] == pytest.approx(0.0493644, abs=5e-7)
+
+
+def test_a_widening_that_still_cannot_be_run_is_refused_and_says_so():
+    """The refusal path has to survive the fix, because the fix is a *geometry* and
+    not a blanket exemption. A spec whose declared support admits negative states
+    cannot be widened multiplicatively, so a singular coefficient there still ends in
+    a refusal -- and the refusal still names the widened span rather than the problem,
+    since the base reference is fine and only the guard could not be run.
+
+    Built as the Ait-Sahalia coefficients with the positivity constraint *ungated*,
+    which is the one edit that turns a declared state space back into a diagnostic
+    (`declared_support`'s own rule). Nothing else about the spec changes."""
+    from verifylib.kernel.sde import surrogates
+
+    from .conftest import REPO
+    path = os.path.join(REPO, "docs/notable-frozen-v5/workspace",
+                        "sde_aitsahalia_rate", "problem_spec.json")
+    if not os.path.exists(path):
+        pytest.skip("the frozen notable workspace is not present")
+    with open(path, encoding="utf-8") as fh:
+        spec = json.load(fh)
+    for entry in spec["verification"]["constraints"]:
+        if entry.get("name") == "positivity":
+            entry["gate"] = False
+    assert surrogates.declared_support(spec) == (None, None)
+
     got, detail = surrogates.kolmogorov(spec)
     assert got is None, got
     reason = detail["reason"]
     assert "truncation guard could not be run" in reason, reason
     assert "declared_support" in reason, "the refusal must say how to fix it"
-    # The base span solved; only the widened one did not. That distinction is the
-    # whole diagnostic -- a base-span failure would mean something else entirely.
-    assert detail["bounds"] == [0.05, 10.0], detail["bounds"]
+    assert detail["widen_geometry"] == "arithmetic"
     assert detail["widened"][0] < 0.0 < detail["bounds"][0], detail["widened"]
-
-    # ...and the route is therefore unavailable rather than silently trusted.
     ref, why = surrogates.best(spec, trust_tol=0.10)
-    assert ref is None
-    assert "truncation guard could not be run" in why["attempted"]["kolmogorov"]
+    assert ref is None, why
 
 
 def test_a_guard_that_genuinely_runs_still_passes():
@@ -979,7 +1032,7 @@ def test_the_live_specs_pin_exactly_one_boundary_between_them():
                 "sde_ornstein_uhlenbeck": ([-9.0, 9.0], []),
                 "sde_double_well_langevin": ([-4.5, 4.5], []),
                 "sde_bm_with_drift": ([-6.75, 9.75], [])}
-    seen, specs = {}, {}
+    seen, specs, geometries = {}, {}, {}
     for name in sorted(os.listdir(WORKSPACE)):
         path = os.path.join(WORKSPACE, name, "problem_spec.json")
         if not (name.startswith("sde_") and os.path.exists(path)):
@@ -992,8 +1045,9 @@ def test_the_live_specs_pin_exactly_one_boundary_between_them():
             # per-dimension `[[0, 400], [0, 1.5]]` (B03, 2026-11-01) is declined by
             # `kolmogorov` itself and is not this guard's subject.
             continue
-        seen[name] = _widen(bounds, 1.5, declared_support(spec))
-        seen[name] = (seen[name][0], seen[name][1])
+        widened, pinned, geometry = _widen(bounds, 1.5, declared_support(spec))
+        seen[name] = (widened, pinned)
+        geometries[name] = geometry
     # The rule, on every entry: an end is pinned exactly when the declared support
     # bounds it there, and widening is symmetric otherwise.
     for name, (widened, pinned) in seen.items():
@@ -1003,6 +1057,14 @@ def test_the_live_specs_pin_exactly_one_boundary_between_them():
         assert ("lower" in pinned) == (lo is not None and widened[0] == lo), name
         assert ("upper" in pinned) == (hi is not None and widened[1] == hi), name
         assert widened[0] <= raw[0] and widened[1] >= raw[1], name
+        # And the scale: geometric exactly where the declared state space is a
+        # positive half-line and the bounds sit strictly inside it, which is the only
+        # case in which a 1.5x widening could otherwise leave the domain.
+        positive = (isinstance(lo, (int, float)) and lo >= 0.0
+                    and raw[0] > 0.0 and raw[1] > 0.0 and not pinned)
+        assert (geometries[name] == "geometric") == positive, (name, geometries[name])
+        if positive:
+            assert widened[0] > 0.0, name
     # The four specs that are checked in must still read exactly as measured; the
     # ones a pipeline run stages come and go and are covered by the loop above.
     assert {k: v for k, v in seen.items() if k in expected} == expected, seen

@@ -176,7 +176,8 @@ def test_no_problem_outside_the_anchored_suite_has_a_widened_functional_gate():
     # ...and a fifth (`notable`, plan-notable-sde.md step 6): three of its entries
     # grade a Monte-Carlo price or a reciprocal moment at its own declared gate.
     older = [p for p in CORPUS_FUNCTIONAL
-             if p.get("suite") not in ("benchop", "sciml", "notable")]
+             if p.get("suite") not in ("benchop", "sciml", "notable",
+                                       "notable-hardened")]
     assert older, "expected the pre-existing functional problems to still be here"
     for p in older:
         base = V._functional_tol(p)
