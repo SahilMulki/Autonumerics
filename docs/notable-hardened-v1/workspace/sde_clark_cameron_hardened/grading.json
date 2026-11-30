@@ -1,0 +1,9 @@
+{
+  "id": "H01",
+  "slug": "sde_clark_cameron_hardened",
+  "arm": "scheme-matched",
+  "suite": "notable-hardened",
+  "ground_truth_kind": "pathwise",
+  "exact_terminal_law_admissible": false,
+  "exact_terminal_law_reason": "the problem is graded path by path against a reference driven by the supplied increments: a draw from the terminal law is a fresh sample on a different path and cannot be graded at all"
+}

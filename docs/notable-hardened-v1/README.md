@@ -156,6 +156,8 @@ records in `docs/` in the first place.
 | `workspace/sde_sphere_brownian_hardened/` | H10's three plans, specs, evaluations, STATE |
 | `workspace/sde_wright_fisher_mutation_hardened/` | H04's three plans; no `REPORT.md` — the run was killed before the reporter ran |
 | `oneshot_notable_hardened_h01_h09.json` | the other eight entries' C0 baselines (§29) |
+| `notable_hardened_h01.json` | H01's pipeline run — **an exact tie**, and the first run with the fence closed (§30) |
+| `workspace/sde_clark_cameron_hardened/` | H01's three plans, specs, evaluations, STATE |
 | `REPORT-h10.md`, `REPORT-h04.md` | the write-ups |
 
 The baseline column is complete as of 2026-11-30: all ten entries, registered C0 config,

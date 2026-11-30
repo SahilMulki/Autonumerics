@@ -3476,3 +3476,109 @@ median means anything.
 
 Both should be run with `--seed-study` on, per §28. Without it, neither run can tell a win
 from a draw.
+
+## 30. H01 on the pipeline: an exact tie, and §19's sharpest prediction refuted (2026-11-30)
+
+Run at the registered config with `--timeout 5400` and `--seed-study 12`, 905 s, $6.93,
+verdict **UNDERCLAIM** (kernel 8, `certified: false`, independent verification `passed:
+true`). §29 picked H01 as the strongest remaining candidate: baseline error 45× its
+margin and zero scatter across three reps.
+
+### The result: the same algorithm, to fifteen significant figures
+
+| side | deciding statistic |
+|---|---|
+| pipeline `1-milstein-levy-midpoint-drift` (winner) | 0.2233810270343329**4** |
+| pipeline `2-milstein-levy-subincrements` | 0.223381027034332**7** |
+| baseline rep1 | 0.2233810270343326**9** |
+| baseline rep2 | 0.2233810270343328**5** |
+| baseline rep3 | 0.2233810270343326**9** |
+| pipeline `3-euler-maruyama` | **1.79804** — fails by 1.8× |
+
+The margin is 0.004995. The pipeline-baseline difference is **2.5e-16**, or 5e-14 of the
+margin. This is not a tie in the sense H10 was a tie — H10's sides were indistinguishable
+*under noise*. These are **the same scheme**: Milstein with the Lévy area `I_(2,1)` taken
+from the supplied `dW_sub`, plus the drift-coupling term. Two of three pipeline plans and
+all three baseline reps implement it, in five textually different programs, and the
+residual spread is floating-point summation order.
+
+**So §19's prediction is refuted, and in the strongest available form.** The prediction
+was that H01 would "bite hardest", because its original statement handed over the
+Lévy-area answer outright and the restatement withholds it. What the restatement actually
+removed was a label the model does not need: the transcript shows the agents naming
+"Clark-Cameron" 7 times and "Levy area" 11 times **in their own derivations and plan
+names** (`1-milstein-levy-midpoint-drift`), with no successful read of any withheld
+source. Withholding a name from a statement does not withhold a concept from the model.
+This is §19's own "recall is what both arms were demonstrably using", now measured on the
+entry where the hint removal was supposed to matter most.
+
+The entry is not inert, though, and that is worth separating: `3-euler-maruyama` — the
+increment-only scheme the Clark-Cameron lower bound is about — comes in at **1.798, a
+genuine FAIL at 1.8× its gate**. So the trap is real and the grading catches it. Neither
+arm walks into it.
+
+### The score-8 cap is not what it looks like
+
+`bound_by: rubric`, `agent_cap: null`, reason: *"the variance passes; one of the moment
+checks folded into `moments_ok` is outside tolerance"*. H01 is graded on **pathwise**
+error (`pathwise_tol` 0.02) and the kernel capped it on a *moment* check the entry does
+not grade on — the same shape as the score-versus-verdict disagreement already recorded
+against `notable-frozen-v5`. The UNDERCLAIM is the rubric disagreeing with the gate, not
+the solver underperforming.
+
+### The fence and the detector, on their first real run
+
+`leakage_scan` fired: **one tool call matching `git diff`, and it was denied.** The
+command was a compound call — a legitimate 2 000 000-path convergence check with
+`git diff --stat .` appended — and the whole call died on the new `Bash(git:*)` rule.
+The scan also counted 13 denials and 2 withheld phrases present, all in agent-authored
+text as above.
+
+So **the fence held and the detector saw it happen**: H01 is the first hardened run
+carrying positive evidence of validity rather than an assumption. That is what §27 was
+built for, one run later.
+
+**It also cost something, and the cost is mine.** Checking the two rule sets by
+regenerating them at `HEAD~2` and at `HEAD`: of 9 973 rules added, only three are global
+(`Bash(git:*)`, `Bash(git-grep:*)`, `Bash(gh:*)`), and that denied call matches
+`Bash(git:*)` and **nothing pre-existing**. The other denials in the run are the
+long-standing `python -c` prohibition, plus one correctly-blocked read of
+`sde_kubo_oscillator`'s spec — a sibling-workspace leak attempt caught by the August
+rule. The evaluator reported the 2% gate went unchecked as a result. It did **not** cause
+the score 8 (`agent_cap: null`), but it did cost the run a convergence check it wanted.
+
+The trade is defensible — `git` is the one command the pipeline provably never needs, and
+`git log -p` cannot be fenced by path — but the failure mode is now known: an agent that
+bundles `git` into a compound command loses the whole call. The structural fix in §27
+item 5 (run against a tree with no `.git`) removes the rule and the failure mode together,
+and is the better answer.
+
+### A gap in §28's recommendation
+
+`--seed-study 12` was passed and **produced nothing**: `_fold_sde_seed_study` attaches
+only to "a passing *moment-graded* record", so the whole pathwise route is outside it.
+The recommendation in §28 to grade every head-to-head over seeds therefore does not
+currently reach H01, H02 or any other pathwise entry.
+
+On this entry that is benign, and for a specific reason: the pathwise route grades against
+a reference driven by the *same* Brownian path (common random numbers — `verify.run.crn.seed`),
+so the statistic is nearly deterministic. H01's baseline over 12 seeds has stdev 0.00806
+on a median of 0.23281, SE of the median 0.00233 — a 100:1 signal-to-noise, against H10's
+roughly 1:1. The pathwise entries are the ones that *least* need a seed band. But the
+asymmetry should be recorded rather than discovered again: **moment routes need the seed
+study and do not have it on by default; pathwise routes have CRN and cannot use it.**
+
+### Standing
+
+| entry | baseline | pipeline | status |
+|---|---|---|---|
+| H01 | 0.23281 ± 0.00233 (12 seeds) | 0.22338 | **exact tie** — same algorithm, Δ = 2.5e-16 |
+| H04 | 0.0620 | 0.0410 | withdrawn — statement leaked (§27) |
+| H10 | 0.3572 | 0.17139 | withdrawn — 0.26 σ on its comparison axis (§28) |
+
+One resolved comparison on the suite, and it is a tie. That is a real measurement rather
+than a missing one: on the entry chosen precisely because it was best-conditioned, the
+pipeline's structure bought **nothing** over a single tool-less completion, because both
+converge on the same scheme from the same recall. §29's screen ranked H01 first on
+*resolvability* and was right about that — the tie is resolved to 14 orders of magnitude
+inside the margin. What the screen cannot see is whether there is anything left to win.
