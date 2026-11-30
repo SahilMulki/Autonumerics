@@ -158,6 +158,9 @@ records in `docs/` in the first place.
 | `oneshot_notable_hardened_h01_h09.json` | the other eight entries' C0 baselines (§29) |
 | `notable_hardened_h01.json` | H01's pipeline run — **an exact tie**, and the first run with the fence closed (§30) |
 | `workspace/sde_clark_cameron_hardened/` | H01's three plans, specs, evaluations, STATE |
+| `notable_hardened_h08.json` | H08's pipeline run — **the suite's first resolved win**, 16.41x at 35.96 sigma (§31) |
+| `workspace/sde_three_halves_vol_hardened/` | H08's three plans, specs, evaluations, STATE |
+| `h01_baseline_seed_band.json`, `h08_baseline_seed_band.json`, `h10_seed_scatter.json` | the 12-seed bands the head-to-heads are read against (§28, §30, §31) |
 | `REPORT-h10.md`, `REPORT-h04.md` | the write-ups |
 
 The baseline column is complete as of 2026-11-30: all ten entries, registered C0 config,

@@ -3582,3 +3582,91 @@ pipeline's structure bought **nothing** over a single tool-less completion, beca
 converge on the same scheme from the same recall. §29's screen ranked H01 first on
 *resolvability* and was right about that — the tie is resolved to 14 orders of magnitude
 inside the margin. What the screen cannot see is whether there is anything left to win.
+
+## 31. H08: the suite's first resolved pipeline win — over the *median* one-shot (2026-11-30)
+
+Run at the registered config, `--timeout 5400 --seed-study 12`. **Complete pipeline run**:
+`status: completed`, `phase: done`, 3/3 plans created, solved, evaluated and independently
+graded, `graded_incomplete: false`, `limit_hit: false`. 1754.5 s (29.2 m), $9.53. Verdict
+**UNDERCLAIM** (kernel 8, independent verification `passed: true`).
+`leakage_scan`: **clean** — `fenced_access` empty, `review: false`, one phrase hit
+("stochastic-volatility" ×4) in agent-authored text.
+
+### The baseline on H08 is a lottery, which is why the entry was chosen
+
+Each C0 rep is individually well determined (12 seeds, SE ≈ 0.010) and the three reps are
+three *different* schemes spanning **46×** across the pass line:
+
+| C0 rep | median (12 seeds) | SE | |
+|---|---|---|---|
+| rep1 | **0.03091** | 0.00965 | 32× inside the gate |
+| rep2 | **1.00081** | 0.01054 | almost exactly *on* the pass line |
+| rep3 | **1.42532** | 0.00997 | **fails** |
+
+This is the opposite of H01, where three different programs produced one algorithm to 15
+figures. Here the one-shot finds a good scheme roughly **one time in three**.
+
+### The result, read four ways
+
+| comparison | ratio | separation | |
+|---|---|---|---|
+| pipeline winner vs baseline **median** | **16.41×** | **35.96 σ** | **resolved, pipeline better** |
+| pipeline winner vs baseline **best rep** | 1.97× | 1.16 σ | not resolved, *baseline* better |
+| pipeline **best plan** vs baseline best rep | 1.52× | 0.63 σ | not resolved, pipeline better |
+| pipeline best plan vs **its own winner** | 3.00× | 1.46 σ | not resolved, best plan better |
+
+Plans: `1-lamperti-strang` 0.02900, `2-quadratic-exponential-crn` **0.02035**,
+`3-trapezoidal-milstein` 0.06100 ← **the ranker's pick**. `wrong_plan_won: True`.
+
+**So the suite has its first resolved pipeline win, and the claim it supports is narrower
+than "the pipeline is more accurate".** What is resolved at 36 σ is that the pipeline beats
+the *median* one-shot by 16×. The mechanism is visible in the table above: the one-shot's
+spread straddles the gate and one rep in three outright fails, while every one of the
+pipeline's three plans lands inside it (0.020, 0.029, 0.061). **The structure converts a
+lottery into a reliable outcome.** That is a real and thesis-relevant finding, and it is a
+different finding from being better at its best: against the one-shot's lucky rep the
+pipeline's chosen plan is 1.97× *worse*, and that comparison is not resolved either way.
+
+### The pipeline left 3× on the table, and its own kernel said so
+
+The ranker picked the worst of its three plans. `wrong_plan_won` fires on the harness's own
+margin rule (`0.06100 > 0.02035 + 0.02416`), though at 1.46 σ the miss is suggestive rather
+than resolved — worth stating plainly, since a 3.00× ratio reads as more certain than the
+separation supports.
+
+What makes it sharper is that the **kernel refused to certify for exactly this reason**:
+`bound_by: cross_plan_disagreement`, `provenance: manufactured_partial`, reason —
+
+> disagrees with plan `1-lamperti-strang` by 0.4711 at full T, above 0.1. Neither plan may
+> be declared a winner until a third family or a refine cycle breaks the tie
+
+The kernel detected the cross-plan disagreement and said **no winner may be declared**. The
+ranker declared one anyway, and picked the least accurate of the three. The kernel's refusal
+and the ranker's choice are not wired together; the polish cycle the kernel asked for
+("a third family or a refine cycle") did not run. That is the actionable defect from this
+run, and unlike the score-8 cap on H01 it is not a rubric artifact — the kernel was right.
+
+### A second gap in §28's seed-study recommendation
+
+`--seed-study 12` returned `{"status": "not_applicable", "reason": "no graded moments"}`.
+H08 grades on **functionals** (`inv_var_mean`, `inv_var_variance`), not moments, so it falls
+outside `_fold_sde_seed_study` just as H01's pathwise route did. **Two of the three runs
+could not use the remedy §28 recommends.** The coverage is now known in full: the seed study
+reaches moment-graded records only; pathwise routes have common random numbers and do not
+need it; functional-only routes have neither. On H08 resolution came instead from the
+functional truth being exact, so the margins are small (0.014–0.024) — which is why a 36 σ
+separation was available at all.
+
+### Standing
+
+| entry | baseline | pipeline | status |
+|---|---|---|---|
+| H01 | 0.23281 ± 0.00233 | 0.22338 | exact tie — same algorithm, Δ = 2.5e-16 (§30) |
+| **H08** | **1.00081 ± 0.00997** (median of 3 schemes) | **0.06100** | **16.41×, 35.96 σ — resolved win** |
+| H04 | 0.0620 | 0.0410 | withdrawn — leaked, partial run (§27) |
+| H10 | 0.3572 | 0.17139 | withdrawn — 0.26 σ on its comparison axis (§28) |
+
+Two resolved comparisons on the suite: **one tie and one 16× win**, and the two differ in
+exactly the way §29's screen could not predict. H01's one-shot converged on a single correct
+algorithm every time, leaving nothing to win; H08's sampled three schemes across the pass
+line, and the pipeline's value was in never drawing the bad one.
