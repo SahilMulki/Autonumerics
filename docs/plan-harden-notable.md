@@ -3060,6 +3060,15 @@ will actually see.
 
 ## 26. H10 completed: the hardened suite's first pipeline result (2026-11-30)
 
+> **Corrected by §28 (same day). Every accuracy comparison in this section is a single
+> grading draw on a statistic whose per-draw standard deviation is 0.07–0.13. The
+> headline "2.08×, directional", the "pool separated 3.08×" reading and the
+> wrong-plan-won conclusion all dissolve at 12 seeds, where the four correct-calculus
+> sides form one cluster at 0.26–0.98 σ. What survives: the run completed, it was
+> VERIFIED_PASS at kernel 10 with provenance `analytic`, its leakage scan is clean
+> (§27), and the Stratonovich-vs-Itô decision the entry was built around separates at
+> 5.78 σ. Read this section for what the run *did*, not for what it measured.**
+
 `VERIFIED_PASS`, kernel **10**, provenance `analytic`, `certified: true`, tier A,
 `wrong_plan_won: false`, final gate clean. 688.5 s and $1.83 on the resumed segment
 (the interrupted first 31 minutes are not in the record and that spend is unrecoverable).
@@ -3129,10 +3138,12 @@ not having it is one formulator round trip per multi-component entry, plus an in
 
 | entry | baseline | pipeline | |
 |---|---|---|---|
-| H04 | 0.0620 | 0.0410 (partial run) | tie, inside margin |
-| **H10** | **0.3572** | **0.17139** | **2.08×, directional** |
+| H04 | 0.0620 | 0.0410 (partial run) | tie, inside margin — *and leaked, §27* |
+| H10 | 0.3572 | 0.17139 | *one draw; §28 withdraws this row* |
 
-Eight of ten entries remain unmeasured on this suite.
+Eight of ten entries remain unmeasured on this suite. **Neither row above is a usable
+head-to-head**: §27 withdraws H04 for statement leakage and §28 withdraws H10 as
+unresolvable at its declared path count.
 
 ## 27. The withholding did not hold on H04 — measured, not suspected (2026-11-30)
 
@@ -3275,3 +3286,193 @@ session id, which the conductor does not currently report.
 So the hardened suite has **one** usable pipeline result, not two, and H10 is the only
 hardened number any claim can rest on. Eight entries remain unmeasured; H04 needs a
 re-run at a larger timeout *and* behind the closed fence to count at all.
+
+## 28. H10's win was one draw: the deciding statistic needs seeds, not reps (2026-11-30)
+
+§26 reported H10 as the hardened suite's first pipeline result — baseline 0.3572 against
+winner 0.17139, a 2.08× gap at 1.29 combined SE, "directional, not resolved" — and
+recommended more baseline reps to settle it. Both the number and the remedy were wrong.
+The gap is noise, and reps cannot touch it.
+
+### Reps cannot move the margin, because the margin is not a property of the rep
+
+Nine C0 reps were run (6 added at $0.14 each). They produce **two distinct values**:
+0.35721 six times and 0.21356 three times. The margin is **0.1224 in all nine**, because
+`plan_harness_error`'s margin is the Monte-Carlo standard error of the deciding moment at
+the entry's declared `num_paths` and `seed` — a property of the *grading*, identical for
+every rep and every plan on the entry. Averaging agent reps stabilises the median of a
+two-valued distribution; it leaves the noise band exactly where it was.
+
+### More paths did not settle it either, and disagreed with itself
+
+Re-grading the preserved solvers at 4× and 10× the declared paths (CPU only, no model
+calls) gave two mutually contradictory answers:
+
+| side | 200k (declared) | 800k (4×) | 2M (10×) |
+|---|---|---|---|
+| plan 1 `noise-flow-splitting` | — | 0.12309 | 0.03380 |
+| plan 2 `geodesic-exponential-map` (ranker's pick) | 0.17139 | 0.06472 | 0.15700 |
+| plan 3 `projected-euler-maruyama` | 0.52853 | 0.51266 | 0.40768 |
+| baseline median | 0.35721 | 0.07800 | 0.03949 |
+
+At 4× plan 2 beats plan 1; at 10× plan 1 beats plan 2 by 4.6×. The baseline "loses" by
+2.08× at the declared count and "wins" by 4× at 10×. Each row is a single draw, and the
+draws move by 2.4–3.6× while quoting margins of 0.04–0.06.
+
+### The margin is sound; the statistic is just very noisy here
+
+The obvious suspicion — that the margin understates the scatter, since the deciding
+statistic is a **max** over several noisy quantities while the margin is the SE of only
+the one that happened to be worst — was tested directly and **does not hold**. Holding
+`num_paths` at the declared 200,000 and varying only the grading seed over 12 draws:
+
+| side | median | stdev | min | max | quoted margin | stdev/margin |
+|---|---|---|---|---|---|---|
+| plan 1 `noise-flow-splitting` | 0.15392 | 0.12299 | 0.02720 | 0.52924 | 0.09896 | 1.24× |
+| plan 2 `geodesic-exponential-map` | 0.16703 | 0.12839 | 0.03479 | 0.54327 | 0.12219 | 1.05× |
+| plan 3 `projected-euler-maruyama` | 0.50550 | 0.15694 | 0.08618 | 0.67911 | 0.13328 | 1.18× |
+| baseline rep2 (order-2 variant) | 0.15807 | 0.06999 | 0.03182 | 0.24980 | 0.12176 | 0.57× |
+| baseline rep1 (order-1 variant) | 0.19278 | 0.10081 | 0.08342 | 0.39063 | 0.12967 | 0.78× |
+
+Ratios 0.57–1.24: the quoted margin is the right size to within ~1.3×. **There is no
+instrument defect here, and nothing under the frozen-v5 table moves.** The margin was
+doing its job; what it was saying is that a single draw on this entry carries a standard
+deviation of 0.07–0.13 on a statistic whose value is ~0.16 — and a 2.08× ratio between
+two such draws means nothing at all.
+
+### What H10 can and cannot discriminate
+
+Over 12 seeds, with each median's standard error at `stdev/sqrt(12)`:
+
+| comparison | ratio | separation | |
+|---|---|---|---|
+| wrong calculus vs right (plan 3 vs plan 2) | 3.03× | **5.78 σ** | **resolved** |
+| plan 1 vs plan 2 (order 2 vs order 1) | 1.09× | 0.26 σ | indistinguishable |
+| baseline order-2 variant vs plan 2 | 1.06× | 0.21 σ | indistinguishable |
+| baseline order-1 vs order-2 variant | 1.22× | 0.98 σ | indistinguishable |
+
+**The entry works exactly as designed, and the head-to-head was never the thing it could
+decide.** H10 was built around a structural decision — Stratonovich vs Itô, "the right
+stochastic calculus, as on N02" — and that decision separates at 5.78 σ. What decides the
+pipeline-vs-baseline comparison is *order* among correct-calculus schemes, and on that
+axis all four sides are one cluster: 0.154, 0.158, 0.167, 0.193 against standard
+deviations of 0.07–0.13.
+
+That also withdraws §26's other two claims. "The pool separated 3.08× with the ranker
+picking the best" was 0.17139 / 0.17602 / 0.52853: only the third is distinguishable, and
+the ranker's choice between the first two was a coin flip at 0.26 σ. And "the kernel score
+discriminated nothing across a 3.08× accuracy spread" is half right for the wrong reason —
+the spread it failed to see was mostly not there.
+
+The bimodality on both sides has one mechanism, found by reading the solvers: the better
+variant applies a step-length correction `(1 - s/6)` that makes `E[P_l(cos r)]` agree to
+`O(s^3)` for both `l = 1` and `l = 2`, lifting the geodesic walk to weak order 2. The
+one-shot finds it in 3 of 5 graded reps; the pipeline put it in plan 1 and ranked plan 2
+above it. Neither difference is resolvable at the declared path count.
+
+### Standing after this section
+
+| entry | status |
+|---|---|
+| H04 | **withdrawn** — statement leaked (§27) |
+| H10 | **withdrawn as a head-to-head** — 2.08× is one draw; the comparison axis is unresolvable at the declared `num_paths` (this section) |
+
+So the hardened suite currently has **zero** resolved pipeline comparisons, for two
+unrelated reasons. That is a cheaper finding than it looks: both were found before any
+further run was paid for, and both have concrete fixes.
+
+### What to do instead
+
+1. **Grade every head-to-head over seeds, not reps.** `--seed-study K` exists for this and
+   both registered sides ran with `K = 0`. On this entry 12 seeds cost CPU only and
+   reduced each median's standard error to ~0.02–0.045, which is what made the 5.78 σ
+   structural separation visible and the 0.26 σ tie honest. **This should be on before any
+   further pipeline run**, and it is the single cheapest change available: it buys
+   resolution without buying model calls.
+2. **Report the registered statistic with its seed-study band**, not as a point. A 2.08×
+   point estimate and a 0.26 σ tie are the same measurement on this entry.
+3. **Decide what H10 is for.** As a test of stochastic calculus it is a good entry and
+   resolvable. As a pipeline-vs-baseline comparison it needs either far more paths — the
+   order-2 correction is a genuine `O(dt^2)` effect and is visible, just not at 200k paths
+   — or a declared functional chosen to expose order rather than calculus.
+
+## 29. All ten hardened baselines, and a resolvability screen (2026-11-30)
+
+The eight unmeasured entries were run at the registered C0 config (`--condition c0
+--manuals naked --model opus --reps 3 --c0-max-turns 4 --arm scheme-matched
+--agent-timeout 900 --timeout 300 --mem-mb 4096`), giving the suite a complete baseline
+column for the first time.
+
+**Ten of 24 units crashed on the first pass and were re-run.** Nine were
+`API Error: Can't reach the API server … (ENOTFOUND)` and one was the machine sleeping
+mid-response; all ten wrote no `solver.py` at all (`verify.reason: no_solve_fn`). None is
+a solver failure, and $2.44 was spent on them. `--redo CRASHED` recovered all ten, which
+is what that flag exists for. Worth noting for anyone reading a results file: a C0 crash
+of this shape is indistinguishable from a model that could not write a solver unless you
+read `run.result_text`.
+
+### The baseline column
+
+| id | verdicts | median error | margin | rep spread |
+|---|---|---|---|---|
+| H01 | PASS 3 | 0.22338 | 0.00499 | 1.0× |
+| H02 | PASS 3 | 0.00825 | 0.00013 | 1.0× |
+| H03 | PASS 3 | 0.06180 | 0.31390 | 2.4× |
+| H04 | PASS 3 | 0.06199 | 0.04014 | 5.9× |
+| H05 | PASS 3 | 0.19537 | 0.11188 | 4.7× |
+| H06 | FAIL 1, PASS 2 | 0.05505 | 0.05035 | 454.9× |
+| H07 | PASS 3 | 0.11060 | 0.04429 | 14.3× |
+| H08 | FAIL 1, PASS 2 | 0.95494 | 0.00023 | 53.0× |
+| H09 | PASS 3 | 0.14339 | 0.47729 | 2.0× |
+| H10 | PASS 9 | 0.35721 | 0.12242 | 1.7× |
+
+The error is dimensionless — worst graded quantity over its own gate — so 1.0 is the pass
+line. **The one-shot passes 8 of 10 outright**, with single FAILs on H06 and H08.
+
+### The screen: compare the baseline's error to its own grading noise
+
+§28's lesson generalises into a cheap pre-registration test that costs nothing. If the
+baseline's error is not itself clearly above the grading margin, **no** pipeline
+comparison on that entry can resolve, however good the pipeline is — the noise floor is
+in the way before the pipeline is even run. Note this ratio is **invariant to the gate**:
+tightening a tolerance scales error and margin together, so gate hardening cannot buy
+resolvability. It is a statement about path count against the size of the real bias.
+
+| id | error/margin | reading |
+|---|---|---|
+| H08 | 4189× | worth running |
+| H02 | 63× | resolvable, but the baseline is already at 0.8% of its gate — little room to win |
+| H01 | 45× | **worth running** |
+| H10 | 2.9× | see below |
+| H07 | 2.5× | marginal |
+| H05 | 1.7× | noise-dominated |
+| H04 | 1.5× | noise-dominated (and leaked, §27) |
+| H06 | 1.1× | noise-dominated |
+| H09 | 0.3× | **margin exceeds the error** |
+| H03 | 0.2× | **margin exceeds the error** |
+
+On H03 and H09 the Monte-Carlo standard error of the deciding moment is **3–5× the bias
+being measured**. Those two cannot produce a resolved head-to-head at their declared path
+counts no matter what is run against them.
+
+**The screen is necessary, not sufficient — and H10 is the proof.** It scores 2.9× here
+and §28 measured its actual comparison axis at **0.26 σ**. The ratio asks whether the
+baseline's error stands clear of noise; a head-to-head needs the *difference between two
+schemes* to stand clear of noise, which is a strictly harder test. So a high ratio
+licenses paying for a run; it does not promise a result.
+
+### Where that leaves the next pipeline run
+
+**H01** is the strongest candidate on every axis: baseline error 0.22338 at **45× its
+margin**, and all three reps landed on *identically* the same number, so the one-shot is
+deterministic here and any pipeline difference is attributable. It is also the entry §19
+predicted would "bite hardest", because its original statement handed over the Lévy-area
+answer outright and the restatement withholds it.
+
+**H08** is the most discriminating and the least stable: the median sits essentially *on*
+the gate (0.955) with one rep failing and a 53× spread across three reps. A pipeline that
+is merely competent should separate from that, but the baseline needs more reps before its
+median means anything.
+
+Both should be run with `--seed-study` on, per §28. Without it, neither run can tell a win
+from a draw.

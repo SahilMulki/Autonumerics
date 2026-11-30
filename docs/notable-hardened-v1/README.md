@@ -155,26 +155,49 @@ records in `docs/` in the first place.
 | `oneshot_notable_hardened_h04.json` | H04's C0 baseline (unaffected by the leak) |
 | `workspace/sde_sphere_brownian_hardened/` | H10's three plans, specs, evaluations, STATE |
 | `workspace/sde_wright_fisher_mutation_hardened/` | H04's three plans; no `REPORT.md` — the run was killed before the reporter ran |
+| `oneshot_notable_hardened_h01_h09.json` | the other eight entries' C0 baselines (§29) |
 | `REPORT-h10.md`, `REPORT-h04.md` | the write-ups |
 
-## H10 — the one result
+The baseline column is complete as of 2026-11-30: all ten entries, registered C0 config,
+3 reps each (H10 has 9). The one-shot passes **8 of 10** outright. See
+`../plan-harden-notable.md` §29 for the table and the resolvability screen — which rules
+out H03 and H09 as head-to-head entries outright, since on those the grading margin
+*exceeds* the error being measured.
 
-VERIFIED_PASS, kernel 10, provenance `analytic`, certified, tier A, 688.5 s, $1.83.
-Baseline **0.3572** (margin 0.1224) against the winner `2-geodesic-exponential-map` at
-**0.17139** (margin 0.0765): a **2.08×** accuracy gap, but only ~1.29 combined standard
-errors, so it is **directional, not resolved**. Six further baseline reps were run on
-2026-11-30 to narrow it; the reduction is by median, so read the rep count in the
-baseline file's `config` before quoting the number.
+## H10 — a completed run, not a usable head-to-head
 
-Two design assumptions were refuted by it, and both are worth keeping in view:
+VERIFIED_PASS, kernel 10, provenance `analytic`, certified, tier A, 688.5 s, $1.83, and
+its leakage scan is clean on every axis. That much stands.
 
-- **The `on_unit_sphere` gate discriminated nothing.** All three plans *and* all
-  baseline reps sit at 2.2e-16. The structural gate ships with the entry anyway,
-  because a wrong-calculus scheme that renormalises also passes it — which is exactly
-  why it was never meant to ship alone.
-- **The kernel score discriminated nothing.** All three plans certified at 10 across a
-  **3.08×** spread of actual accuracy (0.17139 / 0.17602 / 0.52853). The pool separated
-  and the ranker picked the best of it; the score did not see the difference.
+**The accuracy comparison does not.** The recorded baseline 0.3572 against the winner
+`2-geodesic-exponential-map` at 0.17139 — "2.08×" — is a **single grading draw** on a
+statistic whose per-draw standard deviation on this entry is 0.07–0.13. Over 12 grading
+seeds at the declared 200,000 paths the four correct-calculus sides form one cluster:
+
+| side | median | stdev |
+|---|---|---|
+| plan 1 `noise-flow-splitting` | 0.15392 | 0.12299 |
+| baseline rep2 (order-2 variant) | 0.15807 | 0.06999 |
+| plan 2 `geodesic-exponential-map` (ranker's pick) | 0.16703 | 0.12839 |
+| baseline rep1 (order-1 variant) | 0.19278 | 0.10081 |
+| plan 3 `projected-euler-maruyama` (wrong calculus) | 0.50550 | 0.15694 |
+
+Pairwise among the first four: **0.21–0.98 σ**. Wrong-calculus against right:
+**3.03×, 5.78 σ, resolved.** So the entry discriminates the decision it was built
+around and cannot discriminate the one the head-to-head turns on (order 1 vs order 2).
+See `../plan-harden-notable.md` §28 for the full arithmetic, the 4×/10× re-grades that
+contradicted each other, and why the margin itself is sound (0.57–1.24× of observed
+scatter — nothing under frozen-v5 moves).
+
+Nine baseline reps exist in the file rather than three. They were added to narrow the
+gap and **cannot**: the margin is a property of the grading seed and path count, not of
+the rep, and it is 0.1224 in all nine. Grade over seeds (`--seed-study`), not reps.
+
+One design assumption was genuinely refuted: **the `on_unit_sphere` gate discriminates
+nothing** — all three plans and all baseline reps sit at 2.2e-16. It ships anyway,
+because a wrong-calculus scheme that renormalises also passes it, which is why it was
+never meant to ship alone. The parallel claim about the kernel score is withdrawn: the
+3.08× accuracy spread it supposedly failed to see was mostly not there.
 
 ## H04 — withdrawn, not just incomplete
 
