@@ -3761,15 +3761,39 @@ H07 (`sde_langevin_baoab_hardened`) ran 2026-11-30: UNDERCLAIM, pipeline score 8
 13.8 minutes, `--seed-study 12`. It is the suite's first **resolved loss**, and the
 loss decomposes into two factors that point in different directions.
 
+> **Correction, same day.** The decomposition below was first written against a
+> baseline median of **0.0721**, which is wrong and which I cannot reproduce from any
+> recorded baseline file. Recomputed with `benchmark.rank_study._c0_error` over the
+> registered hardened baseline (`oneshot_notable_hardened_h01_h09.json`, reps 0.11060 /
+> 0.33502 / 0.02336), H07's baseline median is **0.11060**, margin 0.04429. The
+> un-hardened and scheme-matched baselines agree to within 2% (0.10945, 0.10858), so
+> 0.0721 matched nothing. Every ratio and sigma in the original table was therefore
+> wrong, and the conclusion is *stronger*, not weaker: there was no plan-quality gap at
+> all. The corrected table:
+
 | | ratio | separation | |
 |---|---|---|---|
-| (a) plan **quality** — baseline median 0.0721 → pipeline's best plan 0.10591 | 1.47× | 0.76σ | **not resolved — a tie** |
-| (b) ranking **choice** — best plan 0.10591 → shipped 0.63752 | **6.02×** | **11.22σ** | **resolved** |
-| product | **8.84×** | ~29σ | the headline |
+| (a) plan **quality** — baseline median 0.11060 → pipeline's best plan 0.10591 | **0.958×** | **0.08σ** | **a dead heat — the pipeline's best plan is a hair better** |
+| (b) ranking **choice** — best plan 0.10591 → shipped 0.63752 | **6.02×** | **11.06σ** | **resolved** |
+| product | **5.764×** | 11.06σ | the headline |
 
-So the pipeline was *not* worse at solving H07. It wrote a plan statistically
-indistinguishable from the one-shot's. Essentially the whole loss is that its ranker
-shipped the worst of three plans it already held.
+So the pipeline was *not* worse at solving H07. **The whole loss is the ranker** — its
+best plan edged the baseline. 
+
+### What binds every number here: the sampling floor
+
+The deciding quantity is not the same across plans, which the first write-up got wrong
+too. Plan 3 is **mean**-bound (X mean 3.19% / 5% = 0.6375, 36.4 standard errors above
+its own noise — a real bias). Plans 1 and 2 are **variance**-bound (Y var 1.11% and X
+var 1.06%, both against a 10% gate) and sit at **2.5 and 2.4 standard errors** of their
+own Monte-Carlo noise. So do all three baseline reps.
+
+That is the structural fact about H07: the margin on the deciding statistic is 0.044
+against a deciding error of 0.106 — **42% of the signal is sampling noise**. The
+discretisation error of any correct-calculus scheme is already far below the floor, so
+no better scheme can win this entry. Only more paths or variance reduction can, which
+is also why baseline rep 3 drew 0.02336 and rep 2 drew 0.33502 — the 14× rep spread §29
+flagged as a lottery is this floor, not scheme quality.
 
 ### The graded quantity
 
@@ -3780,7 +3804,7 @@ Component 0's **mean** — E[q] — against `mean_tol` 0.05:
 | shipped `3-baoab` | **3.19%** | 0.6375 |
 | best plan `2-stochastic-rk4-wong-zakai` | 0.53% | 0.1059 |
 | `1-strang-exact-rotation-ou` | 0.12% | 0.1111 |
-| baseline median | 0.36% | 0.0721 |
+| baseline median | — (variance-bound) | 0.11060 |
 
 BAOAB is a correct Langevin integrator, but its Verlet position update carries a
 finite-`dt` **phase error** in E[q]. All three one-shot reps avoided it by integrating
@@ -3878,6 +3902,19 @@ agent-authored: "Langevin" 270, "invariant" 19, "Gaussian" 18, "harmonic potenti
 "Gibbs" 2. §19's expectation that "H01 and H07 bite hardest" is now refuted on **both**,
 for the same reason: the model recognises the system from its equations whatever the
 withheld name.
+
+### What the fix is worth on H07, and what it is not
+
+Re-ranking H07's recorded pool with guard 0 ships `2-stochastic-rk4-wong-zakai` at
+0.10591 instead of `3-baoab` at 0.63752 — a **6.02× accuracy improvement on the shipped
+answer**, landing at **0.958× of the baseline median**, a dead heat at 0.08σ. The ranker
+is a pure function of the recorded pool, so this is deterministic and needed no re-run
+to establish; it was verified by running `verifylib.cli rank` against the preserved
+artifacts both ways.
+
+What it is not: a win. H07 cannot be won by ranking or by scheme choice, because 42% of
+its deciding statistic is sampling noise. A win here would need more paths or variance
+reduction — a change to what the plans *do*, not to which one is chosen.
 
 ### Suite standing after H07
 
