@@ -3752,3 +3752,134 @@ Whether the conductor *acts* on the refusal — runs the third family the kernel
 or records `best_plan: none` — is now an empirical question, not a settled one. The
 refusal is advisory by construction. H07 will show it, and only if H07's pool disagrees;
 on an agreeing pool the fix is a no-op.
+
+---
+
+## §33 — H07: the pipeline's worst loss, and the order component that caused it
+
+H07 (`sde_langevin_baoab_hardened`) ran 2026-11-30: UNDERCLAIM, pipeline score 8,
+13.8 minutes, `--seed-study 12`. It is the suite's first **resolved loss**, and the
+loss decomposes into two factors that point in different directions.
+
+| | ratio | separation | |
+|---|---|---|---|
+| (a) plan **quality** — baseline median 0.0721 → pipeline's best plan 0.10591 | 1.47× | 0.76σ | **not resolved — a tie** |
+| (b) ranking **choice** — best plan 0.10591 → shipped 0.63752 | **6.02×** | **11.22σ** | **resolved** |
+| product | **8.84×** | ~29σ | the headline |
+
+So the pipeline was *not* worse at solving H07. It wrote a plan statistically
+indistinguishable from the one-shot's. Essentially the whole loss is that its ranker
+shipped the worst of three plans it already held.
+
+### The graded quantity
+
+Component 0's **mean** — E[q] — against `mean_tol` 0.05:
+
+| | mean error | ÷ gate |
+|---|---|---|
+| shipped `3-baoab` | **3.19%** | 0.6375 |
+| best plan `2-stochastic-rk4-wong-zakai` | 0.53% | 0.1059 |
+| `1-strang-exact-rotation-ou` | 0.12% | 0.1111 |
+| baseline median | 0.36% | 0.0721 |
+
+BAOAB is a correct Langevin integrator, but its Verlet position update carries a
+finite-`dt` **phase error** in E[q]. All three one-shot reps avoided it by integrating
+the harmonic rotation *exactly* (rep1 "exact harmonic-oscillator rotation of (q,p) over
+the full dt"; rep2 an exactly-sampled stochastic-Taylor additive-noise stepper; rep3 a
+Strang "R O R" geometric Langevin integrator), and so did pipeline plans 1 and 2. Plan
+3 did not. The loss is reproducible rather than a draw: the 12-seed study gives
+`median_frac_tol` 0.6239, p10 0.6015, p90 0.6417, `passed_fraction` 1.0.
+
+### The pipeline measured the bias and kept the plan anyway
+
+From its own `STATE.md`:
+
+> `3-baoab:` … **E[q] carries a -3.1% Verlet phase bias**
+> `bias_retry: true (moment_bias_binding variance, frac_tol 0.2385; solver declined —
+> raising Verlet to exact rotation reproduces plan 1)`
+
+Three things to record there. The pipeline measured the bias to within 0.1 percentage
+point of what the harness independently graded (−3.1% recorded vs 3.19% graded). Its
+bias-retry named **`variance`** as the binding moment while the graded binding quantity
+was the **`mean`**, 2.7× worse and never addressed — §23's shape again, a quantity
+measured internally disagreeing with the one actually graded. And the solver declined
+the fix on pool-diversity grounds, which is a defensible reason to keep a plan *in the
+pool* and not a reason to *ship* it. H07's `STATE.md` records no `decided_by` line,
+where H08's did.
+
+### The cause of the mis-rank, and a correction to §32's first diagnosis
+
+I first attributed the mis-rank to `_order_against_pool`'s guard 2 passing by 0.000371
+order units (0.48%, 0.024σ). That is true and is *how* the branch came to fire, but it
+is not where the fix belongs, and tightening `MIN_ORDER_SEPARATION` would have been the
+wrong repair. Run the production ranker on H07's own pool, before and after:
+
+```
+BEFORE                                 sqi      acc      ord      str
+3-baoab                                0.560    0.473    1.000    0.160   <- shipped
+2-stochastic-rk4-wong-zakai            0.447    0.930    0.000    0.159
+1-strang-exact-rotation-ou             0.438    0.911    0.000    0.159
+best: 3-baoab   decided_by: sqi
+
+AFTER
+2-stochastic-rk4-wong-zakai            0.756    0.930    0.990    0.159   <- the best plan
+1-strang-exact-rotation-ou             0.749    0.911    0.993    0.159
+3-baoab                                0.560    0.473    1.000    0.160
+best: 2-stochastic-rk4-wong-zakai   decided_by: sqi
+```
+
+The pool-relative order reading **zeroed both good plans** and, at weight, outvoted an
+accuracy component reading 0.930 / 0.911 / 0.473. H07's ranking regret is 6.02× → 1.000×.
+
+### The fix: guard 0
+
+`accuracy` is senior to `order`. The pool-relative reading is a *subordinate* component
+being amplified from an all-1.0 tie into a 1.0-vs-0.0 verdict, so it may stand in for
+accuracy only where accuracy is the pool's missing evidence — not where it was measured
+and merely disagrees. That is `cost_admissible`'s rule verbatim ("a component promoted
+by the absence of the one it is subordinate to is not breaking a tie, it is deciding"),
+and §10l already named the same transplant for `structure`. Implemented as guard 0 in
+`_order_against_pool`: `any(accuracy(s, _tol_of(s, s)) is not None for s in summaries)`
+→ return the absolute reading.
+
+**Measured across all 18 recorded pools.** The branch fires on 6 and agrees with the
+harness's own best plan on 5. The sixth is `sde_langevin_baoab` — H07's **un-hardened
+twin**, already in the committed corpus — whose plans read accuracies of
+**0.9309 / unavailable / 0.0000** while the branch scored them 0.0 / 0.0 / 1.0, handing
+the pool to the plan accuracy ranked last on a 1.1171 strong order from a declared
+`euler-maruyama` whose design rate is 1.0. That is 90 standard errors of overshoot,
+which §19 calls noise. So this defect was reproducible before H07 ran; H07 is simply
+where it flipped a winner.
+
+Guard 0 keeps exactly the two pools the rule was shipped for — `sde_sciml_nltest` (the
+622×) and `sde_sciml_additive` — because both have accuracy **unavailable on every
+plan**, which is precisely why the order study was their only accuracy evidence. `any`
+rather than `all` is deliberate: the langevin pool measured accuracy on two plans of
+three, and a comparison partly made is still made.
+
+**Why not tighten `MIN_ORDER_SEPARATION`.** The hardened pool clears guard 2 by 0.48%
+but the recorded langevin pool clears it by 1.83×, so standing both down needs a
+threshold between 9.2 and 13.4 — a constant fitted to the corpus, which that constant's
+own comment forbids in as many words.
+
+**Price.** `rank_study` regret is **byte-identical** before and after across 4 variants
+(`current`, `regraded`, `relorder:5`, `routes:5`) × 2 corpora = 18 pools: sciml
+`regraded` geomean 1.004 / P90 1.033, sciml `current` geomean 3.120 / P90 622.233,
+notable 1.147 / 2.754 on both sources. Zero regret improvement on the recorded corpus
+and zero regression — the change's only measurable effect is on H07, which is the
+honest claim and not a stronger one. Also worth recording: on the `evaluation` source
+(what the ranker reads since §32) M05/nltest is at regret **1.000**; the 622× figure
+belongs to the `metrics` source, which corrects what I said while pricing §32.
+
+### Leakage
+
+Scan clean — `fenced_access: []`, `review: false`. Phrase hits are large but all
+agent-authored: "Langevin" 270, "invariant" 19, "Gaussian" 18, "harmonic potential" 2,
+"Gibbs" 2. §19's expectation that "H01 and H07 bite hardest" is now refuted on **both**,
+for the same reason: the model recognises the system from its equations whatever the
+withheld name.
+
+### Suite standing after H07
+
+Durable: `docs/notable-hardened-v1/notable_hardened_h07.json` and
+`docs/notable-hardened-v1/workspace/sde_langevin_baoab_hardened/`.

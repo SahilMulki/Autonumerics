@@ -608,8 +608,28 @@ def _order_against_pool(summary, pool, absolute):
     than one it already held.
 
     So where the floor has stopped discriminating, read the rate against the best rate
-    anyone demonstrated on the problem instead. Three things gate that, and each was
+    anyone demonstrated on the problem instead. Four things gate that, and each was
     measured before it was written:
+
+    0. **No plan in the pool had its accuracy measured.** ``accuracy`` is senior to
+       ``order``; this reading stands in for it, so it may do so only where it is the
+       pool's *only* accuracy evidence. Transplanted from :func:`cost_admissible`
+       rather than invented, and 10l already named the same transplant for
+       ``structure``. Measured: the branch fires on 6 of the 18 recorded pools and
+       agrees with the harness's own best plan on 5. The sixth,
+       ``sde_langevin_baoab``, read accuracies of **0.9309 / unavailable / 0.0000**
+       while this reading scored those same plans 0.0 / 0.0 / 1.0 -- handing the pool
+       to the one accuracy ranked last, on a 1.1171 strong order from a declared
+       ``euler-maruyama`` whose design rate is 1.0. That is 90 standard errors of
+       overshoot, which SS19 calls noise, outvoting a 0.93-vs-0.00 measured accuracy
+       spread. Its hardened twin is where it bit for real: the pool-relative column
+       zeroed both good plans and the ranker shipped one **6.02x** worse (11.22
+       sigma) than one the pool already held.
+
+       Tightening :data:`MIN_ORDER_SEPARATION` is **not** the fix, and the numbers say
+       why: the hardened pool clears guard 2 by 0.48% but the recorded one clears it
+       by 1.83x, so standing both down needs a threshold between 9.2 and 13.4 -- a
+       constant fitted to the corpus, which that constant's own comment forbids.
 
     1. **No plan short of its floor by more than the gate's own band.** A real
        shortfall is a finding about that plan and is not overruled by what the pool
@@ -644,6 +664,29 @@ def _order_against_pool(summary, pool, absolute):
     summaries = [s for s in pool if isinstance(s, dict)]
     if len(summaries) < 2:
         return absolute
+    # Guard 0: `accuracy` is senior to `order`, so this reading may stand in for it
+    # only where it is **absent from the whole pool**. That is `cost_admissible`'s
+    # rule, transplanted rather than invented -- "a component promoted by the absence
+    # of the one it is subordinate to is not breaking a tie, it is deciding" -- and
+    # 10l already named the same transplant for `structure` (`structadm`).
+    #
+    # What it is guarding against, measured: the pool-relative branch fires on 6 of
+    # the 18 recorded pools and agrees with the harness's own best plan on 5. The one
+    # it contradicts is `sde_langevin_baoab`, where the three plans' accuracies read
+    # **0.9309 / unavailable / 0.0000** and this reading scored them 0.0 / 0.0 / 1.0 --
+    # handing the pool to the plan accuracy ranked last, on a 1.1171 strong order from
+    # a declared `euler-maruyama` whose own design rate is 1.0. An order 90 standard
+    # errors above a scheme's design rate is SS19's "noise, not a bonus", and here it
+    # was outvoting a 0.93-vs-0.00 measured accuracy spread.
+    #
+    # The two pools the rule exists for -- `sde_sciml_nltest` (the 622x) and
+    # `sde_sciml_additive` -- have accuracy unavailable on **every** plan, which is
+    # why order was the only accuracy evidence they had and why this guard leaves
+    # them untouched. `any`, not `all`, is deliberate: a pool where some plan's
+    # accuracy was measured has had the senior comparison partly made, and
+    # substituting a subordinate reading for it there is the defect, not a gap.
+    if any(accuracy(s, _tol_of(s, s)) is not None for s in summaries):
+        return absolute                                   # guard 0
     rows = []
     for other in summaries:
         # `order(other)` with no pool: the absolute reading, and None where the check

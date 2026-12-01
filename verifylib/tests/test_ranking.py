@@ -667,3 +667,55 @@ def test_the_metrics_block_alone_cannot_see_the_disagreement(tmp_path):
                "evaluation": json.loads((d / "evaluation.json").read_text())}]
     pairs, certified = ranking.unbroken_disagreement(seeing)
     assert len(pairs) == 1 and certified is False
+
+
+def test_the_pool_reading_stands_down_where_any_plan_measured_its_accuracy():
+    """Guard 0, and the defect it closes -- `sde_langevin_baoab` and its hardened twin.
+
+    `accuracy` is senior to `order`, and the pool-relative reading is a subordinate
+    component being amplified from an all-1.0 tie into a 1.0-vs-0.0 verdict. That is
+    admissible only where accuracy is the pool's *missing* evidence, not where it was
+    measured and simply disagrees. `cost_admissible` already argues the rule for
+    `cost`; this is the same transplant 10l named for `structure`.
+
+    The shape is the recorded langevin pool's: three plans at 1.0034 / 1.0173 /
+    1.1171, the last a declared `euler-maruyama` overshooting its own design rate of
+    1.0 by 90 standard errors, which SS19 calls noise. Before this guard the component
+    read 0.0 / 0.0 / 1.0 and handed the pool to the plan whose measured accuracy was
+    the *worst* of the three.
+    """
+    pool = [_sde_plan(1.0034208, 0.0108090), _sde_plan(1.0173041, 0.0108336),
+            _sde_plan(1.1170936, 0.0012857)]
+    assert [RK.order(s, pool) for s in pool] == [0.0, 0.0, 1.0], (
+        "without accuracy in the pool this is guard 2's business and it fires")
+
+    # The same pool, with the accuracy comparison actually made -- and made in the
+    # direction that matters: the plan the order reading favours is the least accurate.
+    for summary, err in zip(pool, (1.1688e-03, 5.0e-03, 3.1876e-02), strict=True):
+        summary["estimated_rel_error"] = err
+        summary["mc_se_rel"] = 1.0e-04
+    assert [RK.order(s, pool) for s in pool] == [RK.order(s) for s in pool], (
+        "a measured accuracy is not overruled by a pool-relative order reading")
+
+    # And it is `any`, not `all`: the recorded pool measured accuracy on two plans of
+    # three, which is still a comparison partly made.
+    del pool[1]["estimated_rel_error"], pool[1]["mc_se_rel"]
+    assert [RK.order(s, pool) for s in pool] == [RK.order(s) for s in pool]
+
+
+def test_guard_zero_leaves_the_two_pools_the_rule_was_shipped_for_alone():
+    """The other side of guard 0: it must not cost 10l its repair.
+
+    `sde_sciml_nltest` (the 622x pool) and `sde_sciml_additive` both have accuracy
+    **unavailable on every plan** -- which is precisely why the order study was the
+    only accuracy evidence they had -- so the guard stands down and the pool-relative
+    reading is unchanged. Measured across both corpora, `rank_study` regret is
+    byte-identical before and after this change on all 18 recorded pools.
+    """
+    nltest = [_sde_plan(0.9650, 0.0313, 0.5), _sde_plan(0.9981, 0.00034, 1.0),
+              _sde_plan(1.5851, 0.0438, 0.5)]
+    assert [RK.order(s, nltest) for s in nltest] == [0.0, 0.0, 1.0]
+
+    additive = [_sde_plan(1.000709, 3.4977e-08), _sde_plan(2.0003835, 7.2051e-08),
+                _sde_plan(1.9999994, 9.7584e-08)]
+    assert [RK.order(s, additive) for s in additive] == [0.0, 1.0, 0.0]

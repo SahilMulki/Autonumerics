@@ -160,6 +160,8 @@ records in `docs/` in the first place.
 | `workspace/sde_clark_cameron_hardened/` | H01's three plans, specs, evaluations, STATE |
 | `notable_hardened_h08.json` | H08's pipeline run — **the suite's first resolved win**, 16.41x at 35.96 sigma (§31) |
 | `workspace/sde_three_halves_vol_hardened/` | H08's three plans, specs, evaluations, STATE |
+| `notable_hardened_h07.json` | H07's pipeline run — **the suite's first resolved loss**, 8.84x, almost all of it a ranking defect since fixed (§33) |
+| `workspace/sde_langevin_baoab_hardened/` | H07's three plans, specs, evaluations, STATE |
 | `h01_baseline_seed_band.json`, `h08_baseline_seed_band.json`, `h10_seed_scatter.json` | the 12-seed bands the head-to-heads are read against (§28, §30, §31) |
 | `REPORT-h10.md`, `REPORT-h04.md` | the write-ups |
 
