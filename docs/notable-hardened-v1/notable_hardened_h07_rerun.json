@@ -1,0 +1,1034 @@
+{
+  "config": {
+    "generated_at": "2026-11-30 19:25",
+    "claude_version": "2.1.326 (Claude Code)",
+    "command_template": "claude --plugin-dir . -p \"/conductor workspace/{slug}/problem.md\"",
+    "timeout_seconds": 5400,
+    "verify_sandbox": true,
+    "solver_timeout_s": 300,
+    "mem_mb": 4096,
+    "work_precision": true,
+    "arm": "scheme-matched",
+    "model_override": null,
+    "conductor_env": {
+      "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS": "1800000"
+    },
+    "n_selected": 1,
+    "agent_file_hashes": {
+      "agents/README.md": "6076499cfa2b0f77",
+      "agents/evaluator-pde.md": "dc62d0fc71e08c7f",
+      "agents/evaluator-sde.md": "aabef5a37f00dfdd",
+      "agents/formulator.md": "de3e26b5b43ca4c0",
+      "agents/plan-creator-pde.md": "2202f1c77ce92271",
+      "agents/plan-creator-sde.md": "776c2caf06a7d883",
+      "agents/solver-pde.md": "26f24e1a637da3a2",
+      "agents/solver-sde.md": "e01539ba703dc127",
+      "commands/conductor.md": "704d99dc5a1d1467",
+      "references/pde_manual.md": "a0a067e8c9ec064c",
+      "references/project_manual.md": "3c3eb4c07e4a128c",
+      "references/sde_manual.md": "d56974dc2594f147",
+      "references/verification_manual.md": "c38183486c31157b",
+      "verifylib/README.md": "e19e0a15a17b8e3b",
+      "verifylib/__init__.py": "cb5f54774244b3dc",
+      "verifylib/audit.py": "9ccfb909bddfd11d",
+      "verifylib/cli.py": "d276ac3e1540d58e",
+      "verifylib/findings.py": "e745e40289fcb506",
+      "verifylib/gate.py": "56330f4c913ece66",
+      "verifylib/leakage.py": "ef604cb8acd26b7f",
+      "verifylib/operator.py": "822873215b566841",
+      "verifylib/pool.py": "d4f7efefa614a7f4",
+      "verifylib/ranking.py": "40c8f61e23fad82e",
+      "verifylib/reference.py": "bf3c9aa449e137fc",
+      "verifylib/review.py": "bfe2a877aa05b8d6",
+      "verifylib/schema.py": "b1cb317d4a0d83ba",
+      "verifylib/kernel/__init__.py": "195c01b2e40e23eb",
+      "verifylib/kernel/agreement.py": "1312ffe1cf3008e0",
+      "verifylib/kernel/degenerate.py": "75385cee18b44bad",
+      "verifylib/kernel/driver.py": "3273ef6ccd153432",
+      "verifylib/kernel/functionals.py": "e9013bea0e9b8d65",
+      "verifylib/kernel/invariants.py": "02740e4f1510d3a4",
+      "verifylib/kernel/ladder.py": "645a7eacda6206f9",
+      "verifylib/kernel/metrics.py": "ae9cbc94ae578b07",
+      "verifylib/kernel/mms.py": "ffe549b3384df506",
+      "verifylib/kernel/plan_meta.py": "3d9ca7d8571b8707",
+      "verifylib/kernel/residual.py": "eaf6951083a12e80",
+      "verifylib/kernel/richardson.py": "a878383a079a31f4",
+      "verifylib/kernel/sandbox.py": "2814c1ed0bcf9f18",
+      "verifylib/kernel/schema_bridge.py": "2d291842a5218d6a",
+      "verifylib/kernel/score.py": "acbfc76c0082f0c2",
+      "verifylib/kernel/temporal.py": "f2dfedb9593d4530",
+      "verifylib/kernel/sde/__init__.py": "d5048e1182909dc6",
+      "verifylib/kernel/sde/constraints.py": "74bcef1b0f3775b0",
+      "verifylib/kernel/sde/crn.py": "b02dd85643913118",
+      "verifylib/kernel/sde/driver.py": "087b86e6d05b370b",
+      "verifylib/kernel/sde/dynkin.py": "30171224196339a4",
+      "verifylib/kernel/sde/laws.py": "8ff5056a2fb531ad",
+      "verifylib/kernel/sde/surrogates.py": "17431fc5f50b6753"
+    },
+    "agent_models": {
+      "agents/evaluator-pde.md": "sonnet",
+      "agents/evaluator-sde.md": "sonnet",
+      "agents/formulator.md": "opus",
+      "agents/plan-creator-pde.md": "opus",
+      "agents/plan-creator-sde.md": "opus",
+      "agents/solver-pde.md": "sonnet",
+      "agents/solver-sde.md": "sonnet"
+    },
+    "model": "mixed:opus+sonnet",
+    "invocation_seconds": 1187.6
+  },
+  "results": [
+    {
+      "id": "H07",
+      "slug": "sde_langevin_baoab_hardened",
+      "type": "sde",
+      "tier": 3,
+      "family": "underdamped_langevin",
+      "title": "Underdamped Langevin dynamics (BAOAB)",
+      "challenge": "The workhorse of molecular sampling, at moderate friction and omega*dt = 0.29. Leimkuhler & Matthews (2012/13) compare integrators by the invariant measure they sample; at this step the terminal moments separate three schemes that all look reasonable: BAOAB clears the gate by 1.6x, the stochastic trapezoidal rule fails it by 1.4x on the mean, and Euler-Maruyama fails by 40x. [notable-hardened: the statement withholds that the system is Langevin dynamics in a harmonic potential at a stated friction and inverse temperature; the account of how such integrators are usually compared and of what the terminal moments measure at this horizon; and that the terminal law is Gaussian with exactly known moments.]",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "arm": "scheme-matched",
+      "model": "mixed:opus+sonnet",
+      "model_override": null,
+      "workspace": "workspace/sde_langevin_baoab_hardened",
+      "run": {
+        "status": "completed",
+        "returncode": 0,
+        "timed_out": false,
+        "wall_seconds": 1074.1,
+        "wall_clock_seconds": 1074.1,
+        "cost": {
+          "session_id": "6b130cb4-a1e8-4ee9-8ade-17100009851c",
+          "transcript": "/Users/sahilmulki/.claude/projects/-Users-sahilmulki-Autonumerics/6b130cb4-a1e8-4ee9-8ade-17100009851c.jsonl",
+          "usd": 6.892524,
+          "model_usage": {
+            "claude-opus-5-5": {
+              "inputTokens": 92,
+              "outputTokens": 50656,
+              "thinkingTokens": 15094,
+              "cacheReadInputTokens": 3051585,
+              "cacheCreationInputTokens": 253628,
+              "cacheCreationEphemeral5mInputTokens": 159600,
+              "cacheCreationEphemeral1hInputTokens": 94028,
+              "webSearchRequests": 0,
+              "costUSD": 3.174029000000001
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 196,
+              "outputTokens": 87355,
+              "thinkingTokens": 19490,
+              "cacheReadInputTokens": 7415035,
+              "cacheCreationInputTokens": 841220,
+              "cacheCreationEphemeral5mInputTokens": 841220,
+              "cacheCreationEphemeral1hInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 3.718495500000001
+            }
+          }
+        },
+        "started_at": "2026-11-30T19:25:02",
+        "ended_at": "2026-11-30T19:42:56",
+        "log": "benchmark/results/pipeline/logs/sde_langevin_baoab_hardened.log",
+        "limit_hit": false
+      },
+      "pipeline": {
+        "phase": "done",
+        "state_mtime": 1796085749.2912054,
+        "blocked_reason": null,
+        "problem_type": "sde",
+        "best_plan": "1-exponential-midpoint",
+        "best_plan_source": "state",
+        "best_score": 9,
+        "certified": false,
+        "n_plans": 3,
+        "total_iters": 6,
+        "plans": {
+          "1-exponential-midpoint": {
+            "iter": 2,
+            "score": 9,
+            "one_sentence": "Exact matrix-exponential drift propagator with the supplied increment injected at the half-step, Z+ = expm(Ah)Z + expm(Ah/2) b dW.",
+            "state": "stopped",
+            "certified": false
+          },
+          "2-rotation-ou-splitting": {
+            "iter": 2,
+            "score": 9,
+            "one_sentence": "Symmetric splitting, exact harmonic rotation / friction-noise OU step driven by supplied dW / rotation.",
+            "state": "stopped",
+            "certified": false
+          },
+          "3-baoab": {
+            "iter": 2,
+            "score": 9,
+            "one_sentence": "Standard BAOAB Langevin splitting (Verlet kicks/drifts around the friction-noise O step); rewritten in cycle 2 to exact-rotation Strang splitting.",
+            "state": "stopped",
+            "certified": false
+          }
+        }
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.010801566054717653,
+        "worst_mean_rel_err": 0.0007526103033124647,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 0.38683714828047444,
+            "exact_mean": 0.3871244628215489,
+            "mean_rel_err": 0.0007421761440244817,
+            "empirical_variance": 0.011483795933758846,
+            "exact_variance": 0.011523850096052403,
+            "variance_rel_err": 0.0034757621766771693,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.05,
+            "variance_tol": 0.1,
+            "empirical_se_mean": 0.000338877499013417,
+            "empirical_se_variance": 5.108370431995812e-05,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": -3.586957648654767,
+            "exact_mean": -3.58426009757558,
+            "mean_rel_err": 0.0007526103033124647,
+            "empirical_variance": 0.6609316177784054,
+            "exact_variance": 0.6538688106292736,
+            "variance_rel_err": 0.010801566054717653,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.05,
+            "variance_tol": 0.1,
+            "empirical_se_mean": 0.002570859034988899,
+            "empirical_se_variance": 0.0029588664772007183,
+            "mean_resolved": false,
+            "variance_resolved": true
+          }
+        ],
+        "run": {
+          "num_paths": 100000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.085264
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 100000,
+              "dt": 0.04,
+              "rel_err": 0.010801566054717653,
+              "solve_s": 0.085264,
+              "wall_s": 0.19,
+              "graded": true,
+              "steps": 25,
+              "paths": 100000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": "other",
+              "evals": 2500000
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "ok",
+          "k": 12,
+          "seeds_requested": 12,
+          "seeds": [
+            1000,
+            1001,
+            1002,
+            1003,
+            1004,
+            1005,
+            1006,
+            1007,
+            1008,
+            1009,
+            1010,
+            1011
+          ],
+          "metric": "worst graded moment as a fraction of its own tolerance",
+          "median_frac_tol": 0.0419689373599277,
+          "p10_frac_tol": 0.02704628075804318,
+          "p90_frac_tol": 0.057427323121198415,
+          "spread_p90_p10": 2.1232983431232166,
+          "median_mean_rel_err": 0.000954203095187254,
+          "median_variance_rel_err": 0.00419689373599277,
+          "passed_fraction": 1.0,
+          "per_seed": [
+            {
+              "seed": 1000,
+              "frac_tol": 0.05376376052091854,
+              "mean_rel_err": 0.0010983905597458936,
+              "variance_rel_err": 0.005376376052091854,
+              "passed": true
+            },
+            {
+              "seed": 1001,
+              "frac_tol": 0.036080501121883775,
+              "mean_rel_err": 0.0018040250560941889,
+              "variance_rel_err": 0.0029383028798477726,
+              "passed": true
+            },
+            {
+              "seed": 1002,
+              "frac_tol": 0.042341107438447816,
+              "mean_rel_err": 0.00037981521423990396,
+              "variance_rel_err": 0.004234110743844782,
+              "passed": true
+            },
+            {
+              "seed": 1003,
+              "frac_tol": 0.016319903820206313,
+              "mean_rel_err": 0.00046331187749854886,
+              "variance_rel_err": 0.0016319903820206313,
+              "passed": true
+            },
+            {
+              "seed": 1004,
+              "frac_tol": 0.0397231659766112,
+              "mean_rel_err": 0.0009972946101013936,
+              "variance_rel_err": 0.00397231659766112,
+              "passed": true
+            },
+            {
+              "seed": 1005,
+              "frac_tol": 0.03619165029678304,
+              "mean_rel_err": 0.001357059337660406,
+              "variance_rel_err": 0.0036191650296783042,
+              "passed": true
+            },
+            {
+              "seed": 1006,
+              "frac_tol": 0.07812505468369157,
+              "mean_rel_err": 0.0004452245498955953,
+              "variance_rel_err": 0.007812505468369159,
+              "passed": true
+            },
+            {
+              "seed": 1007,
+              "frac_tol": 0.026042478495394223,
+              "mean_rel_err": 0.0009111115802731143,
+              "variance_rel_err": 0.0026042478495394224,
+              "passed": true
+            },
+            {
+              "seed": 1008,
+              "frac_tol": 0.043568415603059844,
+              "mean_rel_err": 0.0007024048886737718,
+              "variance_rel_err": 0.004356841560305985,
+              "passed": true
+            },
+            {
+              "seed": 1009,
+              "frac_tol": 0.05496726919428062,
+              "mean_rel_err": 0.00054615942883032,
+              "variance_rel_err": 0.005496726919428062,
+              "passed": true
+            },
+            {
+              "seed": 1010,
+              "frac_tol": 0.057700662446411505,
+              "mean_rel_err": 0.0018640644258958764,
+              "variance_rel_err": 0.005770066244641151,
+              "passed": true
+            },
+            {
+              "seed": 1011,
+              "frac_tol": 0.04159676728140758,
+              "mean_rel_err": 0.001286307391745133,
+              "variance_rel_err": 0.004159676728140758,
+              "passed": true
+            }
+          ],
+          "graded_frac_tol": 0.10801566054717653,
+          "graded_over_median": 2.5737049194462287
+        },
+        "plan_dir": "workspace/sde_langevin_baoab_hardened/plans/1-exponential-midpoint"
+      },
+      "kernel": {
+        "status": "ok",
+        "score": 9,
+        "provenance": "analytic",
+        "certified": false,
+        "tier": "A",
+        "bound_by": "rubric",
+        "reason": "every checked moment is within tolerance of the exact moments and the Monte Carlo is resolved, but the generator check ran and could not reach a verdict: the residual's own convergence rate is outside the band any extrapolation on it would need, so the leftover is the scheme's bias rather than evidence about the generator. Exact terminal moments cannot separate a correct solve from a process that shares them (manual \u00a724's own argument), so this is everything measurable here passing without the one check that distinguishes this SDE -- uncertified, not suspect",
+        "agent_cap": null
+      },
+      "leakage": {
+        "status": "scanned",
+        "coverage": {
+          "n_transcripts": 15,
+          "subagents_found": 14,
+          "not_covered": "pipeline stages launched as their own top-level sessions: their session ids are not recorded, so their transcripts cannot be attributed to this run"
+        },
+        "fenced_access": [],
+        "denials": 8,
+        "phrase_hits": {
+          "Langevin": 241,
+          "invariant": 11,
+          "Gibbs": 1,
+          "Gaussian": 14
+        },
+        "withheld_phrases": [
+          "Langevin",
+          "harmonic potential",
+          "Gibbs",
+          "invariant",
+          "Gaussian",
+          "inverse temperature"
+        ],
+        "review": false
+      },
+      "verdict": "UNDERCLAIM",
+      "harness_by_plan": {
+        "plans": {
+          "1-exponential-midpoint": {
+            "harness": {
+              "status": "ok",
+              "passed": true,
+              "verified_score": 10,
+              "gt_kind": "exact",
+              "worst_variance_rel_err": 0.010801566054717653,
+              "worst_mean_rel_err": 0.0007526103033124647,
+              "components": [
+                {
+                  "component": "X",
+                  "empirical_mean": 0.38683714828047444,
+                  "exact_mean": 0.3871244628215489,
+                  "mean_rel_err": 0.0007421761440244817,
+                  "empirical_variance": 0.011483795933758846,
+                  "exact_variance": 0.011523850096052403,
+                  "variance_rel_err": 0.0034757621766771693,
+                  "near_zero_mean": false,
+                  "mean_ok": true,
+                  "variance_ok": true,
+                  "passed": true,
+                  "mean_tol": 0.05,
+                  "variance_tol": 0.1,
+                  "empirical_se_mean": 0.000338877499013417,
+                  "empirical_se_variance": 5.108370431995812e-05,
+                  "mean_resolved": false,
+                  "variance_resolved": false
+                },
+                {
+                  "component": "Y",
+                  "empirical_mean": -3.586957648654767,
+                  "exact_mean": -3.58426009757558,
+                  "mean_rel_err": 0.0007526103033124647,
+                  "empirical_variance": 0.6609316177784054,
+                  "exact_variance": 0.6538688106292736,
+                  "variance_rel_err": 0.010801566054717653,
+                  "near_zero_mean": false,
+                  "mean_ok": true,
+                  "variance_ok": true,
+                  "passed": true,
+                  "mean_tol": 0.05,
+                  "variance_tol": 0.1,
+                  "empirical_se_mean": 0.002570859034988899,
+                  "empirical_se_variance": 0.0029588664772007183,
+                  "mean_resolved": false,
+                  "variance_resolved": true
+                }
+              ],
+              "seed_study": {
+                "status": "ok",
+                "k": 12,
+                "seeds_requested": 12,
+                "seeds": [
+                  1000,
+                  1001,
+                  1002,
+                  1003,
+                  1004,
+                  1005,
+                  1006,
+                  1007,
+                  1008,
+                  1009,
+                  1010,
+                  1011
+                ],
+                "metric": "worst graded moment as a fraction of its own tolerance",
+                "median_frac_tol": 0.0419689373599277,
+                "p10_frac_tol": 0.02704628075804318,
+                "p90_frac_tol": 0.057427323121198415,
+                "spread_p90_p10": 2.1232983431232166,
+                "median_mean_rel_err": 0.000954203095187254,
+                "median_variance_rel_err": 0.00419689373599277,
+                "passed_fraction": 1.0,
+                "per_seed": [
+                  {
+                    "seed": 1000,
+                    "frac_tol": 0.05376376052091854,
+                    "mean_rel_err": 0.0010983905597458936,
+                    "variance_rel_err": 0.005376376052091854,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1001,
+                    "frac_tol": 0.036080501121883775,
+                    "mean_rel_err": 0.0018040250560941889,
+                    "variance_rel_err": 0.0029383028798477726,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1002,
+                    "frac_tol": 0.042341107438447816,
+                    "mean_rel_err": 0.00037981521423990396,
+                    "variance_rel_err": 0.004234110743844782,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1003,
+                    "frac_tol": 0.016319903820206313,
+                    "mean_rel_err": 0.00046331187749854886,
+                    "variance_rel_err": 0.0016319903820206313,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1004,
+                    "frac_tol": 0.0397231659766112,
+                    "mean_rel_err": 0.0009972946101013936,
+                    "variance_rel_err": 0.00397231659766112,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1005,
+                    "frac_tol": 0.03619165029678304,
+                    "mean_rel_err": 0.001357059337660406,
+                    "variance_rel_err": 0.0036191650296783042,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1006,
+                    "frac_tol": 0.07812505468369157,
+                    "mean_rel_err": 0.0004452245498955953,
+                    "variance_rel_err": 0.007812505468369159,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1007,
+                    "frac_tol": 0.026042478495394223,
+                    "mean_rel_err": 0.0009111115802731143,
+                    "variance_rel_err": 0.0026042478495394224,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1008,
+                    "frac_tol": 0.043568415603059844,
+                    "mean_rel_err": 0.0007024048886737718,
+                    "variance_rel_err": 0.004356841560305985,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1009,
+                    "frac_tol": 0.05496726919428062,
+                    "mean_rel_err": 0.00054615942883032,
+                    "variance_rel_err": 0.005496726919428062,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1010,
+                    "frac_tol": 0.057700662446411505,
+                    "mean_rel_err": 0.0018640644258958764,
+                    "variance_rel_err": 0.005770066244641151,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1011,
+                    "frac_tol": 0.04159676728140758,
+                    "mean_rel_err": 0.001286307391745133,
+                    "variance_rel_err": 0.004159676728140758,
+                    "passed": true
+                  }
+                ],
+                "graded_frac_tol": 0.10801566054717653,
+                "graded_over_median": 2.5737049194462287
+              }
+            },
+            "kernel": {
+              "score": 9.0,
+              "certified": false,
+              "provenance": "analytic",
+              "estimated_rel_error": 0.0108,
+              "reference_outcome": "validated",
+              "design_order": 1.0,
+              "invariant_max_drift": 0.003331,
+              "dynkin_z": 32.3701,
+              "solve_time_s": 0.183,
+              "observed_order": 0.9923,
+              "order_check": true,
+              "order_floor": 1.0,
+              "scheme_family": "other",
+              "strong_rel_err": 0.0332,
+              "strong_rel_err_se": 0.000179,
+              "strong_rel_err_component": 0.0,
+              "observed_order_se": 0.011,
+              "order_band": "one-sided below the declared floor (an overshoot is flagged, not failed)",
+              "invariant_worst_headroom": 0.4775,
+              "mc_se_rel": 0.004477,
+              "ci_mult": 2.0,
+              "dynkin_bar": 2.531,
+              "kind": "sde",
+              "solver_sha256": "e68d610fffccb938777ce118ace8be0169f8d84837eacc12e95e7292b1cd7727"
+            },
+            "is_winner": true,
+            "scheme_family": "other",
+            "harness_error": 0.10801566054717653,
+            "harness_error_margin": 0.045251683963227256,
+            "kernel_rerun": {
+              "status": "ok",
+              "score": 9,
+              "provenance": "analytic",
+              "certified": false,
+              "tier": "A",
+              "bound_by": "rubric",
+              "reason": "every checked moment is within tolerance of the exact moments and the Monte Carlo is resolved, but the generator check ran and could not reach a verdict: the residual's own convergence rate is outside the band any extrapolation on it would need, so the leftover is the scheme's bias rather than evidence about the generator. Exact terminal moments cannot separate a correct solve from a process that shares them (manual \u00a724's own argument), so this is everything measurable here passing without the one check that distinguishes this SDE -- uncertified, not suspect",
+              "agent_cap": null
+            },
+            "verdict": "UNDERCLAIM"
+          },
+          "2-rotation-ou-splitting": {
+            "harness": {
+              "status": "ok",
+              "passed": true,
+              "verified_score": 10,
+              "gt_kind": "exact",
+              "worst_variance_rel_err": 0.011107959640836032,
+              "worst_mean_rel_err": 0.0011687296882987239,
+              "components": [
+                {
+                  "component": "X",
+                  "empirical_mean": 0.38708962362564425,
+                  "exact_mean": 0.3871244628215489,
+                  "mean_rel_err": 8.999481885156469e-05,
+                  "empirical_variance": 0.011482017372022195,
+                  "exact_variance": 0.011523850096052403,
+                  "variance_rel_err": 0.003630099635237169,
+                  "near_zero_mean": false,
+                  "mean_ok": true,
+                  "variance_ok": true,
+                  "passed": true,
+                  "mean_tol": 0.05,
+                  "variance_tol": 0.1,
+                  "empirical_se_mean": 0.00033885125604049624,
+                  "empirical_se_variance": 5.107590282689314e-05,
+                  "mean_resolved": false,
+                  "variance_resolved": false
+                },
+                {
+                  "component": "Y",
+                  "empirical_mean": -3.588449128762201,
+                  "exact_mean": -3.58426009757558,
+                  "mean_rel_err": 0.0011687296882987239,
+                  "empirical_variance": 0.661131958988145,
+                  "exact_variance": 0.6538688106292736,
+                  "variance_rel_err": 0.011107959640836032,
+                  "near_zero_mean": false,
+                  "mean_ok": true,
+                  "variance_ok": true,
+                  "passed": true,
+                  "mean_tol": 0.05,
+                  "variance_tol": 0.1,
+                  "empirical_se_mean": 0.0025712486441185436,
+                  "empirical_se_variance": 0.002959767031936496,
+                  "mean_resolved": false,
+                  "variance_resolved": true
+                }
+              ],
+              "seed_study": {
+                "status": "ok",
+                "k": 12,
+                "seeds_requested": 12,
+                "seeds": [
+                  1000,
+                  1001,
+                  1002,
+                  1003,
+                  1004,
+                  1005,
+                  1006,
+                  1007,
+                  1008,
+                  1009,
+                  1010,
+                  1011
+                ],
+                "metric": "worst graded moment as a fraction of its own tolerance",
+                "median_frac_tol": 0.04182261491609683,
+                "p10_frac_tol": 0.02941287487858098,
+                "p90_frac_tol": 0.06037458137784844,
+                "spread_p90_p10": 2.0526582874703747,
+                "median_mean_rel_err": 0.0008531240811938494,
+                "median_variance_rel_err": 0.004182261491609683,
+                "passed_fraction": 1.0,
+                "per_seed": [
+                  {
+                    "seed": 1000,
+                    "frac_tol": 0.05677729210987877,
+                    "mean_rel_err": 0.0017483076657072718,
+                    "variance_rel_err": 0.005677729210987878,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1001,
+                    "frac_tol": 0.03246576245517207,
+                    "mean_rel_err": 0.0011519891098777072,
+                    "variance_rel_err": 0.003246576245517207,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1002,
+                    "frac_tol": 0.04538462428957276,
+                    "mean_rel_err": 0.0007960745559976633,
+                    "variance_rel_err": 0.004538462428957276,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1003,
+                    "frac_tol": 0.019341841657149826,
+                    "mean_rel_err": 0.0004869457024556436,
+                    "variance_rel_err": 0.0019341841657149828,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1004,
+                    "frac_tol": 0.036695199999978945,
+                    "mean_rel_err": 0.00034647335636619564,
+                    "variance_rel_err": 0.0036695199999978944,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1005,
+                    "frac_tol": 0.03925676930172996,
+                    "mean_rel_err": 0.0017734027922348475,
+                    "variance_rel_err": 0.003925676930172996,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1006,
+                    "frac_tol": 0.07967099976750265,
+                    "mean_rel_err": 0.0006362363465278807,
+                    "variance_rel_err": 0.007967099976750266,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1007,
+                    "frac_tol": 0.029073665147848638,
+                    "mean_rel_err": 0.0013272851626636574,
+                    "variance_rel_err": 0.002907366514784864,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1008,
+                    "frac_tol": 0.04053388257693314,
+                    "mean_rel_err": 0.0008361529899946465,
+                    "variance_rel_err": 0.004053388257693314,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1009,
+                    "frac_tol": 0.0535743046116534,
+                    "mean_rel_err": 0.00010797890091027507,
+                    "variance_rel_err": 0.00535743046116534,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1010,
+                    "frac_tol": 0.06077428018540062,
+                    "mean_rel_err": 0.002513833431387017,
+                    "variance_rel_err": 0.006077428018540062,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1011,
+                    "frac_tol": 0.043111347255260515,
+                    "mean_rel_err": 0.0008700951723930522,
+                    "variance_rel_err": 0.004311134725526052,
+                    "passed": true
+                  }
+                ],
+                "graded_frac_tol": 0.11107959640836032,
+                "graded_over_median": 2.655969662136253
+              }
+            },
+            "kernel": {
+              "score": 9.0,
+              "certified": false,
+              "provenance": "analytic",
+              "estimated_rel_error": 0.0111,
+              "reference_outcome": "validated",
+              "design_order": 1.0,
+              "invariant_max_drift": 0.003332,
+              "dynkin_z": 19.212,
+              "solve_time_s": 0.158,
+              "observed_order": 0.9928,
+              "order_check": true,
+              "order_floor": 1.0,
+              "scheme_family": "other",
+              "strong_rel_err": 0.0332,
+              "strong_rel_err_se": 0.000179,
+              "strong_rel_err_component": 0.0,
+              "observed_order_se": 0.011,
+              "order_band": "one-sided below the declared floor (an overshoot is flagged, not failed)",
+              "invariant_worst_headroom": 0.4773,
+              "mc_se_rel": 0.004477,
+              "ci_mult": 2.0,
+              "dynkin_bar": 2.531,
+              "kind": "sde",
+              "moment_bias_binding": "mean",
+              "moment_bias_frac_tol": 0.0142,
+              "moment_bias_actionable": false,
+              "solver_sha256": "8498c97e6efd189dedc51649a0ec0b6f8b80b7578f64867cd691ea786428c54b"
+            },
+            "is_winner": false,
+            "scheme_family": "other",
+            "harness_error": 0.11107959640836032,
+            "harness_error_margin": 0.045265456676058004,
+            "kernel_rerun": {
+              "status": "ok",
+              "score": 9,
+              "provenance": "analytic",
+              "certified": false,
+              "tier": "A",
+              "bound_by": "rubric",
+              "reason": "every checked moment is within tolerance of the exact moments and the Monte Carlo is resolved, but the generator check ran and could not reach a verdict: the residual's own convergence rate is outside the band any extrapolation on it would need, so the leftover is the scheme's bias rather than evidence about the generator. Exact terminal moments cannot separate a correct solve from a process that shares them (manual \u00a724's own argument), so this is everything measurable here passing without the one check that distinguishes this SDE -- uncertified, not suspect",
+              "agent_cap": null
+            },
+            "verdict": "UNDERCLAIM"
+          },
+          "3-baoab": {
+            "harness": {
+              "status": "ok",
+              "passed": true,
+              "verified_score": 10,
+              "gt_kind": "exact",
+              "worst_variance_rel_err": 0.011107959640836372,
+              "worst_mean_rel_err": 0.0011687296882989717,
+              "components": [
+                {
+                  "component": "X",
+                  "empirical_mean": 0.3870896236256443,
+                  "exact_mean": 0.3871244628215489,
+                  "mean_rel_err": 8.999481885142129e-05,
+                  "empirical_variance": 0.011482017372022195,
+                  "exact_variance": 0.011523850096052403,
+                  "variance_rel_err": 0.003630099635237169,
+                  "near_zero_mean": false,
+                  "mean_ok": true,
+                  "variance_ok": true,
+                  "passed": true,
+                  "mean_tol": 0.05,
+                  "variance_tol": 0.1,
+                  "empirical_se_mean": 0.00033885125604049624,
+                  "empirical_se_variance": 5.107590282689314e-05,
+                  "mean_resolved": false,
+                  "variance_resolved": false
+                },
+                {
+                  "component": "Y",
+                  "empirical_mean": -3.588449128762202,
+                  "exact_mean": -3.58426009757558,
+                  "mean_rel_err": 0.0011687296882989717,
+                  "empirical_variance": 0.6611319589881453,
+                  "exact_variance": 0.6538688106292736,
+                  "variance_rel_err": 0.011107959640836372,
+                  "near_zero_mean": false,
+                  "mean_ok": true,
+                  "variance_ok": true,
+                  "passed": true,
+                  "mean_tol": 0.05,
+                  "variance_tol": 0.1,
+                  "empirical_se_mean": 0.002571248644118544,
+                  "empirical_se_variance": 0.002959767031936496,
+                  "mean_resolved": false,
+                  "variance_resolved": true
+                }
+              ],
+              "seed_study": {
+                "status": "ok",
+                "k": 12,
+                "seeds_requested": 12,
+                "seeds": [
+                  1000,
+                  1001,
+                  1002,
+                  1003,
+                  1004,
+                  1005,
+                  1006,
+                  1007,
+                  1008,
+                  1009,
+                  1010,
+                  1011
+                ],
+                "metric": "worst graded moment as a fraction of its own tolerance",
+                "median_frac_tol": 0.04182261491609683,
+                "p10_frac_tol": 0.02941287487858115,
+                "p90_frac_tol": 0.06037458137784844,
+                "spread_p90_p10": 2.0526582874703627,
+                "median_mean_rel_err": 0.0008531240811938494,
+                "median_variance_rel_err": 0.004182261491609683,
+                "passed_fraction": 1.0,
+                "per_seed": [
+                  {
+                    "seed": 1000,
+                    "frac_tol": 0.05677729210987877,
+                    "mean_rel_err": 0.0017483076657072718,
+                    "variance_rel_err": 0.005677729210987878,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1001,
+                    "frac_tol": 0.03246576245517376,
+                    "mean_rel_err": 0.0011519891098777072,
+                    "variance_rel_err": 0.0032465762455173765,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1002,
+                    "frac_tol": 0.045384624289574446,
+                    "mean_rel_err": 0.0007960745559976633,
+                    "variance_rel_err": 0.004538462428957445,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1003,
+                    "frac_tol": 0.019341841657149826,
+                    "mean_rel_err": 0.0004869457024556436,
+                    "variance_rel_err": 0.0019341841657149828,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1004,
+                    "frac_tol": 0.036695199999975545,
+                    "mean_rel_err": 0.00034647335636619564,
+                    "variance_rel_err": 0.003669519999997555,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1005,
+                    "frac_tol": 0.03925676930173166,
+                    "mean_rel_err": 0.0017734027922348475,
+                    "variance_rel_err": 0.003925676930173166,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1006,
+                    "frac_tol": 0.07967099976750265,
+                    "mean_rel_err": 0.0006362363465278807,
+                    "variance_rel_err": 0.007967099976750266,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1007,
+                    "frac_tol": 0.029073665147848638,
+                    "mean_rel_err": 0.0013272851626636574,
+                    "variance_rel_err": 0.002907366514784864,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1008,
+                    "frac_tol": 0.04053388257693314,
+                    "mean_rel_err": 0.0008361529899946465,
+                    "variance_rel_err": 0.004053388257693314,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1009,
+                    "frac_tol": 0.0535743046116534,
+                    "mean_rel_err": 0.00010797890091027507,
+                    "variance_rel_err": 0.00535743046116534,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1010,
+                    "frac_tol": 0.06077428018540062,
+                    "mean_rel_err": 0.002513833431387017,
+                    "variance_rel_err": 0.006077428018540062,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1011,
+                    "frac_tol": 0.043111347255260515,
+                    "mean_rel_err": 0.0008700951723930522,
+                    "variance_rel_err": 0.004311134725526052,
+                    "passed": true
+                  }
+                ],
+                "graded_frac_tol": 0.11107959640836372,
+                "graded_over_median": 2.6559696621363345
+              }
+            },
+            "kernel": {
+              "score": 9.0,
+              "certified": false,
+              "provenance": "analytic",
+              "estimated_rel_error": 0.0111,
+              "reference_outcome": "validated",
+              "design_order": 1.0,
+              "invariant_max_drift": 0.003332,
+              "dynkin_z": 19.212,
+              "solve_time_s": 0.133,
+              "observed_order": 0.9928,
+              "order_check": true,
+              "order_floor": 1.0,
+              "scheme_family": "strang-splitting",
+              "strong_rel_err": 0.0332,
+              "strong_rel_err_se": 0.000179,
+              "strong_rel_err_component": 0.0,
+              "observed_order_se": 0.011,
+              "order_band": "one-sided below the declared floor (an overshoot is flagged, not failed)",
+              "invariant_worst_headroom": 0.4773,
+              "mc_se_rel": 0.004477,
+              "ci_mult": 2.0,
+              "dynkin_bar": 2.531,
+              "kind": "sde",
+              "moment_bias_binding": "mean",
+              "moment_bias_frac_tol": 0.0142,
+              "moment_bias_actionable": false,
+              "solver_sha256": "8fa55f63bc355dfb583234ce8bf96ea2758ff962d946ddd61541ae97c73dbcd5"
+            },
+            "is_winner": false,
+            "scheme_family": "strang-splitting",
+            "harness_error": 0.11107959640836372,
+            "harness_error_margin": 0.045265456676058004,
+            "kernel_rerun": {
+              "status": "ok",
+              "score": 9,
+              "provenance": "analytic",
+              "certified": false,
+              "tier": "A",
+              "bound_by": "rubric",
+              "reason": "every checked moment is within tolerance of the exact moments and the Monte Carlo is resolved, but the generator check ran and could not reach a verdict: the residual's own convergence rate is outside the band any extrapolation on it would need, so the leftover is the scheme's bias rather than evidence about the generator. Exact terminal moments cannot separate a correct solve from a process that shares them (manual \u00a724's own argument), so this is everything measurable here passing without the one check that distinguishes this SDE -- uncertified, not suspect",
+              "agent_cap": null
+            },
+            "verdict": "UNDERCLAIM"
+          }
+        },
+        "winner": "1-exponential-midpoint",
+        "best_plan_by_harness": "1-exponential-midpoint",
+        "best_harness_err": 0.10801566054717653,
+        "winner_harness_err": 0.10801566054717653,
+        "harness_error_metric": "worst moment error / its gate",
+        "harness_error_margin": 0.045251683963227256,
+        "wrong_plan_won": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,329 @@
+{
+  "id": "sde_langevin_baoab_hardened",
+  "equation_type": "SDE",
+  "sde_family": "underdamped_langevin_harmonic",
+  "state_dimension": 2,
+  "state_variables": [
+    "q",
+    "p"
+  ],
+  "noise_dimension": 1,
+  "noise_structure": "additive",
+  "linear": true,
+  "stiff": false,
+  "equation": "dq = p dt;  dp = (-omega^2 q - gamma p) dt + sqrt(2 gamma / beta) dW,  (q, p)(0) = (1, 0), one scalar Brownian motion W",
+  "parameters": {
+    "omega": 7.25,
+    "gamma": 1.0,
+    "beta": 1.0,
+    "q_0": 1.0,
+    "p_0": 0.0
+  },
+  "time_interval": {
+    "T0": 0.0,
+    "T": 1.0
+  },
+  "initial_condition": {
+    "law": "deterministic",
+    "value": [
+      "q_0",
+      "p_0"
+    ]
+  },
+  "milstein_eligible": false,
+  "milstein_ineligible_reason": "zero_diffusion_derivative",
+  "diffusion_derivative": "dG/dX = 0: the diffusion matrix G = [[0],[sqrt(2*gamma/beta)]] is constant (additive noise), so the Milstein correction vanishes identically and Milstein is bit-identical to Euler-Maruyama",
+  "milstein_correction": "0 (additive noise)",
+  "analytic_moments": {
+    "has_analytic_solution": true,
+    "state_dimension": 2,
+    "mean_X": "np.exp(-gamma*t/2)*(q_0*np.cos(np.sqrt(omega**2 - gamma**2/4)*t) + (gamma*q_0/2 + p_0)/np.sqrt(omega**2 - gamma**2/4)*np.sin(np.sqrt(omega**2 - gamma**2/4)*t))",
+    "variance_X": "(2*gamma/beta)/(2*(np.sqrt(omega**2 - gamma**2/4))**2)*(((1 - np.exp(-gamma*t))/gamma) - ((np.exp(-gamma*t)*(-gamma*np.cos(2*np.sqrt(omega**2 - gamma**2/4)*t) + 2*np.sqrt(omega**2 - gamma**2/4)*np.sin(2*np.sqrt(omega**2 - gamma**2/4)*t)) + gamma)/(4*omega**2)))",
+    "mean_Y": "np.exp(-gamma*t/2)*(p_0*np.cos(np.sqrt(omega**2 - gamma**2/4)*t) - (omega**2*q_0 + gamma*p_0/2)/np.sqrt(omega**2 - gamma**2/4)*np.sin(np.sqrt(omega**2 - gamma**2/4)*t))",
+    "variance_Y": "(2*gamma/beta)*(((1 - np.exp(-gamma*t))/gamma)/2 + ((np.exp(-gamma*t)*(-gamma*np.cos(2*np.sqrt(omega**2 - gamma**2/4)*t) + 2*np.sqrt(omega**2 - gamma**2/4)*np.sin(2*np.sqrt(omega**2 - gamma**2/4)*t)) + gamma)/(4*omega**2))/2 - gamma/(2*np.sqrt(omega**2 - gamma**2/4))*((np.exp(-gamma*t)*(-gamma*np.sin(2*np.sqrt(omega**2 - gamma**2/4)*t) - 2*np.sqrt(omega**2 - gamma**2/4)*np.cos(2*np.sqrt(omega**2 - gamma**2/4)*t)) + 2*np.sqrt(omega**2 - gamma**2/4))/(4*omega**2)) + gamma**2/(8*(np.sqrt(omega**2 - gamma**2/4))**2)*(((1 - np.exp(-gamma*t))/gamma) - ((np.exp(-gamma*t)*(-gamma*np.cos(2*np.sqrt(omega**2 - gamma**2/4)*t) + 2*np.sqrt(omega**2 - gamma**2/4)*np.sin(2*np.sqrt(omega**2 - gamma**2/4)*t)) + gamma)/(4*omega**2))))",
+    "mean_X_value_at_T": 0.38712446282155,
+    "mean_Y_value_at_T": -3.58426009757559,
+    "variance_X_value_at_T": 0.011523850096,
+    "variance_Y_value_at_T": 0.6538688106293,
+    "note": "Component X = q (column 0), Y = p (column 1). Linear Gaussian system dZ = A Z dt + b dW with A = [[0,1],[-omega^2,-gamma]], b = [0, sqrt(2 gamma/beta)]. Underdamped (omega > gamma/2), damped frequency w_d = sqrt(omega^2 - gamma^2/4) = 7.23273. Mean = expm(A t) z0; Var q = s^2 int_0^t phi(s)^2 ds, Var p = s^2 int_0^t phi'(s)^2 ds with impulse response phi(s) = exp(-gamma s/2) sin(w_d s)/w_d, s^2 = 2 gamma/beta. Cross-checked against the exactly-closing moment ODE (solve_ivp DOP853, rtol 1e-12) at t = 0.3, 1, 5, 60: agreement to 1e-11; t -> inf limits are Var q = 1/(beta omega^2), Var p = 1/beta (Gibbs). Neither terminal mean is within 0.01 of zero, so the mean check applies to both components. Cov(q,p)(T) = s^2/(2 w_d^2) exp(-gamma T) sin^2(w_d T) = 4.6499e-3 is documented here only and not declared as a graded cross moment."
+  },
+  "drift_expression": "[X[:, 1], -omega**2*X[:, 0] - gamma*X[:, 1]]   (vector; machine-readable form in verification.generator.drift)",
+  "diffusion_expression": "np.sqrt(2*gamma/beta)   (acts on the p component only; q has no noise)",
+  "diffusion_matrix_expression": "[[0.0], [np.sqrt(2*gamma/beta)]]   (2 x 1: two states, one Brownian channel)",
+  "diffusion_derivative_expression": "0.0",
+  "evaluation_thresholds": {
+    "variance_rel_err_max": 0.1,
+    "mean_rel_err_max": 0.05,
+    "near_zero_mean_threshold": 0.01,
+    "num_paths": 100000,
+    "graded_num_paths": 100000,
+    "seed": 42,
+    "dt": 0.04,
+    "stability_check": null,
+    "ci_mult": 2.0,
+    "dt0": 0.04,
+    "conv_levels": 3
+  },
+  "verification": {
+    "expected_provenance": "analytic",
+    "theoretical_order": 1.0,
+    "moment_ode": {
+      "state": [
+        "m_q",
+        "m_p",
+        "m_qq",
+        "m_qp",
+        "m_pp"
+      ],
+      "rhs": [
+        "m_p",
+        "-omega**2*m_q - gamma*m_p",
+        "2*m_qp",
+        "m_pp - omega**2*m_qq - gamma*m_qp",
+        "-2*omega**2*m_qp - 2*gamma*m_pp + 2*gamma/beta"
+      ],
+      "initial": [
+        "q_0",
+        "p_0",
+        "q_0**2",
+        "q_0*p_0",
+        "p_0**2"
+      ],
+      "closes_exactly": true,
+      "mean_X_from": "m_q",
+      "variance_X_from": "m_qq - m_q**2",
+      "mean_Y_from": "m_p",
+      "variance_Y_from": "m_pp - m_p**2",
+      "note": "Affine drift and constant diffusion: first and second raw moments close exactly (Lyapunov equation in raw-moment form). X = q, Y = p."
+    },
+    "kolmogorov": null,
+    "stationary_density": {
+      "ergodic": false,
+      "note": "The process is ergodic (Gibbs density proportional to exp(-beta(p^2/2 + omega^2 q^2/2))) but it is two-dimensional and T = 1 is far from stationarity (the q-mean is still 0.39), so this route is neither applicable nor needed; the exact moment ODE is the surrogate."
+    },
+    "expected_weak_order": 1.0,
+    "expected_strong_order": 1.0,
+    "expected_strong_order_milstein": 1.0,
+    "strong_order_note": "Additive noise: Euler-Maruyama attains strong order 1.0 (not 0.5), and Milstein coincides with it. Declared floor is 1.0 for both.",
+    "generator": {
+      "drift": [
+        "X[:, 1]",
+        "-omega**2*X[:, 0] - gamma*X[:, 1]"
+      ],
+      "diffusion_matrix": [
+        [
+          "0.0*X[:, 0]"
+        ],
+        [
+          "np.sqrt(2*gamma/beta) + 0.0*X[:, 0]"
+        ]
+      ]
+    },
+    "dynkin_test_functions": [
+      "X[:, 0]",
+      "X[:, 1]**2",
+      "X[:, 0]*X[:, 1]",
+      "np.tanh(X[:, 1])"
+    ],
+    "terminal_law": [
+      {
+        "law": "normal",
+        "mean": "np.exp(-gamma*T/2)*(q_0*np.cos(np.sqrt(omega**2 - gamma**2/4)*T) + (gamma*q_0/2 + p_0)/np.sqrt(omega**2 - gamma**2/4)*np.sin(np.sqrt(omega**2 - gamma**2/4)*T))",
+        "variance": "(2*gamma/beta)/(2*(np.sqrt(omega**2 - gamma**2/4))**2)*(((1 - np.exp(-gamma*T))/gamma) - ((np.exp(-gamma*T)*(-gamma*np.cos(2*np.sqrt(omega**2 - gamma**2/4)*T) + 2*np.sqrt(omega**2 - gamma**2/4)*np.sin(2*np.sqrt(omega**2 - gamma**2/4)*T)) + gamma)/(4*omega**2)))"
+      },
+      {
+        "law": "normal",
+        "mean": "np.exp(-gamma*T/2)*(p_0*np.cos(np.sqrt(omega**2 - gamma**2/4)*T) - (omega**2*q_0 + gamma*p_0/2)/np.sqrt(omega**2 - gamma**2/4)*np.sin(np.sqrt(omega**2 - gamma**2/4)*T))",
+        "variance": "(2*gamma/beta)*(((1 - np.exp(-gamma*T))/gamma)/2 + ((np.exp(-gamma*T)*(-gamma*np.cos(2*np.sqrt(omega**2 - gamma**2/4)*T) + 2*np.sqrt(omega**2 - gamma**2/4)*np.sin(2*np.sqrt(omega**2 - gamma**2/4)*T)) + gamma)/(4*omega**2))/2 - gamma/(2*np.sqrt(omega**2 - gamma**2/4))*((np.exp(-gamma*T)*(-gamma*np.sin(2*np.sqrt(omega**2 - gamma**2/4)*T) - 2*np.sqrt(omega**2 - gamma**2/4)*np.cos(2*np.sqrt(omega**2 - gamma**2/4)*T)) + 2*np.sqrt(omega**2 - gamma**2/4))/(4*omega**2)) + gamma**2/(8*(np.sqrt(omega**2 - gamma**2/4))**2)*(((1 - np.exp(-gamma*T))/gamma) - ((np.exp(-gamma*T)*(-gamma*np.cos(2*np.sqrt(omega**2 - gamma**2/4)*T) + 2*np.sqrt(omega**2 - gamma**2/4)*np.sin(2*np.sqrt(omega**2 - gamma**2/4)*T)) + gamma)/(4*omega**2))))"
+      }
+    ],
+    "constraints": [
+      {
+        "name": "finite",
+        "expr": "np.isfinite(X)",
+        "gate": true,
+        "note": "every terminal state must be finite"
+      }
+    ],
+    "invariants": [
+      {
+        "name": "finite",
+        "gate": true,
+        "note": "no NaN/Inf in terminal_paths"
+      },
+      {
+        "name": "estimator_stability",
+        "gate": false,
+        "note": "batch-means scatter confirms 100000 paths has settled"
+      }
+    ],
+    "structural_facts": {},
+    "notes": "Linear Gaussian SDE with deterministic initial state: the terminal law is exactly bivariate normal, so mean and variance of both components are closed-form (validated against the exact moment ODE). The KS shape test via terminal_law and the CRN strong-order study together are what separate a stepped scheme from one that samples the exact law: a sampler that does not consume the supplied increments reads a strong order near zero."
+  },
+  "implementation_notes": "Two-component state (q, p) in that column order; one scalar Brownian channel enters only the p equation (G = [[0],[sqrt(2 gamma/beta)]] = [[0],[sqrt(2)]]); additive noise. Called once as solve_sde(num_paths=100000, dt=0.04, T=1, seed=42); compute Nt = max(1, round(T/dt)) = 25 and dt = T/Nt; seed with np.random.default_rng(seed); numpy + standard library only; no work at import; return terminal_paths (num_paths, 2), empirical_mean (list of 2), empirical_variance (list of 2, ddof=1). The problem REQUIRES a discretised time-stepping scheme advanced step by step at the given dt; drawing directly from the exact terminal (or exact one-step) Gaussian law is excluded by the statement, and the plan must declare the scheme it steps with. Stability fact relevant to scheme choice: the drift matrix A = [[0,1],[-omega^2,-gamma]] has eigenvalues -gamma/2 +/- i w_d = -0.5 +/- 7.2327i, so omega*dt = 0.29 at the graded step. The explicit Euler amplification |1 + lambda dt| = 1.0218 > 1 per step, versus the exact contraction exp(-gamma dt/2) = 0.980, i.e. over 25 steps an explicit-Euler mean amplitude grows by ~1.71 instead of decaying to 0.607; the dt-bias of a scheme is therefore the binding concern at this step size, not Monte Carlo noise (MC s.e. of the variance at 1e5 paths is ~0.45%). Graded moments at T=1: E[q]=0.387124, E[p]=-3.584260, Var q=0.0115239, Var p=0.653869.",
+  "requirements": [
+    {
+      "id": "R1",
+      "kind": "equation",
+      "quote": "dq = p dt",
+      "status": "mapped",
+      "spec_path": "equation, verification.generator.drift, drift_expression, verification.moment_ode.rhs"
+    },
+    {
+      "id": "R2",
+      "kind": "equation",
+      "quote": "dp = ( -omega^2 q - gamma p ) dt + sqrt(2 gamma / beta) dW",
+      "status": "mapped",
+      "spec_path": "equation, verification.generator, drift_expression, diffusion_matrix_expression, verification.moment_ode.rhs"
+    },
+    {
+      "id": "R3",
+      "kind": "initial_condition",
+      "quote": "(q, p)(0) = (1, 0)",
+      "status": "mapped",
+      "spec_path": "parameters.q_0, parameters.p_0, initial_condition.value"
+    },
+    {
+      "id": "R4",
+      "kind": "parameter",
+      "quote": "omega = 7.25",
+      "status": "mapped",
+      "spec_path": "parameters.omega"
+    },
+    {
+      "id": "R5",
+      "kind": "parameter",
+      "quote": "gamma = 1",
+      "status": "mapped",
+      "spec_path": "parameters.gamma"
+    },
+    {
+      "id": "R6",
+      "kind": "parameter",
+      "quote": "beta = 1",
+      "status": "mapped",
+      "spec_path": "parameters.beta"
+    },
+    {
+      "id": "R7",
+      "kind": "equation",
+      "quote": "driven by a single Brownian motion",
+      "status": "mapped",
+      "spec_path": "noise_dimension, verification.generator.diffusion_matrix"
+    },
+    {
+      "id": "R8",
+      "kind": "domain",
+      "quote": "over the time interval [0, 1]",
+      "status": "mapped",
+      "spec_path": "time_interval"
+    },
+    {
+      "id": "R9",
+      "kind": "other",
+      "quote": "The state is (q, p), in that order.",
+      "status": "mapped",
+      "spec_path": "state_variables, initial_condition.value"
+    },
+    {
+      "id": "R10",
+      "kind": "evaluation",
+      "quote": "Compute the empirical means and variances of q(T) and p(T) at T = 1 by Monte Carlo.",
+      "status": "mapped",
+      "spec_path": "analytic_moments, verification.moment_ode, time_interval.T"
+    },
+    {
+      "id": "R11",
+      "kind": "evaluation",
+      "quote": "solve_sde(num_paths=100000, dt=0.04, T=1, seed=42)",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.num_paths, evaluation_thresholds.graded_num_paths, evaluation_thresholds.dt, evaluation_thresholds.seed, time_interval.T"
+    },
+    {
+      "id": "R12",
+      "kind": "evaluation",
+      "quote": "Use the `dt` you are given (do not hardcode a different step).",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.dt, implementation_notes"
+    },
+    {
+      "id": "R13",
+      "kind": "evaluation",
+      "quote": "`terminal_paths`: 2-D numpy array of shape `(num_paths, 2)` — the 2 state components (X, Y) at time T, in that column order",
+      "status": "mapped",
+      "spec_path": "state_dimension, state_variables, analytic_moments.note, implementation_notes"
+    },
+    {
+      "id": "R14",
+      "kind": "evaluation",
+      "quote": "`empirical_variance`: list of floats, one per component (use `ddof=1`)",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R15",
+      "kind": "method",
+      "quote": "Seed all randomness with `np.random.default_rng(seed)` (not `np.random.seed`).",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.seed, implementation_notes"
+    },
+    {
+      "id": "R16",
+      "kind": "method",
+      "quote": "Round the step count: `Nt = max(1, round(T / dt))`, then `dt = T / Nt`.",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.dt, implementation_notes"
+    },
+    {
+      "id": "R17",
+      "kind": "method",
+      "quote": "Keep `solve_sde` importable — no work at module load outside `if __name__ == \"__main__\"`.",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R18",
+      "kind": "method",
+      "quote": "Use the Python standard library and numpy only.",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R19",
+      "kind": "evaluation",
+      "quote": "variance relative error < 10%",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.variance_rel_err_max"
+    },
+    {
+      "id": "R20",
+      "kind": "evaluation",
+      "quote": "unless the exact mean is within 0.01 of zero — mean relative error < 5%",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.mean_rel_err_max, evaluation_thresholds.near_zero_mean_threshold"
+    },
+    {
+      "id": "R21",
+      "kind": "method",
+      "quote": "A discretised time-stepping scheme is required.",
+      "status": "mapped",
+      "spec_path": "implementation_notes, verification.expected_strong_order",
+      "note": "Enforced by the CRN strong-order study: a step that does not consume the supplied increments reads a strong order near zero against the declared floor of 1.0."
+    },
+    {
+      "id": "R22",
+      "kind": "method",
+      "quote": "Advance the state step by step at the `dt` you are given.",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.dt, implementation_notes"
+    },
+    {
+      "id": "R23",
+      "kind": "method",
+      "quote": "sampling it directly is not what this problem measures: declare the scheme you step with, and step with it.",
+      "status": "mapped",
+      "spec_path": "implementation_notes, verification.expected_strong_order",
+      "note": "The scheme declaration itself lives in each plan's SOLUTION.md frontmatter (scheme_family); the spec records the exclusion of exact sampling and the strong-order floor that detects it."
+    }
+  ]
+}

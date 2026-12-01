@@ -162,6 +162,8 @@ records in `docs/` in the first place.
 | `workspace/sde_three_halves_vol_hardened/` | H08's three plans, specs, evaluations, STATE |
 | `notable_hardened_h07.json` | H07's pipeline run — **the suite's first resolved loss**, 8.84x, almost all of it a ranking defect since fixed (§33) |
 | `workspace/sde_langevin_baoab_hardened/` | H07's three plans, specs, evaluations, STATE |
+| `notable_hardened_h07_rerun.json` | H07's re-run with the ranker fixed — **a dead heat, 0.977x**, but the fix is not why: plan 3 repaired its own bias (§34) |
+| `workspace/sde_langevin_baoab_hardened_rerun/` | H07 re-run's plans, specs, evaluations, STATE |
 | `h01_baseline_seed_band.json`, `h08_baseline_seed_band.json`, `h10_seed_scatter.json` | the 12-seed bands the head-to-heads are read against (§28, §30, §31) |
 | `REPORT-h10.md`, `REPORT-h04.md` | the write-ups |
 

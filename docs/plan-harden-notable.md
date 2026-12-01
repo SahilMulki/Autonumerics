@@ -3920,3 +3920,81 @@ reduction — a change to what the plans *do*, not to which one is chosen.
 
 Durable: `docs/notable-hardened-v1/notable_hardened_h07.json` and
 `docs/notable-hardened-v1/workspace/sde_langevin_baoab_hardened/`.
+
+---
+
+## §34 — H07 re-run: the accuracy improved, and the fix is not why
+
+H07 re-ran 2026-11-30 under the registered pipeline config (`--arm scheme-matched
+--timeout 5400 --seed-study 12`, no model override), 17.9 minutes, into
+`notable_hardened_h07_rerun.json`. UNDERCLAIM, pipeline score **9** (was 8).
+
+| | shipped error | vs baseline 0.11060 | |
+|---|---|---|---|
+| run 1 (`3-baoab`) | 0.63752 | **5.764×** | resolved loss, 11.06σ |
+| run 2 (`1-exponential-midpoint`) | **0.10802** | **0.977×** | **dead heat, 0.04σ** |
+
+So the predicted landing point was right to two figures — 0.958× predicted from
+re-ranking run 1's pool, 0.977× measured on a fresh one. **But the fix is not what did
+it, and the run cannot be read as evidence for the fix.**
+
+### Why the re-run does not test the fix
+
+The pipeline wrote a different pool, and plan 3 **repaired its own bias**. From
+`pool_findings`:
+
+> After cycle 2, plan 3 (BAOAB) rewrote its Verlet sub-flow as an exact rotation
+> (H(h/2) O(h) H(h/2), re-declared strang-splitting) and became the same map as plan 2:
+> identical moments to all printed digits at seed 42. The final pool is effectively two
+> schemes, and no BAOAB solver survives in it.
+
+With no biased plan in the pool there was nothing for the ranker to mis-pick. The order
+components read **0.992 / 0.993 / 0.993** — a near-tie that guard 2 stands down on by
+itself. Running the ranker over run 2's pool with guard 0 removed gives a
+**byte-identical** table and the same winner:
+
+```
+1-exponential-midpoint   9.0  no  analytic  0.670  acc 0.922  ord 0.992   <- both eras
+2-rotation-ou-splitting  9.0  no  analytic  0.665  acc 0.911  ord 0.993
+3-baoab                  9.0  no  analytic  0.665  acc 0.911  ord 0.993
+best: 1-exponential-midpoint   decided_by: sqi
+```
+
+Guard 0 is therefore **not load-bearing on this run**. The accuracy gain is the solver's,
+not the ranker's. The fix's measured worth stays what §33 established deterministically
+against run 1's preserved pool — 0.63752 → 0.10591 — and this re-run neither adds to nor
+subtracts from that.
+
+### The two runs traded the same quantity in opposite directions
+
+Run 1 kept three genuinely distinct schemes and shipped a knowingly biased one, the
+solver having declined the fix because "raising Verlet to exact rotation reproduces plan
+1". Run 2 made exactly that repair, and the pool collapsed to two schemes — "no BAOAB
+solver survives in it". Same trade, opposite choice: run 1 bought pool diversity with
+accuracy, run 2 bought accuracy with pool diversity. Neither is obviously wrong, and
+nothing in the conductor's instructions adjudicates it. Worth deciding deliberately
+rather than by draw.
+
+Also unchanged across both runs: `bias_retry` again pointed at the **variance**
+(`moment_bias_frac_tol 0.2385 -> field cleared to mean 0.0142, not actionable`) while the
+mean was the quantity in question. The §23 mis-pointing survived; this time the solver
+fixed the underlying scheme anyway.
+
+### The grading seed is an unlucky draw, and that is the entry's real character
+
+The 12-seed study on the shipped solver:
+
+| | frac of tol |
+|---|---|
+| median over 12 seeds | **0.04197** |
+| p10 / p90 | 0.02705 / 0.05743 (spread 2.12×) |
+| **the graded seed** | **0.10802** |
+| `graded_over_median` | **2.574×** |
+
+`passed_fraction` 1.0. So the solver's typical error is 0.042 and the entry's declared
+grading seed draws 2.57× worse than that. The baseline is measured on the same seed, so
+the registered head-to-head remains apples-to-apples — but it confirms §33's sampling-floor
+reading from the other side: H07's deciding statistic is dominated by which seed it lands
+on, not by scheme quality. An entry whose graded draw sits at the 97th percentile of its
+own seed distribution cannot resolve a scheme comparison, and no ranking or scheme change
+will make it.
