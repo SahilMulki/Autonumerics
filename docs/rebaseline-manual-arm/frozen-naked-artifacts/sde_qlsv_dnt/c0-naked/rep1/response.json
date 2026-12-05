@@ -1,0 +1,17 @@
+{
+  "agent_status": "ok",
+  "wall_s": 33.6,
+  "result_text": "```python\nimport numpy as np\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    rng = np.random.default_rng(seed)\n    Nt = max(1, int(round(T / dt)))\n    dt = T / Nt\n    sdt = np.sqrt(dt)\n\n    kappa, eta, sigma, rho = 2.58, 0.043, 1.0, -0.36\n    V0 = 0.114\n    rhoc = np.sqrt(1.0 - rho * rho)\n\n    # Transformed variable u = 100/S:  du = (V/u) dt - sqrt(V) dW1  (Bessel-3 type)\n    # Corridor S in (50,150)  <=>  u in (2/3, 2)\n    L = 100.0 / 150.0\n    U = 100.0 / 50.0\n    spots = [75.0, 100.0, 125.0]\n    n = num_paths\n\n    u = [np.full(n, 100.0 / s) for s in spots]\n    w = [np.ones(n) for _ in spots]  # survival weights (bridge-corrected)\n\n    V = np.full(n, V0)\n\n    for _ in range(Nt):\n        z2 = rng.standard_normal(n)\n        z1 = rho * z2 + rhoc * rng.standard_normal(n)\n        dW1 = z1 * sdt\n        dW2 = z2 * sdt\n\n        Vp = np.maximum(V, 0.0)\n        sV = np.sqrt(Vp)\n        Vdt = Vp * dt\n        denom = np.where(Vdt > 0.0, Vdt, np.inf)\n\n        for k in range(3):\n            u0 = u[k]\n            a = u0 - sV * dW1\n            # drift-implicit step: u1 = a + Vdt/u1  -> positive root\n            u1 = 0.5 * (a + np.sqrt(a * a + 4.0 * Vdt))\n            inside = (u1 > L) & (u1 < U)\n            wk = w[k] * inside\n            # Brownian-bridge crossing probabilities (diffusion coeff sqrt(V) over step)\n            dl0 = u0 - L\n            dl1 = u1 - L\n            du0 = U - u0\n            du1 = U - u1\n            pL = np.exp(-2.0 * np.maximum(dl0, 0.0) * np.maximum(dl1, 0.0) / denom)\n            pU = np.exp(-2.0 * np.maximum(du0, 0.0) * np.maximum(du1, 0.0) / denom)\n            pL = np.where(Vdt > 0.0, pL, 0.0)\n            pU = np.where(Vdt > 0.0, pU, 0.0)\n            wk = wk * (1.0 - pL) * (1.0 - pU)\n            w[k] = wk\n            u[k] = u1\n\n        # full-truncation Euler for variance\n        V = V + kappa * (eta - Vp) * dt + sigma * sV * dW2\n\n    probs = [float(np.mean(wk)) for wk in w]\n\n    S100 = 100.0 / u[1]\n    VT = np.maximum(V, 0.0)\n    terminal = np.column_stack([S100, VT])\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": [float(np.mean(terminal[:, 0])), float(np.mean(terminal[:, 1]))],\n        \"empirical_variance\": [float(np.var(terminal[:, 0], ddof=1)),\n                               float(np.var(terminal[:, 1], ddof=1))],\n        \"functionals\": {\n            \"no_touch_S75\": probs[0],\n            \"no_touch_S100\": probs[1],\n            \"no_touch_S125\": probs[2],\n        },\n    }\n\n\nif __name__ == \"__main__\":\n    res = solve_sde(num_paths=100000, dt=0.002, T=1, seed=42)\n    print(res[\"functionals\"], res[\"empirical_mean\"])\n```",
+  "code_text": "",
+  "code_source": "result",
+  "salvage_used": false,
+  "stop_subtype": "success",
+  "denied_tools": [],
+  "cost_usd": 0.1737772,
+  "input_tokens": 35930,
+  "output_tokens": 3525,
+  "num_turns": 1,
+  "limit_hit": false,
+  "stderr_tail": "",
+  "retries_used": 0
+}

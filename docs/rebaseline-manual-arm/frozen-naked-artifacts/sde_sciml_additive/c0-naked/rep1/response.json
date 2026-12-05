@@ -1,0 +1,17 @@
+{
+  "agent_status": "ok",
+  "wall_s": 10.6,
+  "result_text": "```python\nimport numpy as np\n\n\ndef _drift(t, x, beta):\n    return beta / np.sqrt(1.0 + t) - x / (2.0 * (1.0 + t))\n\n\ndef _diff(t, alpha, beta):\n    return alpha * beta / np.sqrt(1.0 + t)\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42,\n              dW: np.ndarray | None = None) -> dict:\n    alpha = 0.1\n    beta = 0.05\n    x0 = 1.0\n\n    rng = np.random.default_rng(seed)\n\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n\n    if dW is None:\n        dW = rng.standard_normal((num_paths, Nt)) * np.sqrt(dt)\n    else:\n        dW = np.asarray(dW, dtype=float)\n        num_paths = dW.shape[0]\n        Nt = dW.shape[1]\n        dt = T / Nt\n\n    n_save = 25\n    save_steps = [int(round((k + 1) * Nt / n_save)) for k in range(n_save)]\n    save_map = {}\n    for idx, s in enumerate(save_steps):\n        save_map.setdefault(s, []).append(idx)\n\n    path_values = np.empty((num_paths, n_save))\n    x = np.full(num_paths, x0, dtype=float)\n\n    for n in range(Nt):\n        t = n * dt\n        t1 = t + dt\n        gmid = _diff(t + 0.5 * dt, alpha, beta)\n        noise = gmid * dW[:, n]\n        f0 = _drift(t, x, beta)\n        xp = x + f0 * dt + noise\n        f1 = _drift(t1, xp, beta)\n        x = x + 0.5 * (f0 + f1) * dt + noise\n        step = n + 1\n        if step in save_map:\n            for idx in save_map[step]:\n                path_values[:, idx] = x\n\n    terminal = x.copy()\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": float(np.mean(terminal)),\n        \"empirical_variance\": float(np.var(terminal, ddof=1)) if num_paths > 1 else 0.0,\n        \"path_values\": path_values,\n    }\n\n\nif __name__ == \"__main__\":\n    rng = np.random.default_rng(0)\n    Nt = 625\n    dW = rng.standard_normal((1000, Nt)) * np.sqrt(1.0 / Nt)\n    out = solve_sde(1000, 0.0016, 1.0, 42, dW)\n    print(out[\"empirical_mean\"], out[\"empirical_variance\"])\n```",
+  "code_text": "",
+  "code_source": "result",
+  "salvage_used": false,
+  "stop_subtype": "success",
+  "denied_tools": [],
+  "cost_usd": 0.0960249,
+  "input_tokens": 36346,
+  "output_tokens": 1205,
+  "num_turns": 1,
+  "limit_hit": false,
+  "stderr_tail": "",
+  "retries_used": 0
+}

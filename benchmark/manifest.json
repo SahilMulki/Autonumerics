@@ -1,13 +1,16 @@
 {
-  "n_total": 84,
+  "n_total": 105,
   "n_pde": 33,
-  "n_sde": 51,
+  "n_sde": 72,
   "n_by_suite": {
     "main": 49,
     "no-closed-form": 7,
     "benchop": 10,
     "sciml": 9,
-    "notable": 9
+    "notable": 9,
+    "notable-hardened": 10,
+    "win-candidates": 9,
+    "win-candidates-2": 2
   },
   "pass_thresholds": {
     "pde": {
@@ -2315,22 +2318,29 @@
       "type": "sde",
       "tier": 3,
       "family": "wright_fisher",
-      "title": "Wright-Fisher diffusion with mutation",
-      "challenge": "Kimura's diffusion of population genetics (the Jacobi diffusion in finance), bounded in [0,1] with both boundaries attainable at these mutation rates. A boundary-preserving step is required; clipping to [0,1] stays finite and biases the mean by 8%.",
+      "title": "Wright-Fisher diffusion with mutation (three alleles)",
+      "challenge": "Kimura's diffusion of population genetics, on the 2-simplex at mutation rates that make every boundary face attainable. The diffusion matrix x_i(delta_ij - x_j) is not diagonal, and the factorisation is the decision: dropping its off-diagonal keeps both marginal laws exactly right and puts the allele covariance 54% out, while projecting an Euler step back onto the simplex biases the mean by 6.6%.",
       "has_ground_truth": true,
       "ground_truth_kind": "exact",
       "discriminator": false,
       "suite": "notable",
-      "state_dimension": 1,
+      "state_dimension": 2,
       "T": 1.0,
-      "dt": 0.04,
-      "eval_dt": 0.04,
+      "dt": 0.025,
+      "eval_dt": 0.025,
       "num_paths": 200000,
       "seed": 42,
       "ground_truth_moments": {
-        "mean": 0.22706120312931496,
-        "variance": 0.060992897613620416
-      }
+        "mean_X": 0.19949614339004582,
+        "variance_X": 0.04920683840155011,
+        "mean_Y": 0.2467327986641473,
+        "variance_Y": 0.06322288030349711
+      },
+      "functional_truth": {
+        "allele_covariance": -0.013431041141051779
+      },
+      "functional_tol": 0.1,
+      "functional_level_paths": 50000
     },
     {
       "id": "N05",
@@ -2350,10 +2360,6 @@
       "eval_dt": 0.01,
       "num_paths": 400000,
       "seed": 42,
-      "ground_truth_moments": {
-        "mean": 101.25784515406345,
-        "variance": 147.94671758296317
-      },
       "functional_truth": {
         "call_price": 4.39124568920264
       },
@@ -2394,7 +2400,7 @@
       "tier": 3,
       "family": "underdamped_langevin",
       "title": "Underdamped Langevin dynamics (BAOAB)",
-      "challenge": "The workhorse of molecular sampling, at moderate friction. Leimkuhler & Matthews (2012/13) compare integrators by the invariant measure they sample: BAOAB's bias on Var(q) is a hundredth of the gate here, Euler-Maruyama's is 2.8x the gate while linearly stable.",
+      "challenge": "The workhorse of molecular sampling, at moderate friction and omega*dt = 0.29. Leimkuhler & Matthews (2012/13) compare integrators by the invariant measure they sample; at this step the terminal moments separate three schemes that all look reasonable: BAOAB clears the gate by 1.6x, the stochastic trapezoidal rule fails it by 1.4x on the mean, and Euler-Maruyama fails by 40x.",
       "has_ground_truth": true,
       "ground_truth_kind": "exact",
       "discriminator": false,
@@ -2407,10 +2413,10 @@
       "seed": 42,
       "noise_dimension": 1,
       "ground_truth_moments": {
-        "mean_X": -0.46689475052370816,
-        "variance_X": 0.0362254786489285,
-        "mean_Y": 1.7995627626756225,
-        "variance_Y": 0.6719833571773459
+        "mean_X": 0.3871244628215489,
+        "variance_X": 0.011523850096052403,
+        "mean_Y": -3.58426009757558,
+        "variance_Y": 0.6538688106292736
       }
     },
     {
@@ -2420,15 +2426,15 @@
       "tier": 3,
       "family": "three_halves",
       "title": "3/2 stochastic-volatility model (Ahn-Gao)",
-      "challenge": "The 3/2 model of Ahn & Gao (1999) at Drimus's (2012) S&P 500 fit: a V^{3/2} diffusion with a vol-of-vol of 8.56. 1/V is a CIR process with exact moments; explicit Euler on V reflected at 0 biases E[1/V] by 18% and Var[1/V] by 39x.",
+      "challenge": "The 3/2 model of Ahn & Gao (1999) at Drimus's (2012) S&P 500 fit: a V^{3/2} diffusion with a vol-of-vol of 8.56, stepped at dt = 0.025. 1/V is a CIR process with exact moments, and at this step four plausible implicit schemes separate: Lamperti-implicit Euler clears the gate by 16x, the frozen run's log-implicit Euler by 3.7x, the reciprocal-implicit Milstein scheme fails it by 1.6x, and explicit Euler on V reflected at 0 diverges.",
       "has_ground_truth": true,
       "ground_truth_kind": "exact",
       "discriminator": false,
       "suite": "notable",
       "state_dimension": 1,
       "T": 0.1,
-      "dt": 0.004,
-      "eval_dt": 0.004,
+      "dt": 0.025,
+      "eval_dt": 0.025,
       "num_paths": 200000,
       "seed": 42,
       "functional_truth": {
@@ -2464,10 +2470,6 @@
       "eval_dt": 0.04,
       "num_paths": 400000,
       "seed": 42,
-      "ground_truth_moments": {
-        "mean": 105.12710963760242,
-        "variance": 451.0288078157963
-      },
       "functional_truth": {
         "call_price": 5.546818633789223,
         "geo_average_variance": 140.17051781155084
@@ -2482,6 +2484,585 @@
         "geo_average_variance": 0.0
       },
       "functional_level_paths": 100000
+    },
+    {
+      "id": "H01",
+      "slug": "sde_clark_cameron_hardened",
+      "type": "sde",
+      "tier": 3,
+      "family": "clark_cameron",
+      "title": "Clark-Cameron system (Levy area)",
+      "challenge": "The counterexample of the strong-convergence literature: no scheme built from the Brownian increments alone beats strong order 1/2 on U = int S dW1 (Clark & Cameron 1980). Fine sub-increments are supplied so a Milstein scheme that assembles the Levy area from them converges at order 1; Euler-Maruyama at the graded step does not. [notable-hardened: the statement withholds the problem's name; the Clark-Cameron order-1/2 lower bound for increment-only schemes; and the identification of the Levy area as the quantity the sub-increments carry.]",
+      "has_ground_truth": true,
+      "ground_truth_kind": "pathwise",
+      "discriminator": false,
+      "suite": "notable-hardened",
+      "state_dimension": 2,
+      "T": 1.0,
+      "dt": 0.04,
+      "eval_dt": 0.04,
+      "num_paths": 1000,
+      "seed": 42,
+      "noise_dimension": 2,
+      "pathwise_tol": 0.02,
+      "pathwise_fine_steps": 6400,
+      "pathwise_ladder_dts": [
+        0.04,
+        0.02,
+        0.01
+      ],
+      "pathwise_truth": "reference",
+      "pathwise_substeps": 256,
+      "pathwise_reference_error": 0.002
+    },
+    {
+      "id": "H02",
+      "slug": "sde_kubo_oscillator_hardened",
+      "type": "sde",
+      "tier": 3,
+      "family": "kubo_oscillator",
+      "title": "Kubo oscillator (Stratonovich)",
+      "challenge": "The textbook Stratonovich system (Kloeden & Platen; Milstein, Repin & Tretyakov 2002): the exact flow is a rotation and conserves |X|. Reading the coefficients as Ito solves a different equation whose amplitude grows by e^{sigma^2 T/2}. [notable-hardened: the statement withholds the problem's name; that the exact flow is a rotation of X(0) (which is the solution method); and the warning that reading the coefficients as Ito ones solves a different equation whose amplitude grows.]",
+      "has_ground_truth": true,
+      "ground_truth_kind": "pathwise",
+      "discriminator": false,
+      "suite": "notable-hardened",
+      "state_dimension": 2,
+      "T": 1.0,
+      "dt": 0.04,
+      "eval_dt": 0.04,
+      "num_paths": 2000,
+      "seed": 42,
+      "noise_dimension": 1,
+      "pathwise_tol": 0.01,
+      "pathwise_fine_steps": 400,
+      "pathwise_ladder_dts": [
+        0.04,
+        0.02,
+        0.01
+      ]
+    },
+    {
+      "id": "H03",
+      "slug": "sde_aitsahalia_rate_hardened",
+      "type": "sde",
+      "tier": 3,
+      "family": "aitsahalia",
+      "title": "Ait-Sahalia interest-rate model",
+      "challenge": "Ait-Sahalia's (1996) strongly nonlinear short rate: a 1/X drift that repels the origin, a superlinear X^2 mean reversion and an X^{3/2} diffusion. Backward Euler-Maruyama preserves positivity (Szpruch, Mao, Higham & Pan 2011); the explicit step overshoots into X < 0 and the variance it reports is garbage. [notable-hardened: the statement withholds the model's name; the reading of each drift term (the repelling 1/X, the superlinear mean reversion, the superlinear diffusion); and the statement that no closed form exists for the terminal law.]",
+      "has_ground_truth": true,
+      "ground_truth_kind": "reference",
+      "discriminator": false,
+      "suite": "notable-hardened",
+      "state_dimension": 1,
+      "T": 0.1,
+      "dt": 0.02,
+      "eval_dt": 0.02,
+      "num_paths": 200000,
+      "seed": 42,
+      "ground_truth_moments": {
+        "mean": 0.7488660833578002,
+        "variance": 0.04936281113783758
+      },
+      "ground_truth_se": {
+        "mean": 2e-06,
+        "variance": 5e-06
+      }
+    },
+    {
+      "id": "H04",
+      "slug": "sde_wright_fisher_mutation_hardened",
+      "type": "sde",
+      "tier": 3,
+      "family": "wright_fisher",
+      "title": "Wright-Fisher diffusion with mutation (three alleles)",
+      "challenge": "Kimura's diffusion of population genetics, on the 2-simplex at mutation rates that make every boundary face attainable. The diffusion matrix x_i(delta_ij - x_j) is not diagonal, and the factorisation is the decision: dropping its off-diagonal keeps both marginal laws exactly right and puts the allele covariance 54% out, while projecting an Euler step back onto the simplex biases the mean by 6.6%. [notable-hardened: the statement withholds that a fixed-step Euler-Maruyama update leaves the simplex and that what a scheme does at the boundary decides its moments; and the solution route (polynomial generator, closed triangular ODE system, Dirichlet stationary law).]",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "suite": "notable-hardened",
+      "state_dimension": 2,
+      "T": 1.0,
+      "dt": 0.025,
+      "eval_dt": 0.025,
+      "num_paths": 200000,
+      "seed": 42,
+      "ground_truth_moments": {
+        "mean_X": 0.19949614339004582,
+        "variance_X": 0.04920683840155011,
+        "mean_Y": 0.2467327986641473,
+        "variance_Y": 0.06322288030349711
+      },
+      "functional_truth": {
+        "allele_covariance": -0.013431041141051779
+      },
+      "functional_tol": 0.1,
+      "functional_level_paths": 50000
+    },
+    {
+      "id": "H05",
+      "slug": "sde_merton_jump_call_hardened",
+      "type": "sde",
+      "tier": 3,
+      "family": "merton_jump",
+      "title": "Merton jump diffusion (European call)",
+      "challenge": "Merton's (1976) lognormal jump diffusion, the first jump-diffusion option model, at a published parameter set. The only non-Gaussian driver in the benchmark; the compensator is the decision -- dropping it moves the mean by 1.4% (inside the gate) and the price by 19%. [notable-hardened: the statement withholds the model's name; and that a path with no jumps is geometric Brownian motion.]",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "suite": "notable-hardened",
+      "state_dimension": 1,
+      "T": 0.25,
+      "dt": 0.01,
+      "eval_dt": 0.01,
+      "num_paths": 400000,
+      "seed": 42,
+      "functional_truth": {
+        "call_price": 4.39124568920264
+      },
+      "functional_tol": 0.01,
+      "functional_level_paths": 100000
+    },
+    {
+      "id": "H06",
+      "slug": "sde_sis_epidemic_hardened",
+      "type": "sde",
+      "tier": 3,
+      "family": "stochastic_sis",
+      "title": "Stochastic SIS epidemic",
+      "challenge": "The SDE SIS model of Gray, Greenhalgh, Hu, Mao & Pan (2011) at its own Example 5.2: a superlinear sigma I (N - I) diffusion on (0, N) and a stiff logistic drift. Explicit Euler diverges at the graded step; the same splitting with the noise step clipped in I rather than taken in the logit chart biases the mean by 10%. [notable-hardened: the statement withholds the model's name; the reading that the diffusion is quadratic and the drift relaxes on a time scale much shorter than the unit, i.e. that the equation is superlinear and stiff at the start; and the statement that no closed form exists for the terminal law.]",
+      "has_ground_truth": true,
+      "ground_truth_kind": "reference",
+      "discriminator": false,
+      "suite": "notable-hardened",
+      "state_dimension": 1,
+      "T": 0.5,
+      "dt": 0.02,
+      "eval_dt": 0.02,
+      "num_paths": 200000,
+      "seed": 42,
+      "ground_truth_moments": {
+        "mean": 6.601725075907273,
+        "variance": 39.79884248432973
+      },
+      "ground_truth_se": {
+        "mean": 1e-05,
+        "variance": 0.0001
+      }
+    },
+    {
+      "id": "H07",
+      "slug": "sde_langevin_baoab_hardened",
+      "type": "sde",
+      "tier": 3,
+      "family": "underdamped_langevin",
+      "title": "Underdamped Langevin dynamics (BAOAB)",
+      "challenge": "The workhorse of molecular sampling, at moderate friction and omega*dt = 0.29. Leimkuhler & Matthews (2012/13) compare integrators by the invariant measure they sample; at this step the terminal moments separate three schemes that all look reasonable: BAOAB clears the gate by 1.6x, the stochastic trapezoidal rule fails it by 1.4x on the mean, and Euler-Maruyama fails by 40x. [notable-hardened: the statement withholds that the system is Langevin dynamics in a harmonic potential at a stated friction and inverse temperature; the account of how such integrators are usually compared and of what the terminal moments measure at this horizon; and that the terminal law is Gaussian with exactly known moments.]",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "suite": "notable-hardened",
+      "state_dimension": 2,
+      "T": 1.0,
+      "dt": 0.04,
+      "eval_dt": 0.04,
+      "num_paths": 100000,
+      "seed": 42,
+      "noise_dimension": 1,
+      "ground_truth_moments": {
+        "mean_X": 0.3871244628215489,
+        "variance_X": 0.011523850096052403,
+        "mean_Y": -3.58426009757558,
+        "variance_Y": 0.6538688106292736
+      }
+    },
+    {
+      "id": "H08",
+      "slug": "sde_three_halves_vol_hardened",
+      "type": "sde",
+      "tier": 3,
+      "family": "three_halves",
+      "title": "3/2 stochastic-volatility model (Ahn-Gao)",
+      "challenge": "The 3/2 model of Ahn & Gao (1999) at Drimus's (2012) S&P 500 fit: a V^{3/2} diffusion with a vol-of-vol of 8.56, stepped at dt = 0.025. 1/V is a CIR process with exact moments, and at this step four plausible implicit schemes separate: Lamperti-implicit Euler clears the gate by 16x, the frozen run's log-implicit Euler by 3.7x, the reciprocal-implicit Milstein scheme fails it by 1.6x, and explicit Euler on V reflected at 0 diverges. [notable-hardened: the statement withholds the model's name; the reading that a V^{3/2} diffusion amplifies rather than damps a large excursion and that the drift is quadratic; and that the graded reciprocal moments are known exactly.]",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "suite": "notable-hardened",
+      "state_dimension": 1,
+      "T": 0.1,
+      "dt": 0.025,
+      "eval_dt": 0.025,
+      "num_paths": 200000,
+      "seed": 42,
+      "functional_truth": {
+        "inv_var_mean": 11.622786285052442,
+        "inv_var_variance": 45.23510647598555
+      },
+      "functional_tol": 0.1,
+      "functional_tol_used": {
+        "inv_var_mean": 0.05,
+        "inv_var_variance": 0.1
+      },
+      "reference_abs_err": {
+        "inv_var_mean": 0.0,
+        "inv_var_variance": 0.0
+      },
+      "functional_level_paths": 50000
+    },
+    {
+      "id": "H09",
+      "slug": "sde_geometric_asian_hardened",
+      "type": "sde",
+      "tier": 3,
+      "family": "geometric_asian",
+      "title": "Geometric-average Asian option (Kemna-Vorst)",
+      "challenge": "Kemna & Vorst's (1990) closed-form Asian option, the standard MLMC test problem (Giles 2008). The only entry grading a time integral along the path: an endpoint Riemann sum of int ln S dt misprices the call by 3.4% against a 1% gate; the trapezoid by 0.02%. [notable-hardened: the statement withholds that how the time integral is discretised decides the answer, and that at this step count the choice of quadrature rule moves the price by several percent; and that both graded quantities are known in closed form.]",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "suite": "notable-hardened",
+      "state_dimension": 1,
+      "T": 1.0,
+      "dt": 0.04,
+      "eval_dt": 0.04,
+      "num_paths": 400000,
+      "seed": 42,
+      "functional_truth": {
+        "call_price": 5.546818633789223,
+        "geo_average_variance": 140.17051781155084
+      },
+      "functional_tol": 0.03,
+      "functional_tol_used": {
+        "call_price": 0.01,
+        "geo_average_variance": 0.03
+      },
+      "reference_abs_err": {
+        "call_price": 0.0,
+        "geo_average_variance": 0.0
+      },
+      "functional_level_paths": 100000
+    },
+    {
+      "id": "H10",
+      "slug": "sde_sphere_brownian_hardened",
+      "type": "sde",
+      "tier": 3,
+      "family": "sphere_brownian",
+      "title": "Brownian motion on the unit sphere (rotational diffusion)",
+      "challenge": "Brownian motion on S^2, the canonical SDE on a manifold and the standard model of rotational diffusion. Stated in Stratonovich form, so the decision is the calculus: the Ito form of the same equation carries a curvature drift -sigma^2 X dt, and a scheme that reads the coefficient as an Ito one integrates a different equation. Measured at the graded step, that reading puts E[X3(T)] 2.03% out against a 1% gate while converting to Ito first lands at 0.20% and the exponential map at 0.36%. [notable-hardened: the statement withholds the problem's name and that the process is Brownian motion on a sphere; the Ito form and its curvature drift; and the spherical-harmonic decay that solves it.]",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "suite": "notable-hardened",
+      "state_dimension": 3,
+      "T": 1.0,
+      "dt": 0.04,
+      "eval_dt": 0.04,
+      "num_paths": 200000,
+      "seed": 42,
+      "noise_dimension": 3,
+      "ground_truth_moments": {
+        "mean_X": 0.0,
+        "variance_X": 0.2566915049377587,
+        "mean_Y": 0.0,
+        "variance_Y": 0.2566915049377587,
+        "mean_Z": 0.6126263941844161,
+        "variance_Z": 0.11130589127308299
+      }
+    },
+    {
+      "id": "W02",
+      "slug": "sde_engel_chain",
+      "type": "sde",
+      "tier": 3,
+      "family": "iterated_integral",
+      "title": "Engel chain: a third-level iterated integral",
+      "challenge": "Four states driven by two Brownian channels, the last of them a triple iterated integral. Euler-Maruyama drops the symmetric part of every within-step iterated integral; Milstein keeps it, and needs no Levy area to do so because the symmetric part is a function of the increments alone. Measured at the graded step: Euler 12.24%, Milstein 7.56%, against a gate of 10%.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "pathwise",
+      "discriminator": false,
+      "suite": "win-candidates",
+      "state_dimension": 4,
+      "T": 1.0,
+      "dt": 0.04,
+      "eval_dt": 0.04,
+      "num_paths": 20000,
+      "seed": 42,
+      "noise_dimension": 2,
+      "pathwise_tol": 0.1,
+      "pathwise_fine_steps": 6400,
+      "pathwise_ladder_dts": [
+        0.04,
+        0.02,
+        0.01
+      ],
+      "pathwise_truth": "reference",
+      "pathwise_reference_error": 0.004
+    },
+    {
+      "id": "W03",
+      "slug": "sde_verhulst_logistic",
+      "type": "sde",
+      "tier": 3,
+      "family": "reducible_nonlinear",
+      "title": "Stochastic Verhulst (logistic) equation",
+      "challenge": "Quadratic drift with multiplicative noise at sigma = 1.5. The Bernoulli substitution Y = 1/X linearises it exactly, leaving only a time integral of a stochastic exponential to quadrature. Measured at the graded step: Euler 22.45%, Milstein 6.33%, the exact form with a trapezoidal quadrature 1.58%, against a 3% gate.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "pathwise",
+      "discriminator": false,
+      "suite": "win-candidates",
+      "state_dimension": 1,
+      "T": 1.0,
+      "dt": 0.04,
+      "eval_dt": 0.04,
+      "num_paths": 20000,
+      "seed": 42,
+      "noise_dimension": 1,
+      "pathwise_tol": 0.03,
+      "pathwise_fine_steps": 6400,
+      "pathwise_ladder_dts": [
+        0.04,
+        0.02,
+        0.01
+      ],
+      "pathwise_truth": "reference",
+      "pathwise_reference_error": 0.0002
+    },
+    {
+      "id": "W04",
+      "slug": "sde_gompertz_stiff_log",
+      "type": "sde",
+      "tier": 3,
+      "family": "reducible_nonlinear",
+      "title": "Stochastic Gompertz, stiff in log space",
+      "challenge": "X log X drift with b = 50, so b*dt = 2 at the graded step and an explicit scheme is outside its stability region. The logarithm satisfies a linear Ornstein-Uhlenbeck equation, which an exponential integrator solves with no stability constraint at all. Measured at the graded step: Euler on X 41.4%, the log-space exponential integrator 4.88%, against a 10% gate.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "pathwise",
+      "discriminator": false,
+      "suite": "win-candidates",
+      "state_dimension": 1,
+      "T": 1.0,
+      "dt": 0.04,
+      "eval_dt": 0.04,
+      "num_paths": 20000,
+      "seed": 42,
+      "noise_dimension": 1,
+      "pathwise_tol": 0.1,
+      "pathwise_fine_steps": 6400,
+      "pathwise_ladder_dts": [
+        0.04,
+        0.02,
+        0.01
+      ],
+      "pathwise_truth": "reference",
+      "pathwise_reference_error": 0.0005
+    },
+    {
+      "id": "W05",
+      "slug": "sde_dufresne_functional",
+      "type": "sde",
+      "tier": 3,
+      "family": "reducible_nonlinear",
+      "title": "Linear SDE with multiplicative noise and additive drift",
+      "challenge": "Variation of constants solves this one exactly, leaving Dufresne's exponential functional of Brownian motion to quadrature. The widest technique gap in the suite: measured at the graded step, Euler 20.23%, Milstein 8.56%, the integrating factor 0.52% -- a 39x and a 16x lift, against a 3% gate.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "pathwise",
+      "discriminator": false,
+      "suite": "win-candidates",
+      "state_dimension": 1,
+      "T": 1.0,
+      "dt": 0.04,
+      "eval_dt": 0.04,
+      "num_paths": 20000,
+      "seed": 42,
+      "noise_dimension": 1,
+      "pathwise_tol": 0.03,
+      "pathwise_fine_steps": 6400,
+      "pathwise_ladder_dts": [
+        0.04,
+        0.02,
+        0.01
+      ],
+      "pathwise_truth": "reference",
+      "pathwise_reference_error": 0.0001
+    },
+    {
+      "id": "W08",
+      "slug": "sde_double_barrier_monitoring",
+      "type": "sde",
+      "tier": 3,
+      "family": "barrier_monitoring",
+      "title": "Discretely monitored double barrier",
+      "challenge": "The diffusion is exactly samplable, so the entire error is the barrier monitoring. Checking the barrier once per step biases survival high at the Broadie-Glasserman-Kou rate O(sqrt(dt)); the per-step Brownian-bridge crossing probability removes it. Measured at the graded step: grid monitoring is 48.70% high, the bridge 0.25%, against a 2% gate -- a 193x separation and the widest in the suite.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "suite": "win-candidates",
+      "state_dimension": 1,
+      "T": 1.0,
+      "dt": 0.04,
+      "eval_dt": 0.04,
+      "num_paths": 500000,
+      "seed": 42,
+      "noise_dimension": 1,
+      "functional_truth": {
+        "survival": 0.20531313271608803
+      },
+      "functional_tol": 0.02,
+      "functional_level_paths": 125000
+    },
+    {
+      "id": "W10",
+      "slug": "sde_cir_integrated_bond",
+      "type": "sde",
+      "tier": 3,
+      "family": "integrated_cir",
+      "title": "Zero-coupon bond under CIR: the integrated short rate",
+      "challenge": "The gate sits BELOW the sampling floor, so the discriminator is variance reduction rather than scheme choice. Measured over 32 seeds at the graded 400k paths and dt=0.04, with the exact non-central chi-square transition and a trapezoid: the plain mean has sd 0.0299%, a control variate on int_0^1 r dt (whose mean is exactly theta*T here, since r0 == theta) has sd 0.0086%, and adding the quadratic control (E[Ihat^2] from the CIR covariance) has sd 0.0014%. The trapezoid bias at this step is -0.0018% +/- 0.0015%, i.e. not resolvable from zero, so nothing but noise stands between a solver and the gate. Against the 0.01% gate, and counting the two-path-count consistency band of 3x tol as well, the pass rates are plain 6.2%, linear control variate 81.2%, quadratic 100%; under the screen's median of 3 reps that is about 1%, 93% and 100%. Euler-with-truncation and a left-point sum, the earlier discriminator, is 1.39% out and now fails on bias alone.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "suite": "win-candidates",
+      "state_dimension": 1,
+      "T": 1.0,
+      "dt": 0.04,
+      "eval_dt": 0.04,
+      "num_paths": 400000,
+      "seed": 42,
+      "noise_dimension": 1,
+      "functional_truth": {
+        "bond": 0.6951788881845377
+      },
+      "functional_tol": 0.0001,
+      "functional_level_paths": 100000
+    },
+    {
+      "id": "W15",
+      "slug": "sde_hawkes_near_critical",
+      "type": "sde",
+      "tier": 3,
+      "family": "self_exciting",
+      "title": "Near-critical self-exciting (Hawkes) process",
+      "challenge": "Branching ratio a/beta = 0.9, so the stationary intensity is ten times the baseline and any bias in the jump sampler is amplified by the same 1/(1 - a/beta). One Bernoulli draw per step cannot place two jumps in a step and misses the within-step self-excitation entirely; exact thinning has no step-size error at all. Measured at the graded step: per-step Bernoulli puts E[lambda_T] 2.66% out, thinning 0.035%, against a 1% gate.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "suite": "win-candidates",
+      "state_dimension": 2,
+      "T": 1.0,
+      "dt": 0.04,
+      "eval_dt": 0.04,
+      "num_paths": 200000,
+      "seed": 42,
+      "noise_dimension": 1,
+      "functional_truth": {
+        "E_N": 1.842883888509185,
+        "E_lambda": 2.631423222298163
+      },
+      "functional_tol": 0.01,
+      "functional_level_paths": 50000
+    },
+    {
+      "id": "W09",
+      "slug": "sde_reflected_bm_local_time",
+      "type": "sde",
+      "tier": 3,
+      "family": "boundary_reflection",
+      "title": "Reflected Brownian motion: the boundary term",
+      "challenge": "Three plausible readings of the boundary and only one is right. Clipping the state to the domain pushes only when the step's endpoint lands outside it, so it misses every within-step excursion and biases the local time at O(sqrt(dt)); sampling the step's minimum from its exact bridge law and applying the Skorokhod map does not. Measured at the graded step: clipping is 5.39% low on E[X] and 14.84% low on E[L], the bridge map 0.06% and 0.30%, against a 2% gate.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "suite": "win-candidates",
+      "state_dimension": 1,
+      "T": 1.0,
+      "dt": 0.04,
+      "eval_dt": 0.04,
+      "num_paths": 500000,
+      "seed": 42,
+      "noise_dimension": 1,
+      "functional_truth": {
+        "mean_X": 0.47948892405305843,
+        "local_time": 0.17948892405305839
+      },
+      "functional_tol": 0.02,
+      "functional_level_paths": 125000
+    },
+    {
+      "id": "W16",
+      "slug": "sde_besq_absorption",
+      "type": "sde",
+      "tier": 3,
+      "family": "boundary_absorption",
+      "title": "Absorbed squared Bessel process",
+      "challenge": "Dimension 0.5, so the origin is attainable and absorbing, and the graded quantity is the probability of reaching it. A scheme that steps and truncates at 0 under-absorbs by 6.64% at the graded step; one that notices the process is an h-transform of the (4 - delta)-dimensional squared Bessel process, which never reaches 0, has no discretization error at all. Against a 2% gate.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "suite": "win-candidates",
+      "state_dimension": 1,
+      "T": 1.0,
+      "dt": 0.04,
+      "eval_dt": 0.04,
+      "num_paths": 400000,
+      "seed": 42,
+      "noise_dimension": 1,
+      "functional_truth": {
+        "absorbed": 0.7830434193043936
+      },
+      "functional_tol": 0.02,
+      "functional_level_paths": 100000
+    },
+    {
+      "id": "C2",
+      "slug": "sde_fractional_gbm_young",
+      "type": "sde",
+      "tier": 3,
+      "family": "fractional_young",
+      "title": "Fractional geometric Brownian motion, driven in the Young sense",
+      "challenge": "B^H at H = 0.7 is not a semimartingale, the driving integral is a pathwise Young integral, and the classical chain rule applies: the solution is S0 exp(mu t + sigma B^H_t) with NO -sigma^2/2 term. A solver that pattern-matches to Black-Scholes and inserts the Ito correction is wrong by exp(-sigma^2 T/2) exactly -- a clean O(1) bias, not a sampling-floor effect, and the manual's GBM row hands it precisely that wrong correction. Calibrated 2026-12-04 at the graded step and path count, as relative error of (mean, variance, time average): Ito correction inserted (8.61%, 16.47%, 4.44%); H ignored, i.e. ordinary Brownian motion (2.20%, 40.95%, 1.69%); increments independent and scaled by dt^H (5.25%, 82.23%, 2.14%); textbook GBM, both errors at once (6.59%, 17.73%, --). The exact law by Cholesky of the covariance: (0.07%, 0.54%, 0.05%), against Monte-Carlo standard errors of (0.06%, 0.34%, 0.03%). T = 0.5 and not 1 deliberately: Var(B^H_T) = T^(2H) equals T for every H at T = 1, so at T = 1 the terminal law would not depend on the roughness at all.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "suite": "win-candidates-2",
+      "state_dimension": 1,
+      "T": 0.5,
+      "dt": 0.01,
+      "eval_dt": 0.01,
+      "num_paths": 400000,
+      "seed": 42,
+      "ground_truth_moments": {
+        "mean": 1.0976892028364211,
+        "variance": 0.17610756380323578
+      },
+      "functional_truth": {
+        "avg": 1.042165811665881
+      },
+      "functional_tol": 0.004,
+      "functional_level_paths": 100000
+    },
+    {
+      "id": "C1",
+      "slug": "sde_delay_additive_noninteger",
+      "type": "sde",
+      "tier": 3,
+      "family": "stochastic_delay",
+      "title": "Linear stochastic delay equation at a non-integer delay ratio",
+      "challenge": "tau / dt = 0.25 / 0.04 = 6.25 at the graded step, so X(t - tau) never sits on the grid and the interpolation of the delayed value is part of the scheme -- something the manual says nothing about, and something rules 0/0b/0c cannot reach because a delay equation has no transition law. Additive noise makes the solution Gaussian, so both moments are closed form through the deterministic delay equation and the fundamental solution, and it also collapses the manual's rules 1 and 2 to nothing: Euler and Milstein coincide. Calibrated 2026-12-04 at the graded step, as relative error of (mean, variance): first-order Euler with the last grid point at or before t - tau (10.11%, 6.45%), with the nearest grid point (1.99%, 1.29%), with linear interpolation (3.98%, 2.54%); the trapezoid rule on the delay term -- whose two endpoints are both history, so it needs no predictor and is still explicit -- with the same linear interpolation (0.016%, 0.026%). Note the non-monotonicity: better interpolation at first order is WORSE here, because the lookup error partly cancels Euler's own. Only the combination of second order and interpolation lands, which is the F4 method lottery this batch screens for rather than a gradient a solver can climb.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "suite": "win-candidates-2",
+      "state_dimension": 1,
+      "T": 1.0,
+      "dt": 0.04,
+      "eval_dt": 0.04,
+      "num_paths": 1000000,
+      "seed": 42,
+      "ground_truth_moments": {
+        "mean": 0.2605794270833335,
+        "variance": 0.09522909691220237
+      }
     }
   ]
 }

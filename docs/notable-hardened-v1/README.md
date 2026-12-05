@@ -164,6 +164,18 @@ records in `docs/` in the first place.
 | `workspace/sde_langevin_baoab_hardened/` | H07's three plans, specs, evaluations, STATE |
 | `notable_hardened_h07_rerun.json` | H07's re-run with the ranker fixed — **a dead heat, 0.977x**, but the fix is not why: plan 3 repaired its own bias (§34) |
 | `workspace/sde_langevin_baoab_hardened_rerun/` | H07 re-run's plans, specs, evaluations, STATE |
+| `notable_hardened_h06.json` | H06's pipeline run — **certified score 10, and a tie**: the baseline's *median* is good despite a 455x rep spread (§35) |
+| `workspace/sde_sis_epidemic_hardened/` | H06's four plans, specs, evaluations, STATE |
+| `notable_hardened_h05.json` | H05's pipeline run — **certified score 10, a tie, and §4's structural prediction confirmed**: the ranker shipped a plan 3.79x worse than plain Euler-Maruyama (§36) |
+| `h05_baseline_seed_band.json` | H05's baseline 12-seed band — the registered median is an unlucky draw by 2.3x |
+| `workspace/sde_merton_jump_call_hardened/` | H05's three plans, specs, evaluations, STATE |
+| `notable_hardened_h03.json` | H03's pipeline run — **certified score 10, a tie at 0.39σ with 12-seed bands on both sides** — the suite's best-measured comparison (§37) |
+| `workspace/sde_aitsahalia_rate_hardened/` | H03's three plans, specs, evaluations, STATE |
+| `notable_hardened_h02.json` | H02's pipeline run — **certified score 10, a tie at 0.77σ, and the suite's first genuine gate FAILURE**: a wrong-calculus plan at 3.08x its gate (§38) |
+| `workspace/sde_kubo_oscillator_hardened/` | H02's three plans, specs, evaluations, STATE |
+| `notable_hardened_h09.json` | H09's pipeline run — **certified score 10, a tie**: a nominal 2.59x win that is 0.53σ, the pipeline's draw landing on the baseline band's minimum (§39) |
+| `workspace/sde_geometric_asian_hardened/` | H09's three plans, specs, evaluations, STATE |
+| `unrun_baseline_seed_bands.json` | 12-seed baseline bands for H02 / H03 / H09; H03's registered point understates its difficulty 2.91x |
 | `h01_baseline_seed_band.json`, `h08_baseline_seed_band.json`, `h10_seed_scatter.json` | the 12-seed bands the head-to-heads are read against (§28, §30, §31) |
 | `REPORT-h10.md`, `REPORT-h04.md` | the write-ups |
 

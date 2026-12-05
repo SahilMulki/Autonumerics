@@ -1,0 +1,17 @@
+{
+  "agent_status": "ok",
+  "wall_s": 10.0,
+  "result_text": "```python\nimport numpy as np\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42,\n              dW: np.ndarray | None = None) -> dict:\n    # dX = -0.25 X (1 - X^2) dt + 0.5 (1 - X^2) dW, X(0) = 0.5\n    # Lamperti transform Y = artanh(X)/0.5 gives dY = dW exactly\n    # (Ito correction 0.5*X cancels drift -0.5*X), so\n    # X(t) = tanh(artanh(X0) + 0.5 W(t)).\n    rng = np.random.default_rng(seed)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n    if dW is None:\n        dW = rng.standard_normal((num_paths, Nt)) * np.sqrt(dt)\n    dW = np.asarray(dW, dtype=float)\n    num_paths, Nt = dW.shape\n    dt = T / Nt\n\n    X0 = 0.5\n    beta = 0.5\n    W = np.cumsum(dW, axis=1)\n    X = np.tanh(np.arctanh(X0) + beta * W)\n\n    terminal = X[:, -1].copy()\n\n    n_save = 25\n    idx = np.array([int(round((k + 1) * Nt / n_save)) - 1 for k in range(n_save)])\n    idx = np.clip(idx, 0, Nt - 1)\n    path_values = X[:, idx]\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": float(np.mean(terminal)),\n        \"empirical_variance\": float(np.var(terminal, ddof=1)) if num_paths > 1 else 0.0,\n        \"path_values\": path_values,\n    }\n\n\nif __name__ == \"__main__\":\n    rng = np.random.default_rng(0)\n    dW = rng.standard_normal((1000, 625)) * np.sqrt(0.0016)\n    out = solve_sde(1000, 0.0016, 1, 42, dW)\n    print(out[\"empirical_mean\"], out[\"empirical_variance\"])\n```",
+  "code_text": "",
+  "code_source": "result",
+  "salvage_used": false,
+  "stop_subtype": "success",
+  "denied_tools": [],
+  "cost_usd": 0.09373729999999998,
+  "input_tokens": 36303,
+  "output_tokens": 1084,
+  "num_turns": 1,
+  "limit_hit": false,
+  "stderr_tail": "",
+  "retries_used": 0
+}

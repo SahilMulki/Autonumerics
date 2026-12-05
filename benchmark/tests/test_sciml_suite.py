@@ -56,7 +56,8 @@ def test_the_manifest_counts_four_suites_apart(tmp_path):
     path = S.write_manifest(list(P.PROBLEMS), str(tmp_path / "manifest.json"))
     with open(path) as fh:
         manifest = json.load(fh)
-    assert manifest["n_by_suite"] == {"main": 49, "no-closed-form": 7,
+    assert manifest["n_by_suite"] == {"win-candidates": 9, "win-candidates-2": 2,
+                                      "main": 49, "no-closed-form": 7,
                                       "benchop": 10, "sciml": 9, "notable": 9,
                                       "notable-hardened": 10}
     assert sum(manifest["n_by_suite"].values()) == manifest["n_total"]
@@ -306,7 +307,7 @@ def test_the_report_names_the_four_suites_that_exist():
     against or that the two arms are never merged."""
     text = R.generate_report([], config={})
     for suite in ("main", "no-closed-form", "benchop", "sciml", "notable",
-                  "notable-hardened"):
+                  "notable-hardened", "win-candidates", "win-candidates-2"):
         assert f"`{suite}`" in text
     assert "scheme-matched" in text and "unrestricted" in text
     assert "ANALYTIC_TRANSCRIPTION" in text
@@ -431,7 +432,13 @@ def test_the_arm_cannot_reach_a_problem_outside_the_pathwise_route(tmp_path):
     # non-pathwise entries that predate it are byte-identical across arms.
     others = [p for p in P.PROBLEMS if p.get("ground_truth_kind") != "pathwise"
               and p.get("suite") not in ("notable", "notable-hardened")]
-    assert len(others) == 67
+    # 72 since `win-candidates` added five non-pathwise entries on 2026-12-03, and
+    # 74 since `win-candidates-2` added two on 2026-12-04 -- both non-pathwise,
+    # because batch 2 deliberately grades no strong error: with `dt`, `seed` and
+    # `num_paths` pinned a pathwise answer is bit-identical across reps, which is
+    # exactly the tie-by-construction the new screen is built to avoid
+    # (docs/sde-win-candidates-2.md SS0, constraint 2).
+    assert len(others) == 74
     for prob in others:
         assert _brief(prob, "unrestricted", tmp_path / "u") == \
                _brief(prob, "scheme-matched", tmp_path / "s")

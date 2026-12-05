@@ -1,0 +1,17 @@
+{
+  "agent_status": "ok",
+  "wall_s": 9.7,
+  "result_text": "```python\nimport numpy as np\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42,\n              dW: np.ndarray | None = None) -> dict:\n    mu = 1.01\n    sigma = 0.87\n    x0 = 0.5\n\n    rng = np.random.default_rng(seed)\n\n    if dW is None:\n        Nt = max(1, round(T / dt))\n        dt = T / Nt\n        dW = rng.standard_normal((num_paths, Nt)) * np.sqrt(dt)\n    else:\n        dW = np.asarray(dW, dtype=float)\n        Nt = dW.shape[1]\n        dt = T / Nt\n\n    n_paths = dW.shape[0]\n\n    # Exact solution of geometric Brownian motion driven by the given increments\n    W = np.cumsum(dW, axis=1)\n    t = dt * np.arange(1, Nt + 1)\n    drift = (mu - 0.5 * sigma ** 2) * t\n    X = x0 * np.exp(drift[None, :] + sigma * W)\n\n    terminal = X[:, -1].copy()\n\n    # Saved history at T/25, 2T/25, ..., T\n    n_save = 25\n    save_times = T * np.arange(1, n_save + 1) / n_save\n    path_values = np.empty((n_paths, n_save))\n    for k, ts in enumerate(save_times):\n        idx = int(round(ts / dt))\n        if abs(idx * dt - ts) < 1e-9 * max(1.0, T) and idx >= 1:\n            path_values[:, k] = X[:, idx - 1]\n        else:\n            # Linear interpolation of W between grid nodes (Brownian path interpolation)\n            Wfull = np.concatenate([np.zeros((n_paths, 1)), W], axis=1)\n            tfull = np.concatenate([[0.0], t])\n            j = min(max(int(np.floor(ts / dt)), 0), Nt - 1)\n            w = (ts - tfull[j]) / (tfull[j + 1] - tfull[j])\n            Wt = (1 - w) * Wfull[:, j] + w * Wfull[:, j + 1]\n            path_values[:, k] = x0 * np.exp((mu - 0.5 * sigma ** 2) * ts + sigma * Wt)\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": float(np.mean(terminal)),\n        \"empirical_variance\": float(np.var(terminal, ddof=1)) if n_paths > 1 else 0.0,\n        \"path_values\": path_values,\n    }\n\n\nif __name__ == \"__main__\":\n    rng = np.random.default_rng(0)\n    Nt = 625\n    dWt = rng.standard_normal((1000, Nt)) * np.sqrt(1.0 / Nt)\n    out = solve_sde(1000, 0.0016, 1, 42, dWt)\n    print(out[\"empirical_mean\"], out[\"empirical_variance\"])\n```",
+  "code_text": "",
+  "code_source": "result",
+  "salvage_used": false,
+  "stop_subtype": "success",
+  "denied_tools": [],
+  "cost_usd": 0.1269093,
+  "input_tokens": 40402,
+  "output_tokens": 1076,
+  "num_turns": 1,
+  "limit_hit": false,
+  "stderr_tail": "",
+  "retries_used": 0
+}

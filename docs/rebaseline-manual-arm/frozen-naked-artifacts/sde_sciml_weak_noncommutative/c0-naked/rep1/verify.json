@@ -1,0 +1,163 @@
+{
+  "status": "ok",
+  "gt_kind": "exact",
+  "passed": true,
+  "verified_score": 10,
+  "worst_variance_rel_err": 0.0,
+  "worst_mean_rel_err": 0.0,
+  "components": [],
+  "run": {
+    "num_paths": 100000,
+    "dt": 0.0025,
+    "T": 3.0,
+    "seed": 42,
+    "solve_s": 15.253945
+  },
+  "functional_errs": {
+    "second_moment_x1": 0.0012241642366186086,
+    "cross_moment_x1x2": 0.0005597320208117522,
+    "second_moment_x2": 0.0018655396251075966
+  },
+  "functional_abs_errs": {
+    "second_moment_x1": 6.094754854203688e-05,
+    "cross_moment_x1x2": 0.006276317320379476,
+    "second_moment_x2": 6.843571418897682
+  },
+  "functional_tol": 0.029,
+  "functional_tol_used": {
+    "second_moment_x1": 0.02,
+    "cross_moment_x1x2": 0.016,
+    "second_moment_x2": 0.029
+  },
+  "worst_functional_rel_err": 0.0018655396251075966,
+  "functional_ok": true,
+  "functional_levels": {
+    "status": "ok",
+    "num_paths_graded": 100000,
+    "num_paths_coarse": 25000,
+    "dt": 0.0025,
+    "band_factor": 3.0,
+    "values": {
+      "second_moment_x1": {
+        "graded": 0.04984801591640598,
+        "coarse": 0.049997653047753374,
+        "delta": 0.00014963713134739237,
+        "band": 0.0029872241020718372,
+        "moved": true,
+        "consistent": true
+      },
+      "cross_moment_x1x2": {
+        "graded": 11.219351658761864,
+        "coarse": 11.252938768526853,
+        "delta": 0.03358710976498891,
+        "band": 0.5382276163891913,
+        "moved": true,
+        "consistent": true
+      },
+      "second_moment_x2": {
+        "graded": 3661.5702895319105,
+        "coarse": 3659.227854379084,
+        "delta": 2.3424351528265106,
+        "band": 319.1520059027203,
+        "moved": true,
+        "consistent": true
+      }
+    },
+    "passed": true,
+    "worst_functional_rel_err": 0.004229706363376787,
+    "solve_s": 2.699377,
+    "wall_s": 2.82,
+    "level_ignored": false
+  },
+  "work_precision": {
+    "axis": "paths_dt",
+    "path": "sandbox",
+    "points": [
+      {
+        "num_paths": 100000,
+        "dt": 1.0,
+        "rel_err": 0.6463343328377316,
+        "solve_s": 0.058009,
+        "wall_s": 0.15,
+        "graded": false,
+        "steps": 3,
+        "paths": 100000,
+        "stages": 1,
+        "stages_source": "default",
+        "scheme_family": null,
+        "evals": 300000
+      },
+      {
+        "num_paths": 100000,
+        "dt": 0.5,
+        "rel_err": 0.32379546256796893,
+        "solve_s": 0.089787,
+        "wall_s": 0.19,
+        "graded": false,
+        "steps": 6,
+        "paths": 100000,
+        "stages": 1,
+        "stages_source": "default",
+        "scheme_family": null,
+        "evals": 600000
+      },
+      {
+        "num_paths": 100000,
+        "dt": 0.25,
+        "rel_err": 0.11487316441396828,
+        "solve_s": 0.171407,
+        "wall_s": 0.27,
+        "graded": false,
+        "steps": 12,
+        "paths": 100000,
+        "stages": 1,
+        "stages_source": "default",
+        "scheme_family": null,
+        "evals": 1200000
+      },
+      {
+        "num_paths": 100000,
+        "dt": 0.125,
+        "rel_err": 0.03194617912404311,
+        "solve_s": 0.337403,
+        "wall_s": 0.44,
+        "graded": false,
+        "steps": 24,
+        "paths": 100000,
+        "stages": 1,
+        "stages_source": "default",
+        "scheme_family": null,
+        "evals": 2400000
+      },
+      {
+        "num_paths": 25000,
+        "dt": 0.0025,
+        "rel_err": 0.004229706363376787,
+        "solve_s": 2.699377,
+        "wall_s": 2.82,
+        "graded": false,
+        "steps": 1200,
+        "paths": 25000,
+        "stages": 1,
+        "stages_source": "default",
+        "scheme_family": null,
+        "evals": 30000000
+      },
+      {
+        "num_paths": 100000,
+        "dt": 0.0025,
+        "rel_err": 0.0018655396251075966,
+        "solve_s": 15.253945,
+        "wall_s": 15.36,
+        "graded": true,
+        "steps": 1200,
+        "paths": 100000,
+        "stages": 1,
+        "stages_source": "default",
+        "scheme_family": null,
+        "evals": 120000000
+      }
+    ]
+  },
+  "plan_dir": "workspace_oneshot/opus/sde_sciml_weak_noncommutative/c0-naked/rep1"
+}

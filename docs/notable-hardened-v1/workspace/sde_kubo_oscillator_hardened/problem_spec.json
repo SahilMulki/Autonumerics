@@ -1,0 +1,337 @@
+{
+  "id": "sde_kubo_oscillator_hardened",
+  "equation_type": "SDE",
+  "sde_family": "kubo_oscillator",
+  "state_dimension": 2,
+  "noise_dimension": 1,
+  "noise_structure": "multiplicative",
+  "linear": true,
+  "stiff": false,
+  "calculus": "stratonovich",
+  "equation": "Stratonovich: dX = -a*Y dt - sigma*Y o dW,  dY = a*X dt + sigma*X o dW,  (X, Y)(0) = (1, 0).  Equivalent Ito form: dX = (-a*Y - 0.5*sigma**2*X) dt - sigma*Y dW,  dY = (a*X - 0.5*sigma**2*Y) dt + sigma*X dW.",
+  "ito_conversion": "Stratonovich-to-Ito correction is 0.5 * sum_k g_k . grad g_k with g(X) = sigma*A*X, A = [[0,-1],[1,0]]: correction = 0.5*sigma**2*A@A@X = -0.5*sigma**2*X. Ito drift = a*A*X - 0.5*sigma**2*X; diffusion unchanged.",
+  "parameters": {
+    "a": 1.0,
+    "sigma": 1.0,
+    "X_0": 1.0,
+    "Y_0": 0.0
+  },
+  "initial_condition": {
+    "law": "deterministic",
+    "value": [
+      "X_0",
+      "Y_0"
+    ]
+  },
+  "time_interval": {
+    "T0": 0.0,
+    "T": 1.0
+  },
+  "milstein_eligible": true,
+  "diffusion_derivative": "g(X) = sigma*A*X with A = [[0,-1],[1,0]]; Jacobian dg/dX = sigma*A, so (dg/dX) g = sigma**2*A@A@X = -sigma**2*X",
+  "milstein_correction": "single noise channel, so the noise is commutative and no Levy area enters: Ito Milstein increment adds 0.5*(dg/dX)g*(dW**2 - dt) = -0.5*sigma**2*X_n*(dW**2 - dt) per component (equivalently, on the Stratonovich form, 0.5*sigma**2*A@A@X_n*dW**2 = -0.5*sigma**2*X_n*dW**2 with the Stratonovich drift)",
+  "analytic_moments": {
+    "has_analytic_solution": true,
+    "state_dimension": 2,
+    "mean_X": "X_0*np.cos(a*t)*np.exp(-0.5*sigma**2*t) - Y_0*np.sin(a*t)*np.exp(-0.5*sigma**2*t)",
+    "mean_Y": "X_0*np.sin(a*t)*np.exp(-0.5*sigma**2*t) + Y_0*np.cos(a*t)*np.exp(-0.5*sigma**2*t)",
+    "variance_X": "0.5*(X_0**2 + Y_0**2) + 0.5*np.exp(-2*sigma**2*t)*((X_0**2 - Y_0**2)*np.cos(2*a*t) - 2*X_0*Y_0*np.sin(2*a*t)) - (X_0*np.cos(a*t) - Y_0*np.sin(a*t))**2*np.exp(-sigma**2*t)",
+    "variance_Y": "0.5*(X_0**2 + Y_0**2) - 0.5*np.exp(-2*sigma**2*t)*((X_0**2 - Y_0**2)*np.cos(2*a*t) - 2*X_0*Y_0*np.sin(2*a*t)) - (X_0*np.sin(a*t) + Y_0*np.cos(a*t))**2*np.exp(-sigma**2*t)",
+    "mean_expression": "X_0*np.cos(a*t)*np.exp(-0.5*sigma**2*t) - Y_0*np.sin(a*t)*np.exp(-0.5*sigma**2*t)",
+    "variance_expression": "0.5*(X_0**2 + Y_0**2) + 0.5*np.exp(-2*sigma**2*t)*((X_0**2 - Y_0**2)*np.cos(2*a*t) - 2*X_0*Y_0*np.sin(2*a*t)) - (X_0*np.cos(a*t) - Y_0*np.sin(a*t))**2*np.exp(-sigma**2*t)",
+    "values_at_T": {
+      "mean_X": 0.32771,
+      "mean_Y": 0.510378,
+      "variance_X": 0.364447,
+      "variance_Y": 0.267674
+    },
+    "note": "Derived, not quoted (problem.md states only that a closed-form solution exists). The pathwise solution is a rotation of X_0 by the angle theta_t = a*t + sigma*W_t, so E[cos theta_t] = cos(a t) exp(-sigma^2 t/2) and E[cos 2theta_t] = cos(2 a t) exp(-2 sigma^2 t). Cross-checked against verification.moment_ode, which closes exactly on the Ito form. The values_at_T are for a = sigma = 1, T = 1."
+  },
+  "drift_expression": "Ito drift, component-wise: [-a*Y - 0.5*sigma**2*X, a*X - 0.5*sigma**2*Y] (machine-readable form in verification.generator.drift)",
+  "diffusion_expression": "single channel, component-wise: [-sigma*Y, sigma*X] (machine-readable form in verification.generator.diffusion_matrix)",
+  "diffusion_matrix_expression": "G(X) = sigma*[[-Y], [X]], shape (2, 1)",
+  "diffusion_derivative_expression": "sigma*[[0, -1], [1, 0]]",
+  "evaluation_thresholds": {
+    "strong_rel_err_max": 0.01,
+    "variance_rel_err_max": 0.1,
+    "mean_rel_err_max": 0.05,
+    "near_zero_mean_threshold": 0.01,
+    "num_paths": 50000,
+    "graded_num_paths": 2000,
+    "seed": 42,
+    "dt": 0.04,
+    "dt0": 0.04,
+    "conv_levels": 3,
+    "stability_check": null,
+    "ci_mult": 2.0,
+    "expected_weak_order": 1.0
+  },
+  "verification": {
+    "expected_provenance": "analytic",
+    "theoretical_order": 1.0,
+    "expected_weak_order": 1.0,
+    "expected_strong_order": 0.5,
+    "expected_strong_order_milstein": 1.0,
+    "strong_order_note": "Euler-Maruyama on the Ito form is strong order 0.5 (multiplicative noise). One noise channel makes the noise commutative, so Milstein and the Stratonovich midpoint / Heun / Cayley-type schemes are strong order 1.0 with no Levy area.",
+    "moment_ode": {
+      "state": [
+        "m1",
+        "m2",
+        "P",
+        "Q",
+        "C"
+      ],
+      "rhs": [
+        "-a*m2 - 0.5*sigma**2*m1",
+        "a*m1 - 0.5*sigma**2*m2",
+        "-2*a*C - sigma**2*P + sigma**2*Q",
+        "2*a*C - sigma**2*Q + sigma**2*P",
+        "a*(P - Q) - 2*sigma**2*C"
+      ],
+      "initial": [
+        "X_0",
+        "Y_0",
+        "X_0**2",
+        "Y_0**2",
+        "X_0*Y_0"
+      ],
+      "closes_exactly": true,
+      "mean_from": "m1",
+      "variance_from": "P - m1**2",
+      "applies_to_component": 0,
+      "applies_to_name": "X",
+      "note": "Ito form has linear drift and diffusion, so first and second moments close exactly (m1 = E X, m2 = E Y, P = E X^2, Q = E Y^2, C = E XY). P + Q = X_0^2 + Y_0^2 is conserved by the system. Component 1 (Y): mean = m2, variance = Q - m2**2, documented here as prose only."
+    },
+    "kolmogorov": null,
+    "kolmogorov_note": "not needed: the moment hierarchy closes exactly",
+    "stationary_density": {
+      "ergodic": false,
+      "note": "the state lives on the circle |X| = |X_0| and its angle is a drifted Brownian motion; the scalar stationary-density route does not apply to this 2-D state"
+    },
+    "terminal_law": null,
+    "terminal_law_note": "X(T) = (cos theta, sin theta) with theta ~ N(a T, sigma^2 T): a wrapped-normal law on the circle, none of the implemented laws (normal, lognormal, noncentral_chi2). Not declared.",
+    "generator": {
+      "drift": [
+        "-a*X[:, 1] - 0.5*sigma**2*X[:, 0]",
+        "a*X[:, 0] - 0.5*sigma**2*X[:, 1]"
+      ],
+      "diffusion_matrix": [
+        [
+          "-sigma*X[:, 1]"
+        ],
+        [
+          "sigma*X[:, 0]"
+        ]
+      ],
+      "note": "Ito generator (Stratonovich correction -0.5*sigma^2*X already folded into the drift). Check: phi = X1^2 + X2^2 gives L phi = 2X.(aAX - 0.5 sigma^2 X) + sigma^2|AX|^2 = 0, as amplitude conservation requires."
+    },
+    "dynkin_test_functions": [
+      "X[:, 0]",
+      "X[:, 0]*X[:, 1]",
+      "np.tanh(X[:, 1])"
+    ],
+    "constraints": [
+      {
+        "name": "finite",
+        "expr": "np.isfinite(X)",
+        "gate": true
+      },
+      {
+        "name": "amplitude_conservation",
+        "expr": "np.abs(np.sqrt(X[:, 0]**2 + X[:, 1]**2) - 1.0) <= 1e-8",
+        "gate": true,
+        "note": "problem.md: 'The harness checks that the amplitude |X| of the sample you return is conserved on every path at the terminal time.' Guaranteed by the Stratonovich equation (the pathwise solution is a rotation). Euler-Maruyama and Ito Milstein do NOT preserve it discretely; a norm-preserving (Cayley / midpoint / rotation-type) update does, to rounding. |X(0)| = 1 for X(0) = (1, 0). Tolerance 1e-8 is a formulator choice; see the requirements ledger."
+      }
+    ],
+    "invariants": [
+      {
+        "name": "finite",
+        "gate": true
+      },
+      {
+        "name": "support",
+        "gate": false,
+        "lower": -1.0,
+        "upper": 1.0,
+        "note": "each component of a point on the unit circle lies in [-1, 1]"
+      }
+    ],
+    "structural_facts": {},
+    "pathwise_reference_note": "The harness grades against the exact pathwise solution on the supplied increments; the kernel instead bounds the strong error from the CRN ladder (strong_rel_err_max). The closed form must not be transcribed by the solver: problem.md excludes a run with no discretization error."
+  },
+  "implementation_notes": "Kubo oscillator, Stratonovich calculus, one Brownian channel, 2-D state (X, Y) returned in that column order, shape (num_paths, 2). The coefficients are STRATONOVICH: an Ito scheme (EM, Ito Milstein) must use the corrected drift -0.5*sigma^2*X; a Stratonovich scheme (midpoint, Heun, Cayley) uses the stated drift. Graded path by path on the supplied dW (shape (num_paths, Nt), already scaled by sqrt(dt)) at a relative strong error < 1% with dt = 0.04 (Nt = 25), AND amplitude |X| must be conserved on every path -- both are hard requirements. A discretised step-by-step scheme is required: a solver that applies the exact rotation by a*dt + sigma*dW per step carries no discretization error and is EXCLUDED by the harness (it re-solves at dt, dt/2, dt/4 and detects identical terminal states). Plain EM at dt = 0.04 neither conserves |X| nor plausibly meets 1% strong error; a norm-preserving scheme of strong order >= 1 is the natural design space, and its accuracy at dt = 0.04 must still be checked against the 1% bar. Use only numpy and the standard library; seed via np.random.default_rng(seed) for the fallback when dW is None; Nt = max(1, round(T/dt)).",
+  "requirements": [
+    {
+      "id": "R1",
+      "kind": "equation",
+      "quote": "dX1 = -a X2 dt - sigma X2 o dW",
+      "status": "mapped",
+      "spec_path": "equation, verification.generator.drift, verification.generator.diffusion_matrix, verification.moment_ode"
+    },
+    {
+      "id": "R2",
+      "kind": "equation",
+      "quote": "dX2 =  a X1 dt + sigma X1 o dW",
+      "status": "mapped",
+      "spec_path": "equation, verification.generator.drift, verification.generator.diffusion_matrix, verification.moment_ode"
+    },
+    {
+      "id": "R3",
+      "kind": "initial_condition",
+      "quote": "X(0) = (1, 0)",
+      "status": "mapped",
+      "spec_path": "parameters.X_0, parameters.Y_0, initial_condition"
+    },
+    {
+      "id": "R4",
+      "kind": "parameter",
+      "quote": "with a = 1 and sigma = 1",
+      "status": "mapped",
+      "spec_path": "parameters.a, parameters.sigma"
+    },
+    {
+      "id": "R5",
+      "kind": "equation",
+      "quote": "driven by a single Brownian motion W",
+      "status": "mapped",
+      "spec_path": "noise_dimension"
+    },
+    {
+      "id": "R6",
+      "kind": "domain",
+      "quote": "over the time interval [0, 1]",
+      "status": "mapped",
+      "spec_path": "time_interval"
+    },
+    {
+      "id": "R7",
+      "kind": "equation",
+      "quote": "the coefficients above are Stratonovich coefficients, not Ito ones",
+      "status": "mapped",
+      "spec_path": "calculus, ito_conversion, verification.generator.drift, implementation_notes"
+    },
+    {
+      "id": "R8",
+      "kind": "evaluation",
+      "quote": "The harness checks that the amplitude |X| of the sample you return is conserved on every path at the terminal time.",
+      "status": "ambiguous",
+      "spec_path": "verification.constraints",
+      "note": "problem.md states the check but not its tolerance. Encoded as a gated constraint |(|X(T)| - |X(0)|)| <= 1e-8 on every path: tight enough that only a discretely norm-preserving scheme passes (which is what 'conserved' means for a scheme), loose enough to admit rounding accumulated over the dt/4 ladder level. There is no evaluation_thresholds key for a per-path invariant tolerance; verification.constraints is the gate the kernel evaluates."
+    },
+    {
+      "id": "R9",
+      "kind": "evaluation",
+      "quote": "This problem is graded **path by path**, not in distribution.",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.strong_rel_err_max"
+    },
+    {
+      "id": "R10",
+      "kind": "method",
+      "quote": "your job is to advance the state through them with a discretised scheme",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R11",
+      "kind": "evaluation",
+      "quote": "solve_sde(num_paths=2000, dt=0.04, T=1, seed=42)",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.graded_num_paths, evaluation_thresholds.dt, evaluation_thresholds.dt0, evaluation_thresholds.seed, time_interval.T",
+      "note": "evaluation_thresholds.num_paths is 50000 (not the graded 2000) so the moment checks resolve their 10% variance tolerance; graded_num_paths carries the contract's count"
+    },
+    {
+      "id": "R12",
+      "kind": "method",
+      "quote": "Use the `dt` you are given (do not hardcode a different step).",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.dt, implementation_notes"
+    },
+    {
+      "id": "R13",
+      "kind": "method",
+      "quote": "`dW` is always supplied: a numpy array of shape `(2000, 25)` holding the Brownian increments, **already scaled by sqrt(dt)**. Use exactly these",
+      "status": "mapped",
+      "spec_path": "noise_dimension, implementation_notes"
+    },
+    {
+      "id": "R14",
+      "kind": "evaluation",
+      "quote": "`terminal_paths`: 2-D numpy array of shape `(num_paths, 2)` — the 2 state components (X, Y) at time T, in that column order",
+      "status": "mapped",
+      "spec_path": "state_dimension, initial_condition.value, implementation_notes"
+    },
+    {
+      "id": "R15",
+      "kind": "other",
+      "quote": "`empirical_mean`: list of floats, one per component",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R16",
+      "kind": "other",
+      "quote": "`empirical_variance`: list of floats, one per component (use `ddof=1`)",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R17",
+      "kind": "method",
+      "quote": "Seed all randomness with `np.random.default_rng(seed)` (not `np.random.seed`).",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.seed, implementation_notes"
+    },
+    {
+      "id": "R18",
+      "kind": "method",
+      "quote": "Round the step count: `Nt = max(1, round(T / dt))`, then `dt = T / Nt`.",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R19",
+      "kind": "other",
+      "quote": "Keep `solve_sde` importable — no work at module load outside `if __name__ == \"__main__\"`.",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R20",
+      "kind": "other",
+      "quote": "Use the Python standard library and numpy only.",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R21",
+      "kind": "evaluation",
+      "quote": "gates the relative strong error `sqrt(mean((X_num - X_exact)^2)) / sqrt(mean(X_exact^2))` over paths at < 1%",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.strong_rel_err_max",
+      "note": "problem.md does not say whether X is a single component or the state vector; the kernel reports the bound per component and gates the worst, which is at least as strict as the vector norm here (both components have sqrt(E X_i^2) < 1 = sqrt(E|X|^2))."
+    },
+    {
+      "id": "R22",
+      "kind": "method",
+      "quote": "**A discretised scheme is required.**",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R23",
+      "kind": "evaluation",
+      "quote": "a solver carrying no discretization error returns terminal states identical to rounding at all three. Such a run is **excluded** from the comparison rather than failed",
+      "status": "ambiguous",
+      "spec_path": "implementation_notes, verification.expected_strong_order",
+      "note": "There is no evaluation_thresholds key for the harness's exclusion rule. Carried as a solver instruction in implementation_notes; in the kernel an exact-integration solver hits the strong-order roundoff floor (orders_ok unresolved), so it is not rewarded, but it is not excluded either."
+    },
+    {
+      "id": "R24",
+      "kind": "method",
+      "quote": "Advance the state step by step from the increments you are given.",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "id": "H06",
+  "slug": "sde_sis_epidemic_hardened",
+  "arm": "scheme-matched",
+  "suite": "notable-hardened",
+  "ground_truth_kind": "reference",
+  "exact_terminal_law_admissible": false,
+  "exact_terminal_law_reason": "the scheme-matched brief requires a discretised time-stepping scheme and states that sampling an available exact law is not what the problem measures"
+}

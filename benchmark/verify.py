@@ -3257,6 +3257,38 @@ def _fmt(out, problem=None):
         lines.extend(_fmt_work_precision(out))
         lines.append(f"  verified score: {out['verified_score']}/10")
         lines.append(f"  plan          : {out['plan_dir']}")
+    elif "pathwise_rel_err" in out:  # SDE strong error (CRN)
+        # This branch did not exist until 2026-12-03 and every pathwise entry crashed
+        # `verify.py --slug` with a KeyError on "components": the printer fell through
+        # to the moment branch, which a strong-error record has no components for. It
+        # went unnoticed because run.py and oneshot.py read the dict and never call
+        # `_fmt` -- so the only caller that hit it was a person spot-checking one
+        # problem by hand, which is exactly when a crash is least useful.
+        tol = out.get("pathwise_tol_used")
+        lines.append(f"  verdict       : {'PASS' if out.get('passed') else 'FAIL'}")
+        if out.get("error"):
+            lines.append(f"  error         : {out['error']}")
+        if out.get("pathwise_rel_err") is not None:
+            lines.append(f"  strong error  : {out['pathwise_rel_err']:.6g} "
+                         f"(rel, over paths) vs tol {tol:.6g}"
+                         f"  [{out['pathwise_rel_err'] / tol:.2f}x the gate]")
+        if out.get("pathwise_truth"):
+            ref = out.get("pathwise_reference_error")
+            lines.append(f"  truth         : {out['pathwise_truth']}"
+                         + (f", own error {ref:.3g}" if ref else ""))
+        if out.get("pathwise_level"):
+            lv = out["pathwise_level"]
+            lines.append(f"  level         : {lv['num_paths']} paths, dt={lv['dt']:.6g}, "
+                         f"fine grid {lv['Nt_fine']} (aggregate {lv['aggregate']})")
+        lines.extend(_fmt_functionals(out, problem))
+        for d in (out.get("diagnostics") or []):
+            lines.append(f"  [{'GATE' if d['gate'] else 'info'}] {d.get('name', '?')}: "
+                         f"{'ok' if d['passed'] else 'VIOLATED'}")
+        if (out.get("run") or {}).get("solve_s") is not None:
+            lines.append(f"  solve time    : {out['run']['solve_s']:.4g}s")
+        lines.extend(_fmt_work_precision(out))
+        lines.append(f"  verified score: {out['verified_score']}/10")
+        lines.append(f"  plan          : {out.get('plan_dir')}")
     else:  # SDE moments (exact or reference)
         for c in out["components"]:
             lines.append(

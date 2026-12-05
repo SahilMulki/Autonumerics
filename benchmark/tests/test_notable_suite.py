@@ -32,16 +32,20 @@ def test_the_suite_is_the_size_step_six_authored():
     assert len(S.apply_suite_filter(list(P.PROBLEMS), "", suite="main")) == 49
 
 
-def test_the_manifest_counts_six_suites_apart(tmp_path):
+def test_the_manifest_counts_the_suites_apart(tmp_path):
     S.write_manifest(list(P.PROBLEMS), path=str(tmp_path / "m.json"))
     with open(tmp_path / "m.json") as fh:
         manifest = json.load(fh)
     assert manifest["n_by_suite"] == {"main": 49, "no-closed-form": 7, "benchop": 10,
                                       "sciml": 9, "notable": 9,
-                                      "notable-hardened": 10}
-    # 94: the `notable-hardened` suite restated the nine (§19) and authored a tenth
-    # entry of its own (§21); the other five counts are unmoved, which is the point.
-    assert manifest["n_total"] == 94
+                                      "notable-hardened": 10, "win-candidates": 9,
+                                      "win-candidates-2": 2}
+    # 103: the `notable-hardened` suite restated the nine (§19) and authored a tenth
+    # entry of its own (§21), and `win-candidates` (docs/sde-win-candidates.md) added
+    # nine on 2026-12-03. Every earlier count is unmoved, which is the point of
+    # asserting the breakdown rather than only the total -- a new suite must not be
+    # able to change what an existing suite's baselines are quoted against.
+    assert manifest["n_total"] == 105
 
 
 def test_the_gate_constants_problems_mirrors_are_the_verifiers():
@@ -538,7 +542,7 @@ def test_the_report_names_the_fifth_suite():
 
 def test_no_problem_outside_the_new_suite_is_changed_by_any_of_this():
     for p in P.PROBLEMS:
-        if p.get("suite") in ("notable", "notable-hardened"):
+        if p.get("suite") in ("notable", "notable-hardened", "win-candidates"):
             continue
         md = S.contract_footer(p)
         assert "dW_sub" not in md and "time-stepping scheme is required" not in md, p["slug"]

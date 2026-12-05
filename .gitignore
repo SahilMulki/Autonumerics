@@ -49,3 +49,15 @@ workspace/*
 # artifacts at one moment, not a design record, and it goes stale the next time
 # a suite is re-run.
 docs/paper-results-review.md
+
+# Working analysis of which problem shapes the pipeline beats one-shot on, kept
+# local: it is a reading of run artifacts at one moment, not a design record.
+docs/where-the-pipeline-wins.md
+
+# Candidate SDE problems proposed from the win-pattern analysis above, kept local
+# until any of them is authored into benchmark/problems.py.
+docs/sde-win-candidates.md
+
+# Candidate SDE problems, batch 2, proposed after the batch-1 post-mortem; kept
+# local on the same terms as batch 1.
+docs/sde-win-candidates-2.md

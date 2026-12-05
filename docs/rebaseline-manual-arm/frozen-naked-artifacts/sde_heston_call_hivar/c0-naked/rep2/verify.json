@@ -1,0 +1,95 @@
+{
+  "status": "ok",
+  "gt_kind": "exact",
+  "passed": true,
+  "verified_score": 10,
+  "worst_variance_rel_err": 0.0,
+  "worst_mean_rel_err": 0.0,
+  "components": [],
+  "run": {
+    "num_paths": 2000000,
+    "dt": 0.002,
+    "T": 1.0,
+    "seed": 42,
+    "solve_s": 67.725332
+  },
+  "functional_errs": {
+    "price_S75": 0.0004574939526788758,
+    "price_S100": 9.885414498946972e-05,
+    "price_S125": 1.4453875006763847e-05
+  },
+  "functional_abs_errs": {
+    "price_S75": 0.0006061319104380125,
+    "price_S100": 0.0010182144125572279,
+    "price_S125": 0.0004253171716293025
+  },
+  "functional_tol": 0.015,
+  "functional_tol_used": {
+    "price_S75": 0.015,
+    "price_S100": 0.004,
+    "price_S125": 0.002
+  },
+  "worst_functional_rel_err": 0.0004574939526788758,
+  "functional_ok": true,
+  "functional_levels": {
+    "status": "ok",
+    "num_paths_graded": 2000000,
+    "num_paths_coarse": 500000,
+    "dt": 0.002,
+    "band_factor": 3.0,
+    "values": {
+      "price_S75": {
+        "graded": 1.3255021373959228,
+        "coarse": 1.3245667051182854,
+        "delta": 0.0009354322776373714,
+        "band": 0.05962032024684681,
+        "moved": true,
+        "consistent": true
+      },
+      "price_S100": {
+        "graded": 10.301187344049868,
+        "coarse": 10.30036702403723,
+        "delta": 0.0008203200126377652,
+        "band": 0.12360202955564772,
+        "moved": true,
+        "consistent": true
+      },
+      "price_S125": {
+        "graded": 29.425397960687807,
+        "coarse": 29.42544538054188,
+        "delta": 4.7419854073638135e-05,
+        "band": 0.17655493966715663,
+        "moved": true,
+        "consistent": true
+      }
+    },
+    "passed": true,
+    "worst_functional_rel_err": 0.0002485480866694081,
+    "solve_s": 16.891638,
+    "wall_s": 16.99,
+    "level_ignored": false
+  },
+  "work_precision": {
+    "axis": "paths_dt",
+    "path": "sandbox",
+    "points": [
+      {
+        "num_paths": 500000,
+        "dt": 0.002,
+        "rel_err": 0.0002485480866694081,
+        "solve_s": 16.891638,
+        "wall_s": 16.99,
+        "graded": false
+      },
+      {
+        "num_paths": 2000000,
+        "dt": 0.002,
+        "rel_err": 0.0004574939526788758,
+        "solve_s": 67.725332,
+        "wall_s": 67.88,
+        "graded": true
+      }
+    ]
+  },
+  "plan_dir": "workspace_oneshot/opus/sde_heston_call_hivar/c0-naked/rep2"
+}

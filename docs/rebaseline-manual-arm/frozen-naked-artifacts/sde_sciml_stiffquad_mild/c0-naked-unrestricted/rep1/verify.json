@@ -1,0 +1,145 @@
+{
+  "status": "ok",
+  "gt_kind": "pathwise",
+  "passed": true,
+  "verified_score": 10,
+  "pathwise_rel_err": 7.827298430501969e-16,
+  "pathwise_tol_used": 0.015,
+  "pathwise_abs_l2": 7.197880759573223e-17,
+  "pathwise_abs_l2_note": null,
+  "noise_dimension": 1,
+  "run": {
+    "num_paths": 1000,
+    "dt": 0.0001,
+    "T": 0.01,
+    "seed": 42,
+    "solve_s": 0.001107,
+    "crn": {
+      "seed": 42,
+      "Nt_fine": 400,
+      "aggregate": 4,
+      "m": null
+    }
+  },
+  "pathwise_level": {
+    "num_paths": 1000,
+    "dt": 0.0001,
+    "Nt_fine": 400,
+    "aggregate": 4
+  },
+  "pathwise_ladder": {
+    "status": "ok",
+    "levels": [
+      {
+        "dt": 0.0001,
+        "num_paths": 1000
+      },
+      {
+        "dt": 5e-05,
+        "num_paths": 1000
+      },
+      {
+        "dt": 2.5e-05,
+        "num_paths": 1000
+      }
+    ],
+    "mean_abs_diff": [
+      4.261001274041831e-17,
+      5.895110788411983e-17
+    ],
+    "rel_to_scale": [
+      4.882375902931901e-16,
+      6.754784851578991e-16
+    ],
+    "terminal_std_across_paths": 0.09781076665962075,
+    "roundoff_rel": 1e-12,
+    "degenerate": true,
+    "solve_s": [
+      0.002431,
+      0.004329
+    ],
+    "reason": "pathwise_exact"
+  },
+  "work_precision": {
+    "axis": "paths_dt",
+    "path": "sandbox",
+    "points": [
+      {
+        "num_paths": 1000,
+        "dt": 0.0004,
+        "rel_err": 7.63313404579162e-16,
+        "solve_s": 0.000425,
+        "wall_s": 0.1,
+        "graded": false,
+        "steps": 25,
+        "paths": 1000,
+        "stages": 1,
+        "stages_source": "default",
+        "scheme_family": null,
+        "evals": 25000,
+        "abs_l2": 6.903280554511405e-17
+      },
+      {
+        "num_paths": 1000,
+        "dt": 0.0002,
+        "rel_err": 7.573962044796375e-16,
+        "solve_s": 0.00072,
+        "wall_s": 0.11,
+        "graded": false,
+        "steps": 50,
+        "paths": 1000,
+        "stages": 1,
+        "stages_source": "default",
+        "scheme_family": null,
+        "evals": 50000,
+        "abs_l2": 7.064528327418794e-17
+      },
+      {
+        "num_paths": 1000,
+        "dt": 0.0001,
+        "rel_err": 7.827298430501969e-16,
+        "solve_s": 0.001107,
+        "wall_s": 0.13,
+        "graded": true,
+        "steps": 100,
+        "paths": 1000,
+        "stages": 1,
+        "stages_source": "default",
+        "scheme_family": null,
+        "evals": 100000,
+        "abs_l2": 7.197880759573223e-17
+      },
+      {
+        "num_paths": 1000,
+        "dt": 5e-05,
+        "rel_err": 8.740306671257051e-16,
+        "solve_s": 0.002277,
+        "wall_s": 0.11,
+        "graded": false,
+        "steps": 200,
+        "paths": 1000,
+        "stages": 1,
+        "stages_source": "default",
+        "scheme_family": null,
+        "evals": 200000,
+        "abs_l2": 7.374733789788987e-17
+      },
+      {
+        "num_paths": 1000,
+        "dt": 2.5e-05,
+        "rel_err": 9.578962038584527e-16,
+        "solve_s": 0.004832,
+        "wall_s": 0.11,
+        "graded": false,
+        "steps": 400,
+        "paths": 1000,
+        "stages": 1,
+        "stages_source": "default",
+        "scheme_family": null,
+        "evals": 400000,
+        "abs_l2": 7.774816661132798e-17
+      }
+    ]
+  },
+  "plan_dir": "workspace_oneshot/opus/sde_sciml_stiffquad_mild/c0-naked-unrestricted/rep1"
+}

@@ -295,9 +295,11 @@ def test_h2_records_the_absence_of_the_check_inline(tmp_path):
 
 def test_h3_noise_dimension_defaults_to_the_state_dimension():
     # ~~every SDE problem~~ -- N02 and N07 (plan-notable-sde.md) are the first entries
-    # with fewer noise channels than states, and declare it.
+    # with fewer noise channels than states, and declare it. `win-candidates` added two
+    # more on 2026-12-03 and declares both: W02 is 4 states on 2 channels and W15 is 2
+    # on 1, so that suite joins the exemption on the same terms.
     for p in P.sde_problems():
-        if p.get("suite") in ("notable", "notable-hardened"):
+        if p.get("suite") in ("notable", "notable-hardened", "win-candidates"):
             continue
         assert V.sde_noise_dimension(p) == p["state_dimension"], p["slug"]
     assert V.sde_noise_dimension(TWO_CHANNEL) == 2
@@ -455,7 +457,8 @@ def test_no_problem_outside_the_new_suite_is_changed_by_any_of_this():
     problem does not read as a regression in this route.
     """
     for prob in P.PROBLEMS:
-        if prob.get("suite") in ("sciml", "notable", "notable-hardened"):
+        if prob.get("suite") in ("sciml", "notable", "notable-hardened",
+                                 "win-candidates"):
             continue
         md = S.contract_footer(prob)
         entry = S.manifest_entry(prob)
@@ -482,12 +485,16 @@ def test_the_pathwise_route_is_opt_in():
     # opted in on the same terms; N01 is the first entry graded against a pathwise
     # *reference* rather than a formula (H-N1).
     assert on_route == [p["slug"] for p in P.sciml_problems() + P.notable_problems()
-                        + P.notable_hardened_problems()
+                        + P.notable_hardened_problems() + P.win_candidates_problems()
                         if p.get("ground_truth_kind") == "pathwise"]
-    # 12 since `notable-hardened` restated H01 and H02 on the same route (§19).
-    assert len(on_route) == 12
+    # 12 since `notable-hardened` restated H01 and H02 on the same route (§19); 16
+    # since `win-candidates` authored four more on 2026-12-03, none of which supplies
+    # sub-increments -- which is the point of that suite's W02 (see §22 of
+    # docs/sde-win-candidates.md) rather than an oversight.
+    assert len(on_route) == 16
     for prob in P.sde_problems():
-        if prob.get("suite") in ("sciml", "notable", "notable-hardened"):
+        if prob.get("suite") in ("sciml", "notable", "notable-hardened",
+                                 "win-candidates"):
             continue
         assert V.sde_noise_dimension(prob) == prob["state_dimension"], prob["slug"]
         assert prob.get("noise_dimension") is None, prob["slug"]

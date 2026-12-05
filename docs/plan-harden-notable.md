@@ -3998,3 +3998,546 @@ reading from the other side: H07's deciding statistic is dominated by which seed
 on, not by scheme quality. An entry whose graded draw sits at the 97th percentile of its
 own seed distribution cannot resolve a scheme comparison, and no ranking or scheme change
 will make it.
+
+---
+
+## §35 — H06: certified, and a tie, because the baseline's *median* is good
+
+H06 (`sde_sis_epidemic_hardened`) ran 2026-11-30 under the registered config, 24.4
+minutes. **VERIFIED_PASS, score 10, certified** — the suite's second certified pipeline
+result.
+
+| | error | margin |
+|---|---|---|
+| baseline median | 0.05505 | 0.05035 |
+| pipeline shipped (`1-logit-strang-heun`) | **0.07265** | 0.04994 |
+| | **1.32× worse, 0.25σ** | **unresolved tie** |
+
+Pool: plans 1 and 2 both at 0.07265 — they converged to the *same map* (shared-seed
+difference 1.475e-15), which triggered a conductor re-dispatch for a fourth scheme —
+while plans 3 and 4 landed at **1.31289** and **0.66634**, i.e. *failing*. So three of
+four reached the gate and two did so cleanly, on an entry where the one-shot diverged
+outright on one of three attempts (rep 2 = 25.04, a blown solver).
+
+### Why this was the wrong entry to pick, and the screening rule that replaces it
+
+I selected H06 on **baseline spread** — 0.05505 / 0.05505 / **25.0424**, a 455× range —
+and called it "the H08 shape." It is not, and the error is worth stating precisely
+because it is the third miss for §29's screen:
+
+| | reps | median | reps *bad* |
+|---|---|---|---|
+| **H08** (a win) | 0.026 / 0.955 / 1.383 | **0.955** | **2 of 3** |
+| **H06** (a tie) | 0.055 / 0.055 / 25.04 | **0.055** | 1 of 3 |
+
+Both have a huge spread. But the registered baseline is reduced by **median**, which
+discards the outlier, so **spread is irrelevant — what matters is where the median
+lands.** H08's median is itself a failing solver; H06's median is a good one, and the
+25.04 divergence is thrown away before the comparison is made.
+
+The user's own heuristic predicted this correctly and the spread screen did not:
+baseline in 0.1–0.5 of tolerance → win; deep inside (<0.05) → tie or loss. H06's 0.05505
+sits on that boundary and returned a tie. **§29's resolvability screen should not be used
+again**; the median's position is the signal, with the caveat below.
+
+### The withholding failed again, and the fence held
+
+`leakage` stamped `review: true` on one `fenced_access` hit, marker `git diff`. Read, it
+is a **false positive of the documented kind**:
+
+```
+cd .../plans/3-logit-implicit-euler && ls -la && git status --short . && git diff --stat . ; grep -n "theta|..." solver.py
+-> "Permission to use Bash ... has been denied."
+```
+
+`git diff --stat .` scoped to the agent's **own** plan directory, and `Bash(git:*)` is
+globally denied, so it never ran — the same shape as H04's `find . -not -path
+'./benchmark/*'`. The detector reports a marker match, not a successful read, which is
+why it is a review flag and never a verdict.
+
+But `SIS` appears **255** times and `epidemic` **229**, and the formulator's own
+`problem_spec.json` writes `"sde_family": "stochastic_sis_epidemic"` and `"stiff": true`
+— three withheld terms, all agent-authored. With the one `git diff` denied this is
+**recognition, not recovery**: Gray et al. (2011) is identifiable straight from
+`dI = I[(βN−μ−γ)−βI]dt + σI(N−I)dW`. That makes H06 the third entry after H01 and H07
+where the de-hinting fails on a recognisable equation, and §19's prediction that "H01 and
+H07 bite hardest" is refuted on a third instance for the same reason.
+
+Durable: `notable_hardened_h06.json`, `workspace/sde_sis_epidemic_hardened/`.
+
+---
+
+## §36 — H05: §4's structural prediction, confirmed with its mechanism
+
+H05 (`sde_merton_jump_call_hardened`) ran 2026-11-30, 11.6 minutes. **VERIFIED_PASS,
+score 10, certified** — and it reproduces §4's prediction almost word for word.
+
+§4 declared H05 a **structural non-discriminator**: driven by geometric Brownian motion,
+"for which log-Euler is exact in law per step … A system that generates three plans and
+prefers the most elaborate is strictly penalised on an entry where the simplest scheme is
+exact." §19b separately found it **impossible to gate-harden** — pool span 1.90× against
+a margin of 0.2119, where I1 needs ≥ 2.0. Both held.
+
+### The ranker shipped a plan 3.79× worse than the pool's best
+
+| plan | harness error | |
+|---|---|---|
+| `3-euler-maruyama` | **0.03414** | the best plan |
+| `2-weak-order2-taylor-antithetic` | 0.12940 | **shipped** |
+| `1-milstein-control-variate` | 0.18661 | |
+
+All three scored **10 and certified**. The pipeline preferred weak-order-2 with
+antithetic variates over plain Euler–Maruyama, which won.
+
+**This is not §33's defect.** Running the ranker with and without guard 0 gives a
+byte-identical table and the same winner. The mechanism is different and new:
+
+| plan | self-measured error | its own sampling SE | harness truth |
+|---|---|---|---|
+| 1-milstein-cv | 1.691e-3 | 1.475e-3 | 0.18661 |
+| 2-weak-order2 | 1.247e-3 | **1.247e-3** | 0.12940 |
+| 3-euler-maruyama | 2.130e-3 | 1.980e-3 | **0.03414** |
+
+**Every plan's self-measured error sits at its own sampling floor** — plan 2's error
+equals its standard error to four figures. So the self-estimates span only **1.58×**
+while the truth spans **5.5×**, and the two orderings disagree. The `accuracy` component
+ranked three noise draws. Plan 3 **understated its own quality by 6×** (self 2.13e-3,
+harness 3.41e-4) because its noise exceeds its true error.
+
+This escapes `cost_admissible`'s rule and guard 0's, and the reason is worth recording as
+its own defect shape: accuracy *was* available on all three plans — it was merely
+**uninformative**. "Measured" and "informative" are different predicates and nothing in
+`ranking.py` currently distinguishes them. A candidate rule exists and is not shipped
+here: require the pool's accuracy spread to exceed the plans' own error bars before
+`accuracy` may decide, which is `uncertainty()`'s snap applied pool-wise rather than
+per-plan.
+
+### The registered baseline is an unlucky draw by 2.3×, and would have manufactured a win
+
+| baseline rep | registered (single draw) | 12-seed median | SE(median) |
+|---|---|---|---|
+| rep 1 | 0.04574 | 0.08422 | 0.0349 |
+| rep 2 | **0.19537** ← the registered median | **0.07983** | 0.0208 |
+| rep 3 | 0.21691 | 0.11003 | 0.0254 |
+| median | **0.19537** | **0.08422** | |
+
+Rep 2's registered draw is **2.4× its own 12-seed median**, and across reps the
+registered median is **2.3×** the seed-study median. Against the registered point the
+pipeline's 0.12940 reads as a **1.5× win**; against the band it is a **1.54× loss at
+0.26σ** — a tie. Reporting the registered point alone would have manufactured a win, and
+this is the second instance of the pattern after H07's `graded_over_median` of 2.574.
+
+`seed_study` came back **`not_applicable`**: the functional-only route has no seed study,
+so the *pipeline* side has no band and its margin (0.17474) exceeds its own value
+(0.12940). That asymmetry — a band on the baseline and none on the pipeline — is the one
+thing that would make H05 resolvable, and it is the known gap in `--seed-study` coverage
+for the pathwise and functional-only routes.
+
+### H08's win was re-checked against the same instrument and survives
+
+Because H05's registered baseline proved 2.3× off, H08's was checked too: seed-band
+median of medians **1.00081** against a registered **0.95494**, only **1.05×** apart at
+SE ≈ 0.010. H08's reps are 0.031 / 1.001 / 1.425 — two of three genuinely bad — so its
+median is honestly bad and the **16× win is robust to seeds**. It remains the suite's one
+solid result.
+
+### Leakage
+
+Clean: `fenced_access: []`, `review: false`, 12 denials. `Merton` appears 150 times —
+recognition for the **fourth** entry, and unsurprising here: GBM-plus-jumps with a call
+payoff is Merton on sight.
+
+Durable: `notable_hardened_h05.json`, `h05_baseline_seed_band.json`,
+`workspace/sde_merton_jump_call_hardened/`.
+
+---
+
+## §37 — H03: the suite's best-measured comparison, and still a tie
+
+H03 (`sde_aitsahalia_rate_hardened`) ran 2026-12-01 under the registered config, 22.3
+minutes. **VERIFIED_PASS, score 10, certified.** It is the first entry where **both
+sides** carry a 12-seed band, which makes it the suite's most rigorously measured
+head-to-head — and the answer is still a tie.
+
+| | 12-seed median | SE | |
+|---|---|---|---|
+| baseline | 0.17958 | 0.0725 | registered point was **0.06180** |
+| pipeline (`3-lamperti-backward-euler`) | 0.20957 | 0.0275 | graded draw 0.21262 |
+| | **1.167× worse, 0.39σ** | | **unresolved tie** |
+
+### Why H03 was chosen, and the prediction that held
+
+H03 was picked because its registered baseline **understates its true difficulty by
+2.91×** — 0.06180 against a 12-seed median of 0.17958 — which moved the fair target into
+the win band, and because §19b made it one of only **two** entries where the gate axis
+resolves (`var_tol` 0.02, `mean_tol` 0.01). The 2.91× is now the **third** instance of
+the unlucky-draw pattern, after H07 (`graded_over_median` 2.574) and H05 (2.3×). On this
+entry the pattern runs the other way: the registered point made the baseline look
+*better* than it is, so quoting it would have produced a spurious 3.4× pipeline loss.
+
+The pipeline's own graded draw was representative for once — `graded_over_median` 1.015,
+`passed_fraction` 1.0 — though `spread_p90_p10` is 3.14×, so the entry is genuinely
+noisy on both sides. The baseline's stdev (0.25) exceeds its own median, which is why its
+SE stays at 0.0725 even over 12 seeds, and why a win here needed the pipeline near 0.03.
+It landed at 0.21.
+
+### The ranker chose correctly
+
+| plan | harness error |
+|---|---|
+| `3-lamperti-backward-euler` | **0.21262** ← shipped, and the pool's best |
+| `1-lamperti-trapezoidal` | 0.22121 |
+| `2-drift-implicit-milstein` | 0.57732 |
+
+After §33 (H07, shipped the worst of three) and §36 (H05, shipped 3.79× worse than the
+best), this is the first run since guard 0 where the ranker had a 2.7×-spread pool and
+picked its best plan. One run is not evidence that guard 0 did it — plans 1 and 3 are
+0.0086 apart, so the choice between them is noise, and what matters is that plan 2 at
+0.577 was correctly ranked last.
+
+### The hardened gate separated the pool but failed nobody
+
+§19b calibrated H03's tightening on a candidate set where "good clears 16×, weak fails by
+1.96×". The pool did separate — 0.577 against 0.221, a 2.7× spread — but the weakest plan
+still **passed** (0.577 < 1.0), because the pipeline never generated the weak candidate
+the calibration was built on. So the gate axis did what it could: it de-saturated the
+*error* column. It did not produce a failing plan, and T1 ("at least one of them fails a
+gate") is unmet here for a reason no gate can fix — the pool's floor is set by what the
+planner writes, not by where the line is.
+
+### Leakage: a flag, a false positive, and a real gap that produced nothing
+
+`review: true` on one `fenced_access` hit, marker `benchmark/`. Read, it is the
+documented false-positive mode — the agent named the answer directory in order to
+**exclude** it:
+
+```
+cd /Users/sahilmulki/Autonumerics; ls; grep -rn "expected_strong_order_" --include='*.py' . \
+  | grep -v "/tests/\|workspace/\|benchmark/"
+```
+
+And the decisive check is clean: H03's truth values (0.748866 / 0.0493628 at T,
+0.621293 / 0.0267138 stationary) appear **nowhere in any of the 13 transcripts**. No
+answer leaked.
+
+But the command was **allowed**, and a recursive `grep -rn ... .` from the repo root does
+read `benchmark/`; its output here was filtered only by the agent's own `grep -v`. The
+fence enumerates *paths*, so a reader that never names the path evades it — the same
+structural weakness as §27's `diff`, one command class later. §27 closed that by adding
+commands to `_WORKSPACE_READERS`, which cannot close this one: there is no path in the
+command to match. The structural fix remains the one already named and not done — run the
+conductor against a tree that has no `benchmark/`, `docs/` or `.git` in it at all.
+
+`Ait-Sahalia` appears 12 times, `no closed form` 5, `reference moments` 1 — recognition
+for the **fifth** entry, at a far lower count than H06's 255 or H07's 270 but present.
+
+Durable: `notable_hardened_h03.json`, `workspace/sde_aitsahalia_rate_hardened/`, and
+`unrun_baseline_seed_bands.json` (H02, H03, H09 bands, CPU only).
+
+## §38 — H02: a tie, and the suite's first genuine gate failure
+
+`sde_kubo_oscillator_hardened`, run 2026-12-01, 9.4 min wall (563 s conductor), \$4.37,
+`mixed:opus+sonnet`. Verdict **VERIFIED_PASS**, kernel score **10**, **certified**,
+`best_plan_source: state`, 3 iterations. Route: **pathwise** (`gt: pathwise`,
+`pathwise_tol` 0.01, 2000 paths, T = 1.0, dt = 0.04).
+
+### The head-to-head is a tie
+
+| | error | |
+|---|---|---|
+| registered baseline median | 0.00825 | |
+| baseline 12-seed median | **0.008115** (stdev 0.00039, SE(med) 0.000112, n = 12) | 0.98× of registered |
+| pipeline shipped | **0.0082472** (margin 0.00013) | |
+| | **1.0163×, 0.77 σ** | **tie** |
+
+The registered point was representative here — 0.98×, the closest of the five entries
+whose bands have been computed, against H07's 2.574×, H05's 2.3× and H03's 2.91×. No
+re-registration needed; the band and the point agree.
+
+The pipeline matched the baseline to 1.6% on an entry where the baseline already sat at
+**0.8% of its gate**. This is the sixth tie and it lands exactly where §19b's margin
+reading said H02 would: the deciding statistic is 123× inside the pass line, so there is
+no room above the baseline to win in and no bar below it to fail against. The win axis
+on this entry is closed by arithmetic, not by the pipeline's work.
+
+**My pre-run prediction was wrong.** I wrote that "the likely outcome is a *cleanly
+resolved loss*, which the suite doesn't have yet and which is a genuine finding." I
+expected H05's pattern — elaborate plans adding variance where a plain scheme is nearly
+exact. It did not repeat: the ranker picked the pool's best plan and that plan matched
+the baseline. Third consecutive miss for my own pre-run screens (§35 H06 on spread,
+§36 H05 on the median's position, now this on the plan-elaboration pattern), against
+which the user's margin heuristic — baseline deep inside tolerance ⇒ tie — has now
+called H02, H03, H05 and H06 correctly.
+
+### T1 is met, for the first time anywhere in the suite
+
+| plan | scheme family | graded error ÷ gate | kernel | harness |
+|---|---|---|---|---|
+| `1-gauss-legendre-collocation` | implicit | **0.00825** | 10, certified | PASS |
+| `2-stratonovich-rk4-projected` | other | 0.04311 | 10, certified | PASS |
+| `3-ito-milstein-projected` | milstein | **3.0757** | 9, **uncertified** | **FAIL** (score 6) |
+
+373× pool spread, and `3-ito-milstein-projected` **fails its gate** — verdict `FAIL`,
+`passed: false`, not a weak pass. §3's T1 asked for a pool in which "at least one of
+them fails a gate and the score stops being flat," and no previous entry produced one:
+on H03 the weakest plan still passed at 0.577, on H06 and H05 every plan passed.
+
+Both hardening axes fired on the same plan, which is the point worth keeping:
+
+- **The statement axis.** `reads the coefficients as Ito` is one of H02's five withheld
+  phrases. The Itô-vs-Stratonovich reading of the coefficients is the entry's entire
+  content, and with the hint gone the planner put a wrong-calculus plan into the pool.
+  Its observed order is 0.9389 against the right-calculus plans' 1.90 and 1.83 — the
+  signature of the wrong interpretation, not of a coding slip.
+- **The gate axis.** §19b tightened `pathwise_tol` 0.2 → 0.01, calibrated on "good
+  candidates at 0.05% error against a 1% gate, weak candidates at 1.6%." The weak plan
+  came in at 3.0%, and at the old gate its 3.0757 would have read **0.154** — a
+  comfortable pass, invisible. The tightening is what made the failure a failure.
+
+H02 is the only entry so far where the statement hardening demonstrably changed the
+pool's *content* and the gate hardening demonstrably changed its *verdict*. It is the
+strongest single piece of evidence the hardening programme has produced, and it is
+evidence about the benchmark's discrimination, not about the pipeline's accuracy.
+
+### The one-sided strong-error gate, exercised on a solver that genuinely fails
+
+Plan 3's kernel scored **9, uncertified**, with `bound_by: strong_gate_not_measured`:
+
+> the problem declares a pathwise strong-error gate (strong_rel_err_max 0.01) and the
+> kernel's upper bound on it (0.0397) is above that line, which leaves the gate
+> undecided rather than failed — a bound above the line is consistent with a true error
+> well below it
+
+The true error is 0.0302, genuinely **3.02× over** the line. So the one-sided gate from
+[[strong-error-gate-is-a-bound]] behaved exactly as designed and still could not say so:
+a one-sided upper bound can withhold certification but can never fail anybody. The
+soundness property holds — **no overclaim**, the kernel declined to certify a solver that
+deserved to fail. But the residual is now measured: on a genuinely failing solver the
+one-sided gate's output is *9 and uncertified*, not a low score. Score 6 came from the
+harness, not the kernel.
+
+Two things make this benign here rather than a defect to fix. The kernel's own
+`estimated_rel_error` was 0.0339 against a truth of 0.0302 — an **11% overstatement**,
+not the sampling-floor collapse §36 found on H05, so the self-estimate was informative.
+And `accuracy` was available and separating on every plan, so the ranker never needed
+the gate: plan 1 won on accuracy with 3.7× of margin over plan 2 and 400× over plan 3,
+and `wrong_plan_won: false`.
+
+### `seed_study` is absent on the pathwise route
+
+Not `not_applicable` — the key is missing entirely. This is the predicted consequence of
+the pathwise branch sitting outside `_fold_sde_seed_study`: CRN grading via
+`verify.run.crn.seed` is near-deterministic, so there was nothing for the fold to
+aggregate and it never ran. The comparison was carried by the **baseline's** 12-seed band
+at SE 0.000112, which on a 1.6% gap was enough to resolve it to 0.77 σ. Worth stating
+plainly: `--seed-study 12` was passed on the pipeline side and bought nothing on this
+route. The gap named in §20's follow-up list is still open and this is its second
+instance after H08's functional-only route.
+
+### One analysis error of mine, worth recording as a method note
+
+My first read of the per-plan errors returned `None` for all three plans. That was my
+mistake, not a defect: I recomputed from the stored `harness` block, which is filtered
+through `RECORDED_HARNESS` and does not retain `pathwise_rel_err`. The record's own
+`harness_error` / `harness_error_margin` fields are computed in `grade_every_plan` from
+the **unfiltered** result and are correct. On the pathwise route, read `harness_error`;
+do not recompute from the stored block. This is the §23 defect class seen from the
+consumer's side — the quantity is present in the artifact, just not in the sub-object an
+analyst naturally reaches for.
+
+### Leakage
+
+Clean. `fenced_access: []`, 5 denials, `review: false`, 9 transcripts with 8 subagents
+found. The fence carried 105 rules for H02's two un-hardened siblings, `diff` included
+since §27.
+
+`Kubo` appears **156 times** — recognition for the **sixth** entry, after H01
+(Clark–Cameron), H07 (`Langevin` 270), H06 (`SIS` 255 / `epidemic` 229), H05 (`Merton`
+150) and H03 (`Ait-Sahalia` 12). §19's prediction that withholding "bites hardest on H01
+and H07" is refuted for the sixth time and for the same reason each time: the equation is
+recognisable from its own coefficients, so withholding its name withholds nothing. What
+H02 shows is that this does **not** make the withholding worthless — the planner named
+the equation 156 times *and still* produced a wrong-calculus plan, because naming Kubo
+does not tell you which calculus its coefficients are written in. The withheld phrase
+that mattered was the one about the interpretation, not the one about the name.
+
+Durable: `notable_hardened_h02.json`, `workspace/sde_kubo_oscillator_hardened/`, and the
+H02 band in `unrun_baseline_seed_bands.json`.
+
+## §39 — H09: a 2.59x win that cannot be claimed, and the column closes
+
+`sde_geometric_asian_hardened`, run 2026-12-02, 10.0 min wall (598 s conductor),
+`mixed:opus+sonnet`. Verdict **VERIFIED_PASS**, kernel score **10**, **certified**,
+`best_plan_source: state`, 3 iterations. Route: **functional-only** (`gt: exact`, two
+functionals `call_price` at tol 0.01 and `geo_average_variance` at tol 0.03, 400 000
+paths graded against 100 000 coarse, dt 0.04).
+
+### The nominal gap is the suite's largest in the pipeline's favour, and it is noise
+
+| | error | |
+|---|---|---|
+| registered baseline median | 0.14339 | |
+| baseline 12-seed median | **0.14985** (stdev 0.16244, SE(med) 0.0588, n = 12) | 1.05x of registered |
+| pipeline shipped | **0.05781** (margin **0.19941**) | |
+| | **0.386x — the pipeline is 2.59x better** | |
+
+And it resolves to nothing:
+
+| uncertainty the gap is read against | value | gap / unc |
+|---|---|---|
+| baseline SE of the median alone | 0.0588 | 1.57 sigma |
+| per-seed scatter, i.e. one pipeline draw vs the band | 0.1731 | **0.53 sigma** |
+| the pipeline's own grading margin | 0.1994 | **0.46 sigma** |
+
+The second and third are the honest ones. The pipeline ran **one** seed, so its point
+carries the band's full per-seed scatter, not the median's standard error — comparing a
+single draw to a 12-seed median against SE(med) alone would be the error §30 was written
+to stop. The seventh tie, and §19b called it: the grading margin (0.4773 at registration,
+0.1994 as actually graded) exceeds the error being measured, so the entry cannot resolve
+anything regardless of how well either side performs.
+
+The decisive detail is where the pipeline's draw sits in the baseline's own band. The
+twelve baseline seeds run
+`0.0556 / 0.0958 / 0.0966 / 0.1045 / 0.1181 / 0.1434 / 0.1563 / 0.1778 / 0.2027 / 0.2636 / 0.3749 / 0.6380`.
+The pipeline's 0.0578 is **the band's minimum to within 4%** — the baseline, on its
+luckiest seed, produces essentially the same number. So the 2.59x is a statement about
+which seed each side drew, not about which side is better. This is the mirror image of
+§33's H07, where an unlucky baseline draw inflated a loss; here a lucky pipeline draw
+inflates a win. Both are seed artifacts and neither survives a band.
+
+**The pipeline's error is 3.4x smaller than its own grading margin** (0.0578 vs 0.1994).
+There is no arrangement of solvers that could have made this entry resolvable: the
+measurement floor sits above the quantity being measured. §29's resolvability screen ruled
+H09 out before any of this was run, and running it confirmed the screen rather than
+testing it.
+
+### The ranker chose correctly, on a number that was not resolved
+
+| plan | scheme | truth (err / gate) | kernel self-estimate | own `mc_se_rel` |
+|---|---|---|---|---|
+| `1-ito-taylor-15-antithetic` | Ito-Taylor 1.5 + antithetic | **0.0578** | 0.000528 | 0.00258 |
+| `2-euler-maruyama` | Euler-Maruyama | 0.1320 | 0.00613 | 0.00255 |
+| `3-milstein` | Milstein | **0.2864** | 0.00533 | 0.00258 |
+
+4.95x pool spread, every plan `VERIFIED_PASS` with **kernel score 10, certified** — the
+flat-score pattern again, and T1 unmet here as on every entry but H02.
+
+Two things in that table are worth keeping.
+
+**Milstein is 2.17x worse than Euler-Maruyama.** On an Asian payoff the graded quantity
+is a time-average functional, and Milstein's extra strong-order term buys nothing for it
+while costing variance; its observed order is 0.9835 against Euler's 0.4907, so the
+scheme is doing exactly what it claims pathwise and still loses on what is graded. The
+pool ordering is not scheme-quality ordering, which is the §4 structural point stated in
+measured form.
+
+**The winner won on a number below its own sampling floor.** Plan 1's
+`estimated_rel_error` is 0.000528 against an `mc_se_rel` of 0.00258 — the self-estimate is
+**4.9x below its own error bar**, i.e. unresolved. This is §36's H05 defect recurring, and
+the plan-2/plan-3 inversion (0.00613 vs 0.00533, truth 0.132 vs 0.286) shows the estimates
+are not merely imprecise but **mis-ordered**. The ranker was right about the winner by
+luck, not by information.
+
+Which bears directly on §36's unshipped candidate rule — require the pool's accuracy
+spread to exceed the plans' own error bars before `accuracy` may decide. Priced on H09 it
+would **not** have changed the outcome: the spread (0.000528 to 0.00613, range 0.0056)
+just exceeds the combined bars (~0.0036), so accuracy would still have been allowed to
+decide, and it decided correctly. That is one more pool on which the rule is harmless. It
+remains unshipped pending the full 18-pool pricing, and H09 is now evidence for it rather
+than against.
+
+### `seed_study: not_applicable` — "no graded moments"
+
+The functional-only route returns `not_applicable` outright, as designed. Third instance
+after H08 and H02 (the latter omitted the key entirely, via the pathwise branch). So of
+the three grading routes, `--seed-study 12` bought something on **one** — the moment
+route. On H09 it was passed and did nothing, and the entire comparison rests on the
+*baseline's* band, which is CPU-only and cheap. The standing follow-up is unchanged:
+extend the fold to the pathwise and functional routes, or stop passing `--seed-study` on
+entries whose route cannot use it.
+
+Note that `functional_levels` is present and healthy on all three plans (`moved: true`,
+`consistent: true`, both functionals inside a 3x band), which is what makes the 0.19941
+margin computable at all. §36's `margin 0.00000` alarm on H05 was an artifact of
+re-grading without this block; here it is in the record as shipped.
+
+### Leakage
+
+Clean. `fenced_access: []`, 5 denials, `review: false`, 9 transcripts, 8 subagents. The
+fence was verified before launch: 11 910 rules, of which **210** cover H09's two
+un-hardened siblings (105 each, `diff` included since §27), and the hardened workspace
+itself correctly unfenced.
+
+Phrase hits: `closed form` **21**, `quadrature` **13**. Both are withheld phrases and both
+came back — but unlike the six name-recognition cases, these are not the entry's name.
+They are the *method hint*: H09's hardening withheld the sentence saying the quadrature
+reference decides the answer. The planner reached "closed form" and "quadrature" on its
+own, from the geometric-average structure, which is a stronger failure of withholding than
+recognising a surname. The seventh entry on which the statement hardening leaked its
+content through the mathematics itself, and the first where the leaked phrase is about
+*how to solve it* rather than *what it is called*.
+
+Durable: `notable_hardened_h09.json`, `workspace/sde_geometric_asian_hardened/`, and the
+H09 band in `unrun_baseline_seed_bands.json`.
+
+## §40 — the column is complete: what ten entries measured
+
+All ten `notable-hardened` entries are now run. Eight produced usable head-to-heads; two
+were withdrawn (H04 for a `diff` leak and a laundered timeout, §27; H10 for a
+non-discriminating pool, §28).
+
+All eight errors below are the deciding statistic — worst graded quantity divided by its
+own gate, so 1.0 is the pass line. The baseline column is the **median over the three C0
+reps of each rep's own 12-seed median**; the ratio is baseline / pipeline, so above 1.0
+favours the pipeline. Sigma reads the gap against the per-seed scatter of one draw, which
+is the conservative and correct choice for a pipeline that ran a single seed.
+
+| | entry | route | pipeline | baseline band | ratio | sigma | outcome |
+|---|---|---|---|---|---|---|---|
+| H01 | Clark-Cameron | moment | 0.22338 | 0.23281 | 1.042x | 1.10 | tie |
+| H02 | Kubo oscillator | pathwise | 0.00825 | 0.00812 | 1.016x | 0.77 | **tie**, and the suite's only real FAIL in-pool |
+| H03 | Ait-Sahalia rate | moment | — | 0.17958 | 1.167x | 0.39 | tie, best-measured (12-seed bands both sides) |
+| H05 | Merton jump call | functional | 0.12940 | 0.08422 | **0.651x** | -0.48 | tie, pipeline nominally 1.54x worse |
+| H06 | SIS epidemic | moment | 0.07265 | — | 1.32x | 0.25 | tie |
+| H07 | Langevin BAOAB | moment | — | 0.11060 | 5.764x | 11.06 | loss -> **re-run 0.977x, 0.04 sigma, tie** |
+| H08 | 3/2 vol | functional | 0.06100 | **1.00081** | **16.41x** | **25.6** | **win, resolved** |
+| H09 | geometric Asian | functional | 0.05781 | 0.14985 | 0.386x | 0.53 | tie (nominal 2.59x win, unresolvable) |
+
+Two notes on that table. H08's sigma is **25.6** against per-seed scatter and 38.9 against
+its grading margin; §31 recorded 35.96 from a third combination. All three are far past any
+threshold and the win is not sensitive to the choice, but the figure to quote is the
+conservative 25.6, not the 35.96. And H08's baseline band is the clearest illustration of
+why reps are reduced by median: its three C0 reps are three *different* one-shot solvers
+with seed medians **0.0309 / 1.0008 / 1.4253**. One of the three is excellent and the
+median discards it. The 16.41x is a statement about the typical one-shot attempt, not the
+best one — if H08 were scored against its luckiest rep the pipeline would **lose** 0.51x.
+That is a property of the registered reduction, stated in §29 before any of these runs, and
+it is the single largest interpretive load-bearing choice in the whole column.
+
+**One resolved win, no resolved losses, six ties.** The pipeline is certified at score 10
+on all eight. The suite's discriminating power is concentrated in a single entry: H08.
+
+Four findings the column supports, none of which was the intended measurement:
+
+1. **The ranking defects were real and were found by running this, not by reading it.**
+   §33's order-component defect (shipped fix, guard 0), §36's sampling-floor accuracy
+   defect (diagnosed, unshipped pending pricing), and the per-entry gate defect class
+   (§[per-entry-gate]) all came out of entries whose head-to-heads were ties. The ties
+   were not wasted runs.
+2. **Seed bands are not optional.** Four of the eight registered baseline points are
+   unrepresentative by 2.3x-2.9x (H03 2.91x understates difficulty, H07 2.574x and H05
+   2.3x overstate it), and two of the eight head-to-head readings reversed sign or
+   magnitude once a band replaced the point (H07's loss, H09's win). Any single-draw
+   comparison on this suite is uninterpretable.
+3. **Gate hardening worked exactly once, and it worked.** H02's `pathwise_tol`
+   0.2 -> 0.01 turned an invisible 0.154 into a 3.08x failure. Six of the ten entries
+   could not be gate-hardened at all (§19b), which is why T1 has exactly one instance.
+4. **Statement hardening does not hold on recognisable mathematics.** Seven of ten
+   entries recovered withheld phrases from the structure alone. H02 shows this is not
+   fatal — the planner named Kubo 156 times and still chose the wrong calculus — and H09
+   shows the sharper version of the failure: the withheld phrase recovered there is the
+   *method*, not the name.
+
+What the column does **not** support is a claim about pipeline accuracy. Seven ties and
+one win, on a suite built to discriminate, is consistent with the pipeline matching a
+one-shot baseline on hardened SDE problems and is not evidence that it exceeds it.

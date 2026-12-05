@@ -1,0 +1,17 @@
+{
+  "agent_status": "ok",
+  "wall_s": 12.0,
+  "result_text": "```python\nimport numpy as np\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42,\n              dW: np.ndarray | None = None) -> dict:\n    alpha = 5000.0\n    beta = 70.0\n    x0 = 0.5\n\n    rng = np.random.default_rng(seed)\n\n    if dW is None:\n        Nt = max(1, int(round(T / dt)))\n        dt = T / Nt\n        dW = rng.standard_normal((num_paths, Nt)) * np.sqrt(dt)\n    else:\n        dW = np.asarray(dW, dtype=float)\n        if dW.ndim == 1:\n            dW = dW.reshape(1, -1)\n        Nt = dW.shape[1]\n        dt = T / Nt\n\n    n = dW.shape[0]\n\n    # Lamperti transform: Y = artanh(X) satisfies dY = -alpha dt + beta dW exactly.\n    W = np.cumsum(dW, axis=1)                       # W at t_1..t_Nt\n    t = dt * np.arange(1, Nt + 1)\n    Y = np.arctanh(x0) - alpha * t[None, :] + beta * W\n    X = np.tanh(Y)\n\n    terminal = X[:, -1].copy()\n\n    # Saved history at T/25, 2T/25, ..., T\n    n_save = 25\n    save_times = T * np.arange(1, n_save + 1) / n_save\n    W_full = np.concatenate([np.zeros((n, 1)), W], axis=1)  # W at t_0..t_Nt\n    grid = dt * np.arange(0, Nt + 1)\n    path_values = np.empty((n, n_save))\n    for k, ts in enumerate(save_times):\n        pos = ts / dt\n        i = int(round(pos))\n        if abs(pos - i) < 1e-9:\n            i = min(max(i, 0), Nt)\n            Ws = W_full[:, i]\n        else:\n            # Brownian path only known at grid points: linear interpolation\n            i0 = min(int(np.floor(pos)), Nt - 1)\n            w = (ts - grid[i0]) / dt\n            Ws = (1.0 - w) * W_full[:, i0] + w * W_full[:, i0 + 1]\n        path_values[:, k] = np.tanh(np.arctanh(x0) - alpha * ts + beta * Ws)\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": float(np.mean(terminal)),\n        \"empirical_variance\": float(np.var(terminal, ddof=1)) if n > 1 else 0.0,\n        \"path_values\": path_values,\n    }\n\n\nif __name__ == \"__main__\":\n    res = solve_sde(num_paths=1000, dt=1e-06, T=0.0001, seed=42,\n                    dW=np.random.default_rng(0).standard_normal((1000, 100)) * np.sqrt(1e-6))\n    print(res[\"empirical_mean\"], res[\"empirical_variance\"])\n```",
+  "code_text": "",
+  "code_source": "result",
+  "salvage_used": false,
+  "stop_subtype": "success",
+  "denied_tools": [],
+  "cost_usd": 0.09905839999999999,
+  "input_tokens": 36375,
+  "output_tokens": 1345,
+  "num_turns": 1,
+  "limit_hit": false,
+  "stderr_tail": "",
+  "retries_used": 0
+}

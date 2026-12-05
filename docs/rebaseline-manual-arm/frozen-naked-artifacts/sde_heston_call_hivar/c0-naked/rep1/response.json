@@ -1,0 +1,17 @@
+{
+  "agent_status": "ok",
+  "wall_s": 36.7,
+  "result_text": "```python\nimport math\nimport numpy as np\n\n\ndef _erfc(x):\n    # Numerical Recipes erfcc: fractional error < 1.2e-7 everywhere\n    z = np.abs(x)\n    t = 1.0 / (1.0 + 0.5 * z)\n    poly = (-1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 +\n            t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 +\n            t * (-0.82215223 + t * 0.17087277)))))))))\n    ans = t * np.exp(-z * z + poly)\n    return np.where(x >= 0.0, ans, 2.0 - ans)\n\n\ndef _norm_cdf(x):\n    return 0.5 * _erfc(-x / math.sqrt(2.0))\n\n\ndef _bs_call(F, K, v):\n    sv = np.sqrt(np.maximum(v, 1e-300))\n    d1 = (np.log(F / K) + 0.5 * v) / sv\n    d2 = d1 - sv\n    return F * _norm_cdf(d1) - K * _norm_cdf(d2)\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    rng = np.random.default_rng(seed)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n\n    kappa, eta, sigma, rho, V0 = 2.58, 0.043, 1.0, -0.36, 0.164\n    K = 100.0\n    n = int(num_paths)\n\n    # Exact transition of the CIR variance (noncentral chi-square)\n    ekd = math.exp(-kappa * dt)\n    c = sigma * sigma * (1.0 - ekd) / (4.0 * kappa)\n    df = 4.0 * kappa * eta / (sigma * sigma)\n\n    V = np.full(n, V0, dtype=np.float64)\n    I = np.zeros(n, dtype=np.float64)\n    for _ in range(Nt):\n        lam = V * (ekd / c)\n        Vn = c * rng.noncentral_chisquare(df, lam)\n        I += 0.5 * (V + Vn) * dt\n        V = Vn\n\n    # int sqrt(V) dW2 recovered from the variance dynamics\n    W2int = (V - V0 - kappa * eta * T + kappa * I) / sigma\n    lnxi = -0.5 * rho * rho * I + rho * W2int\n    xi = np.exp(lnxi)\n    v = (1.0 - rho * rho) * I\n\n    functionals = {}\n    for S0, name in ((75.0, \"price_S75\"), (100.0, \"price_S100\"), (125.0, \"price_S125\")):\n        F = S0 * xi\n        Y = _bs_call(F, K, v)\n        X = F - S0  # known mean zero (martingale)\n        Xc = X - X.mean()\n        varX = float(np.dot(Xc, Xc))\n        beta = float(np.dot(Xc, Y - Y.mean())) / varX if varX > 0 else 0.0\n        functionals[name] = float(Y.mean() - beta * X.mean())\n\n    # Terminal states for S0 = 100: sample from the conditional lognormal\n    Z = rng.standard_normal(n)\n    S_T = 100.0 * xi * np.exp(-0.5 * v + np.sqrt(np.maximum(v, 0.0)) * Z)\n\n    terminal = np.column_stack((S_T, V))\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": [float(terminal[:, 0].mean()), float(terminal[:, 1].mean())],\n        \"empirical_variance\": [float(terminal[:, 0].var(ddof=1)),\n                               float(terminal[:, 1].var(ddof=1))],\n        \"functionals\": functionals,\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(num_paths=200000, dt=0.002, T=1, seed=42)\n    print(out[\"functionals\"], out[\"empirical_mean\"])\n```",
+  "code_text": "",
+  "code_source": "result",
+  "salvage_used": false,
+  "stop_subtype": "success",
+  "denied_tools": [],
+  "cost_usd": 0.18121179999999998,
+  "input_tokens": 35782,
+  "output_tokens": 3957,
+  "num_turns": 1,
+  "limit_hit": false,
+  "stderr_tail": "",
+  "retries_used": 0
+}

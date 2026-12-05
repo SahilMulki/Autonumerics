@@ -404,7 +404,8 @@ def test_no_problem_outside_the_anchored_suite_is_changed_by_any_of_this():
         # ~~`== "benchop"`~~ -- `sciml` joined in step 6 and its weak entry carries a
         # `functional_truth` too, so it opts into the second call on the same terms.
         if prob["type"] != "sde" or prob.get("suite") in (
-                "benchop", "sciml", "notable", "notable-hardened"):
+                "benchop", "sciml", "notable", "notable-hardened",
+                "win-candidates", "win-candidates-2"):
             continue
         md = S.contract_footer(prob)
         assert "called **once**" in md, prob["slug"]
@@ -432,10 +433,16 @@ def test_the_sde_problems_that_carry_a_functional_are_exactly_the_anchored_suite
     # off-diagonal of its diffusion matrix is invisible to every per-component moment
     # gate and visible only here.
     assert sde and all(p.get("suite") in ("benchop", "sciml", "notable",
+                                          "win-candidates", "win-candidates-2",
                                           "notable-hardened") for p in sde)
     # +4 again for the `notable-hardened` restatements, which carry their
-    # originals' functionals unchanged (§19).
-    assert len(sde) == len(P.benchop_problems()) + 1 + 4 + 4
+    # originals' functionals unchanged (§19); +5 for the `win-candidates` entries
+    # graded on an exact functional rather than on moments (W08, W09, W10, W15, W16).
+    # ...and +1 for `win-candidates-2`'s C2, whose terminal law is exactly
+    # lognormal and so samplable in one draw: the time-average functional is the gate
+    # that cannot be answered without building a path at all
+    # (docs/sde-win-candidates-2.md SS19).
+    assert len(sde) == len(P.benchop_problems()) + 1 + 4 + 4 + 5 + 1
     assert [p["slug"] for p in sde if p.get("suite") == "sciml"] == \
         ["sde_sciml_weak_noncommutative"]
     assert [p["slug"] for p in sde if p.get("suite") == "notable"] == \

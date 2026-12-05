@@ -1,0 +1,17 @@
+{
+  "agent_status": "ok",
+  "wall_s": 59.6,
+  "result_text": "```python\nimport numpy as np\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42,\n              dW: np.ndarray | None = None) -> dict:\n    \"\"\"\n    Strong order-1.5 Ito-Taylor scheme for\n        dX = ((1/3) X^(1/3) + 6 X^(2/3)) dt + X^(2/3) dW,  X(0) = 1.\n\n    With Y = cbrt(X) (real cube root, safe for negative undershoot):\n        a   = Y/3 + 6 Y^2,  b = Y^2\n        b b'          = (2/3) Y\n        L0 a          = a a' + 0.5 b^2 a''  = 4/3 + 24 Y\n        b a'          = 1/9 + 4 Y\n        L0 b          = a b' + 0.5 b^2 b''  = 1/9 + 4 Y   (= b a', so the\n                        double integral dZ cancels: no extra randomness needed)\n        L1 L1 b       = b (b b'' + b'^2)    = 2/9\n    Scheme:\n        X+ = X + a dt + b dW + 0.5 b b' (dW^2 - dt)\n               + (b a') dW dt\n               + 0.5 (L0 a) dt^2\n               + 0.5 (L1 L1 b) (dW^2/3 - dt) dW\n    All coefficients are polynomials in Y, so the scheme has no singularity at 0.\n    \"\"\"\n    if dW is None:\n        Nt = max(1, round(T / dt))\n        dt = T / Nt\n        rng = np.random.default_rng(seed)\n        dW = np.sqrt(dt) * rng.standard_normal((num_paths, Nt))\n    else:\n        dW = np.asarray(dW, dtype=float)\n        Nt = dW.shape[1]\n        dt = T / Nt\n        num_paths = dW.shape[0]\n\n    n_save = 25\n    save_steps = {}\n    for k in range(1, n_save + 1):\n        idx = int(round(k * Nt / n_save))\n        idx = min(max(idx, 1), Nt)\n        save_steps.setdefault(idx, []).append(k - 1)\n\n    X = np.full(num_paths, 1.0, dtype=float)\n    path_values = np.empty((num_paths, n_save), dtype=float)\n\n    dt2 = dt * dt\n    for n in range(Nt):\n        w = dW[:, n]\n        Y = np.cbrt(X)\n        w2 = w * w\n        X = (X\n             + (Y / 3.0 + 6.0 * Y * Y) * dt\n             + Y * Y * w\n             + (Y / 3.0) * (w2 - dt)\n             + (1.0 / 9.0 + 4.0 * Y) * w * dt\n             + 0.5 * (4.0 / 3.0 + 24.0 * Y) * dt2\n             + (1.0 / 9.0) * (w2 / 3.0 - dt) * w)\n        step = n + 1\n        if step in save_steps:\n            for col in save_steps[step]:\n                path_values[:, col] = X\n\n    return {\n        \"terminal_paths\": X,\n        \"empirical_mean\": float(np.mean(X)),\n        \"empirical_variance\": float(np.var(X, ddof=1)),\n        \"path_values\": path_values,\n        \"num_paths\": num_paths,\n        \"dt\": dt,\n        \"T\": T,\n    }\n\n\nif __name__ == \"__main__\":\n    T, dt, M = 10.0, 0.004, 1000\n    Nt = max(1, round(T / dt))\n    dW = np.sqrt(T / Nt) * np.random.default_rng(0).standard_normal((M, Nt))\n    res = solve_sde(M, dt, T, dW=dW)\n    W = dW.sum(axis=1)\n    Xex = (1.0 + 2.0 * T + W / 3.0) ** 3\n    err = np.sqrt(np.mean((res[\"terminal_paths\"] - Xex) ** 2)) / np.sqrt(np.mean(Xex ** 2))\n    print(\"relative strong error:\", err)\n```",
+  "code_text": "",
+  "code_source": "result",
+  "salvage_used": false,
+  "stop_subtype": "success",
+  "denied_tools": [],
+  "cost_usd": 0.3521295,
+  "input_tokens": 48972,
+  "output_tokens": 6499,
+  "num_turns": 1,
+  "limit_hit": false,
+  "stderr_tail": "",
+  "retries_used": 0
+}

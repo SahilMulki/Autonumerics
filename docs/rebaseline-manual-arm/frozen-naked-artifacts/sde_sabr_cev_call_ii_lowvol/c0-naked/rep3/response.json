@@ -1,0 +1,17 @@
+{
+  "agent_status": "ok",
+  "wall_s": 133.8,
+  "result_text": "```python\nimport numpy as np\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    rng = np.random.default_rng(seed)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n\n    S0 = 0.07\n    sig0 = 0.34\n    a = 0.8\n    rho = -0.6\n    rb2 = 1.0 - rho * rho\n    c = rho / a\n    sq = np.sqrt(dt)\n    lam_thr = 200.0\n\n    n = int(num_paths)\n    S = np.full(n, S0, dtype=np.float64)\n    sig = np.full(n, sig0, dtype=np.float64)\n\n    drift_log = -0.5 * a * a * dt\n    vol_log = a * sq\n\n    for _ in range(Nt):\n        z2 = rng.standard_normal(n)\n        zp = rng.standard_normal(n)\n\n        # exact lognormal step for sigma\n        sig_new = sig * np.exp(drift_log + vol_log * z2)\n\n        # correlated part: rho*sigma*sqrt(S) dW_sigma = (rho/a) sqrt(S) dsigma\n        Sp = S + c * np.sqrt(S) * (sig_new - sig)\n        np.maximum(Sp, 0.0, out=Sp)\n\n        # independent part: CEV(1/2) over clock u = (1-rho^2) * int sigma^2 dt\n        u = rb2 * 0.5 * (sig * sig + sig_new * sig_new) * dt\n        np.maximum(u, 1e-300, out=u)\n\n        # Gaussian (Euler) step where absorption is negligible\n        Sn = Sp + np.sqrt(u * Sp) * zp\n\n        # exact absorbing BESQ(0) transition where it matters\n        lam = 2.0 * Sp / u\n        idx = np.nonzero((Sp > 0.0) & (lam < lam_thr))[0]\n        if idx.size:\n            N = rng.poisson(lam[idx])\n            G = rng.gamma(N.astype(np.float64))\n            Sn[idx] = 0.5 * u[idx] * G\n\n        np.maximum(Sn, 0.0, out=Sn)\n        S = Sn\n        sig = sig_new\n\n    K1 = 0.051022538988\n    K2 = 0.07\n    K3 = 0.096035989138\n\n    p1 = float(np.mean(np.maximum(S - K1, 0.0)))\n    p2 = float(np.mean(np.maximum(S - K2, 0.0)))\n    p3 = float(np.mean(np.maximum(S - K3, 0.0)))\n\n    terminal = np.column_stack((S, sig))\n    ddof = 1 if n > 1 else 0\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": [float(np.mean(S)), float(np.mean(sig))],\n        \"empirical_variance\": [float(np.var(S, ddof=ddof)), float(np.var(sig, ddof=ddof))],\n        \"functionals\": {\n            \"price_K1\": p1,\n            \"price_K2\": p2,\n            \"price_K3\": p3,\n        },\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(num_paths=100000, dt=0.004, T=10, seed=42)\n    print(out[\"empirical_mean\"], out[\"functionals\"])\n```",
+  "code_text": "",
+  "code_source": "result",
+  "salvage_used": false,
+  "stop_subtype": "success",
+  "denied_tools": [],
+  "cost_usd": 0.3263366,
+  "input_tokens": 107491,
+  "output_tokens": 7247,
+  "num_turns": 2,
+  "limit_hit": false,
+  "stderr_tail": "",
+  "retries_used": 0
+}

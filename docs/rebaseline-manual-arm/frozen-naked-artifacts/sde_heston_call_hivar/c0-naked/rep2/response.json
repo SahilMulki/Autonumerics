@@ -1,0 +1,17 @@
+{
+  "agent_status": "ok",
+  "wall_s": 40.7,
+  "result_text": "```python\nimport math\nimport numpy as np\n\n\ndef _norm_cdf(x):\n    # Numerical Recipes erfc approximation (fractional error < 1.2e-7)\n    z = np.abs(x) / math.sqrt(2.0)\n    t = 1.0 / (1.0 + 0.5 * z)\n    poly = (-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 +\n            t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 +\n            t * (-0.82215223 + t * 0.17087277)))))))))\n    erfc_z = t * np.exp(poly)\n    # N(x) = 0.5*erfc(-x/sqrt2)\n    return np.where(x >= 0.0, 1.0 - 0.5 * erfc_z, 0.5 * erfc_z)\n\n\ndef _bs_call(S, K, w):\n    sw = np.sqrt(w)\n    d1 = (np.log(S / K) + 0.5 * w) / sw\n    d2 = d1 - sw\n    return S * _norm_cdf(d1) - K * _norm_cdf(d2)\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    kappa, eta, sigma, rho = 2.58, 0.043, 1.0, -0.36\n    V0 = 0.164\n    K = 100.0\n    spots = (75.0, 100.0, 125.0)\n\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n    rng = np.random.default_rng(seed)\n\n    # Exact CIR transition: V_{t+dt} = c * chi2'(d, lambda)\n    ekd = math.exp(-kappa * dt)\n    c = sigma * sigma * (1.0 - ekd) / (4.0 * kappa)\n    d = 4.0 * kappa * eta / (sigma * sigma)\n\n    VT_all = np.empty(num_paths)\n    IV_all = np.empty(num_paths)\n\n    chunk = 250000\n    start = 0\n    while start < num_paths:\n        n = min(chunk, num_paths - start)\n        V = np.full(n, V0)\n        IV = np.zeros(n)\n        for _ in range(Nt):\n            lam = V * (ekd / c)\n            Vn = c * rng.noncentral_chisquare(d, lam)\n            IV += 0.5 * (V + Vn) * dt\n            V = Vn\n        VT_all[start:start + n] = V\n        IV_all[start:start + n] = IV\n        start += n\n\n    IV_all = np.maximum(IV_all, 1e-300)\n    # Integral of sqrt(V) dW2 from the variance SDE (exact identity)\n    I2 = (VT_all - V0 - kappa * eta * T + kappa * IV_all) / sigma\n    w = (1.0 - rho * rho) * IV_all\n    w = np.maximum(w, 1e-14)\n    growth = np.exp(rho * I2 - 0.5 * rho * rho * IV_all)\n\n    functionals = {}\n    for S0 in spots:\n        Seff = S0 * growth\n        Cp = _bs_call(Seff, K, w)\n        # Control variate: E[Seff] = S0 (martingale)\n        xm = Seff.mean()\n        ym = Cp.mean()\n        dx = Seff - xm\n        vx = np.dot(dx, dx)\n        beta = np.dot(dx, Cp - ym) / vx if vx > 0 else 0.0\n        est = ym - beta * (xm - S0)\n        functionals[\"price_S%d\" % int(S0)] = float(est)\n\n    # Terminal states for S0 = 100 via conditional lognormal sampling\n    Z = rng.standard_normal(num_paths)\n    ST = 100.0 * np.exp(rho * I2 - 0.5 * IV_all + np.sqrt(w) * Z)\n    terminal = np.column_stack([ST, VT_all])\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": [float(v) for v in terminal.mean(axis=0)],\n        \"empirical_variance\": [float(v) for v in terminal.var(axis=0, ddof=1)],\n        \"functionals\": functionals,\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(num_paths=200000, dt=0.002, T=1, seed=42)\n    print(out[\"functionals\"], out[\"empirical_mean\"], out[\"empirical_variance\"])\n```",
+  "code_text": "",
+  "code_source": "result",
+  "salvage_used": false,
+  "stop_subtype": "success",
+  "denied_tools": [],
+  "cost_usd": 0.18839419999999998,
+  "input_tokens": 39952,
+  "output_tokens": 4168,
+  "num_turns": 1,
+  "limit_hit": false,
+  "stderr_tail": "",
+  "retries_used": 0
+}

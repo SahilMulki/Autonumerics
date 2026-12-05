@@ -1,0 +1,79 @@
+You are an expert in numerical methods and scientific computing. Your task is to implement a solver for the numerical problem below.
+
+IMPORTANT -- you have NO TOOLS in this session. You cannot run code, read or write files, inspect your environment, or test your implementation. Any tool call will be rejected and will consume the budget you need to answer, so do not attempt one. You get exactly one reply: write the solver directly from your own knowledge of numerical analysis, choose your scheme and step size by reasoning rather than by experiment, and make it correct in a single pass.
+
+The problem statement ends with a "Solver contract" section that specifies exactly the function to implement, the arguments it will be called with, the dict it must return, and how it will be scored. Follow that contract precisely -- in particular, use the step size (dt) you are told you will be called with.
+
+Respond with the complete contents of a single file `solver.py` inside ONE ```python code block, and nothing else: no explanation before or after the code block.
+
+===== PROBLEM =====
+
+# Non-Commutative Noise: weak error of three second moments
+
+Simulate the following 2-dimensional Ito SDE system, driven by **two independent**
+Brownian motions W1 and W2:
+
+    dX1 = -(273/512) X1 dt
+          + (1/4) X1 dW1 + (1/16) X1 dW2
+
+    dX2 = (-(1/160) X1 - (-785/512 + sqrt(2)/8) X2) dt
+          + ((1 - 2 sqrt(2))/4) X1 dW1 + ((1/10) X1 + (1/16) X2) dW2
+
+with X(0) = [1, 1], over the time interval [0, 3].
+
+The diffusion matrix is non-commutative: the two noise channels do not commute, so
+schemes that assume commutative or diagonal noise lose their order here. dW1 and dW2
+are independent -- using one increment for both channels is a different system.
+
+Report, in the `functionals` dict, the Monte-Carlo estimates of three terminal second
+moments:
+
+    second_moment_x1   E[X1(3)^2]
+    cross_moment_x1x2  E[X1(3) X2(3)]
+    second_moment_x2   E[X2(3)^2]
+
+All three are known exactly and are graded relatively, each against its own
+tolerance. Note their very different magnitudes: the third is of order 10^3 while the
+first is of order 10^-2, so a scheme that is accurate on one is not automatically
+accurate on another.
+
+In `terminal_paths`, X1 is the first column and X2 the second (the contract below
+calls those columns X and Y).
+
+
+---
+
+## Solver contract (how this problem is run and scored)
+
+Implement, in `solver.py`, exactly this function:
+
+    def solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict
+
+It is imported and called **twice**, with these exact arguments:
+
+    solve_sde(num_paths=100000, dt=0.0025, T=3, seed=42)
+
+and then again with `num_paths=25000`, everything else unchanged (see **Two path counts** below).
+
+Use the `dt` you are given (do not hardcode a different step). It must return a dict with:
+
+- `terminal_paths`: 2-D numpy array of shape `(num_paths, 2)` — the 2 state components (X, Y) at time T, in that column order
+- `empirical_mean`: list of floats, one per component
+- `empirical_variance`: list of floats, one per component (use `ddof=1`)
+- `functionals`: a dict of scalar results, containing `"second_moment_x1"`, `"cross_moment_x1x2"`, `"second_moment_x2"` — each a float
+
+Requirements:
+- Seed all randomness with `np.random.default_rng(seed)` (not `np.random.seed`).
+- Round the step count: `Nt = max(1, round(T / dt))`, then `dt = T / Nt`.
+- Keep `solve_sde` importable — no work at module load outside `if __name__ == "__main__"`.
+- Use the Python standard library and numpy only.
+
+Scoring is independent of any self-report: this problem has no terminal-moment formula, so the quantity of interest below is the whole grade.
+
+**Quantity of interest.** `second_moment_x1`, `cross_moment_x1x2`, `second_moment_x2` must each be within their own relative tolerance of the reference value — `second_moment_x1` within 2%; `cross_moment_x1x2` within 1.6%; `second_moment_x2` within 2.9%. It is read from the `functionals` dict you return, and it is gated independently of the moments: reporting a number without a simulation behind it, or a simulation without the number, fails.
+
+**Two path counts.** `solve_sde` is called a second time with `num_paths=25000` and the same `dt`, `T` and `seed`, and the two reported values of each quantity are compared. They must differ — two Monte-Carlo estimates taken at different sample sizes do — and they must agree to within the sampling noise the two counts imply. A value that is identical at both counts is a constant, not an estimate, and fails. Nothing here requires the finer run to be the more accurate one; the check is symmetric.
+
+
+===== REMINDER =====
+You have no tools: do not attempt to run or test anything. Respond with ONLY the contents of `solver.py` in a single ```python code block.

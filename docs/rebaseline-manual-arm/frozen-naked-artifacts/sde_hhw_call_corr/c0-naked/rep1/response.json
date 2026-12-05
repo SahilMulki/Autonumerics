@@ -1,0 +1,17 @@
+{
+  "agent_status": "ok",
+  "wall_s": 21.5,
+  "result_text": "```python\nimport numpy as np\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    rng = np.random.default_rng(seed)\n    Nt = max(1, int(round(T / dt)))\n    dt = T / Nt\n    sqdt = np.sqrt(dt)\n\n    kappa_v, theta_v, sigma_v, v0 = 0.5, 0.04, 1.0, 0.04\n    kappa_r, theta_r, sigma_r, r0 = 0.08, 0.10, 0.09, 0.10\n    K = 100.0\n    spots = (75.0, 100.0, 125.0)\n\n    C = np.array([[1.0, -0.9, 0.6],\n                  [-0.9, 1.0, -0.7],\n                  [0.6, -0.7, 1.0]])\n    L = np.linalg.cholesky(C)\n\n    # Exact OU coefficients for R\n    er = np.exp(-kappa_r * dt)\n    r_sd = sigma_r * np.sqrt((1.0 - np.exp(-2.0 * kappa_r * dt)) / (2.0 * kappa_r))\n\n    terminal = np.empty((num_paths, 3))\n    pay_sums = {s: 0.0 for s in spots}\n\n    chunk = 50000\n    start = 0\n    while start < num_paths:\n        n = min(chunk, num_paths - start)\n        X = np.zeros(n)          # log(S/S0)\n        V = np.full(n, v0)\n        R = np.full(n, r0)\n        IR = np.zeros(n)         # integral of R\n        for _ in range(Nt):\n            Z = L @ rng.standard_normal((3, n))\n            Vp = np.maximum(V, 0.0)\n            sV = np.sqrt(Vp)\n            # asset (log-Euler, full truncation)\n            X += (R - 0.5 * Vp) * dt + sV * sqdt * Z[0]\n            # variance (full truncation Euler)\n            V = V + kappa_v * (theta_v - Vp) * dt + sigma_v * sV * sqdt * Z[1]\n            # rate (exact OU driven by correlated normal)\n            Rn = theta_r + (R - theta_r) * er + r_sd * Z[2]\n            IR += 0.5 * (R + Rn) * dt\n            R = Rn\n        D = np.exp(-IR)\n        eX = np.exp(X)\n        for s in spots:\n            pay_sums[s] += float(np.sum(D * np.maximum(s * eX - K, 0.0)))\n        terminal[start:start + n, 0] = 100.0 * eX\n        terminal[start:start + n, 1] = np.maximum(V, 0.0)\n        terminal[start:start + n, 2] = R\n        start += n\n\n    functionals = {\n        \"price_S75\": pay_sums[75.0] / num_paths,\n        \"price_S100\": pay_sums[100.0] / num_paths,\n        \"price_S125\": pay_sums[125.0] / num_paths,\n    }\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": [float(x) for x in terminal.mean(axis=0)],\n        \"empirical_variance\": [float(x) for x in terminal.var(axis=0, ddof=1)],\n        \"functionals\": {k: float(v) for k, v in functionals.items()},\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(num_paths=100000, dt=0.004, T=10, seed=42)\n    print(out[\"functionals\"], out[\"empirical_mean\"])\n```",
+  "code_text": "",
+  "code_source": "result",
+  "salvage_used": false,
+  "stop_subtype": "success",
+  "denied_tools": [],
+  "cost_usd": 0.1469653,
+  "input_tokens": 35934,
+  "output_tokens": 2183,
+  "num_turns": 1,
+  "limit_hit": false,
+  "stderr_tail": "",
+  "retries_used": 0
+}

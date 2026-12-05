@@ -1,0 +1,17 @@
+{
+  "agent_status": "ok",
+  "wall_s": 11.1,
+  "result_text": "```python\nimport numpy as np\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42,\n              dW: np.ndarray | None = None) -> dict:\n    # Exact solution: with Y = tan(X), Ito's formula gives\n    #   dY = (a + b^2) sin(X)cos(X) dt + b dW,  a = -0.01, b = 0.1  ->  a + b^2 = 0\n    # so Y = tan(X0) + 0.1 W_t and X_t = arctan(tan(1) + 0.1 W_t).\n    rng = np.random.default_rng(seed)\n    Nt = max(1, round(T / dt))\n    if dW is None:\n        dt = T / Nt\n        dW = rng.standard_normal((num_paths, Nt)) * np.sqrt(dt)\n    dW = np.asarray(dW, dtype=float)\n    num_paths, Nt = dW.shape\n    dt = T / Nt\n\n    x0 = 1.0\n    b = 0.1\n    W = np.cumsum(dW, axis=1)\n    X = np.arctan(np.tan(x0) + b * W)\n\n    terminal = X[:, -1].copy()\n\n    n_save = 25\n    path_values = np.empty((num_paths, n_save))\n    t_grid = np.arange(1, Nt + 1) * dt\n    for k in range(n_save):\n        tk = (k + 1) * T / n_save\n        idx = int(round(tk / dt)) - 1\n        idx = min(max(idx, -1), Nt - 1)\n        if idx < 0:\n            path_values[:, k] = x0\n        elif abs(t_grid[idx] - tk) < 1e-9 * max(1.0, T):\n            path_values[:, k] = X[:, idx]\n        else:\n            # interpolate Brownian path linearly, then apply exact map\n            Wfull = np.concatenate([np.zeros((num_paths, 1)), W], axis=1)\n            tfull = np.concatenate([[0.0], t_grid])\n            j = np.searchsorted(tfull, tk) - 1\n            j = min(max(j, 0), Nt - 1)\n            w = (tk - tfull[j]) / (tfull[j + 1] - tfull[j])\n            Wt = (1 - w) * Wfull[:, j] + w * Wfull[:, j + 1]\n            path_values[:, k] = np.arctan(np.tan(x0) + b * Wt)\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": float(np.mean(terminal)),\n        \"empirical_variance\": float(np.var(terminal, ddof=1)) if num_paths > 1 else 0.0,\n        \"path_values\": path_values,\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(1000, 0.0016, 1.0, 42,\n                    dW=np.random.default_rng(0).standard_normal((1000, 625)) * np.sqrt(0.0016))\n    print(out[\"empirical_mean\"], out[\"empirical_variance\"])\n```",
+  "code_text": "",
+  "code_source": "result",
+  "salvage_used": false,
+  "stop_subtype": "success",
+  "denied_tools": [],
+  "cost_usd": 0.0981879,
+  "input_tokens": 36253,
+  "output_tokens": 1310,
+  "num_turns": 1,
+  "limit_hit": false,
+  "stderr_tail": "",
+  "retries_used": 0
+}

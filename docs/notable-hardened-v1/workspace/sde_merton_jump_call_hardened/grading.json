@@ -1,0 +1,9 @@
+{
+  "id": "H05",
+  "slug": "sde_merton_jump_call_hardened",
+  "arm": "scheme-matched",
+  "suite": "notable-hardened",
+  "ground_truth_kind": "exact",
+  "exact_terminal_law_admissible": false,
+  "exact_terminal_law_reason": "the scheme-matched brief requires a discretised time-stepping scheme and states that sampling an available exact law is not what the problem measures"
+}

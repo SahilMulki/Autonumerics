@@ -1,0 +1,17 @@
+{
+  "agent_status": "ok",
+  "wall_s": 15.3,
+  "result_text": "```python\nimport numpy as np\n\n\nALPHA = 50.0\nBETA = 1.0\nX0 = 0.5\n\n\ndef _drift(x):\n    return -(ALPHA + BETA * BETA * x) * (1.0 - x * x)\n\n\ndef _diff(x):\n    return BETA * (1.0 - x * x)\n\n\ndef _diff_prime(x):\n    return -2.0 * BETA * x\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42,\n              dW: np.ndarray | None = None) -> dict:\n    rng = np.random.default_rng(seed)\n\n    if dW is not None:\n        dW = np.asarray(dW, dtype=float)\n        num_paths = dW.shape[0]\n        Nt = int(dW.shape[1])\n        dt = T / Nt\n    else:\n        Nt = max(1, int(round(T / dt)))\n        dt = T / Nt\n        dW = rng.standard_normal((num_paths, Nt)) * np.sqrt(dt)\n\n    n_save = 25\n    # step indices (1-based count of completed steps) at which to save\n    save_steps = [int(round((k + 1) * Nt / n_save)) for k in range(n_save)]\n    save_map = {}\n    for idx, s in enumerate(save_steps):\n        save_map.setdefault(max(1, min(Nt, s)), []).append(idx)\n\n    x = np.full(num_paths, X0, dtype=float)\n    path_values = np.empty((num_paths, n_save), dtype=float)\n\n    for n in range(Nt):\n        dw = dW[:, n]\n        b = _diff(x)\n        # Milstein scheme (Ito)\n        x = (x + _drift(x) * dt + b * dw\n             + 0.5 * b * _diff_prime(x) * (dw * dw - dt))\n        # keep within the invariant interval [-1, 1]\n        np.clip(x, -1.0, 1.0, out=x)\n        step = n + 1\n        if step in save_map:\n            for idx in save_map[step]:\n                path_values[:, idx] = x\n\n    terminal = x.copy()\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": float(np.mean(terminal)),\n        \"empirical_variance\": float(np.var(terminal, ddof=1)) if num_paths > 1 else 0.0,\n        \"path_values\": path_values,\n    }\n\n\nif __name__ == \"__main__\":\n    T = 0.01\n    dt = 0.0001\n    Nt = int(round(T / dt))\n    rng = np.random.default_rng(0)\n    dW = rng.standard_normal((1000, Nt)) * np.sqrt(T / Nt)\n    out = solve_sde(1000, dt, T, seed=42, dW=dW)\n    W = dW.sum(axis=1)\n    exact = np.tanh(np.arctanh(X0) - ALPHA * T + BETA * W)\n    err = np.sqrt(np.mean((out[\"terminal_paths\"] - exact) ** 2)) / np.sqrt(np.mean(exact ** 2))\n    print(\"relative strong error:\", err)\n```",
+  "code_text": "",
+  "code_source": "result",
+  "salvage_used": false,
+  "stop_subtype": "success",
+  "denied_tools": [],
+  "cost_usd": 0.1060417,
+  "input_tokens": 36412,
+  "output_tokens": 1699,
+  "num_turns": 1,
+  "limit_hit": false,
+  "stderr_tail": "",
+  "retries_used": 0
+}

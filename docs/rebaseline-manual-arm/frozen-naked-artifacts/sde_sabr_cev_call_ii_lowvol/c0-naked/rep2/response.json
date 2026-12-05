@@ -1,0 +1,17 @@
+{
+  "agent_status": "ok",
+  "wall_s": 22.8,
+  "result_text": "```python\nimport numpy as np\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    rng = np.random.default_rng(seed)\n\n    Nt = max(1, int(round(T / dt)))\n    dt = T / Nt\n\n    S0 = 0.07\n    sig0 = 0.34\n    alpha = 0.8\n    rho = -0.6\n    k = rho / alpha            # coefficient of the sigma-increment shift\n    c_perp = 1.0 - rho * rho   # orthogonal variance fraction\n\n    strikes = (0.051022538988, 0.07, 0.096035989138)\n\n    n = int(num_paths)\n    S = np.full(n, S0, dtype=np.float64)\n    sig = np.full(n, sig0, dtype=np.float64)\n\n    sq_dt = np.sqrt(dt)\n    lv_drift = -0.5 * alpha * alpha * dt\n    lv_vol = alpha * sq_dt\n    LAM_SWITCH = 100.0\n\n    for _ in range(Nt):\n        # Exact lognormal step for sigma\n        zs = rng.standard_normal(n)\n        sig_new = sig * np.exp(lv_vol * zs + lv_drift)\n\n        idx = np.flatnonzero(S > 0.0)\n        if idx.size > 0:\n            s_a = S[idx]\n            so = sig[idx]\n            sn = sig_new[idx]\n\n            # Correlated part: dS = (rho/alpha) sqrt(S) dsigma, sqrt(S) frozen\n            Sp = s_a + k * np.sqrt(s_a) * (sn - so)\n            np.maximum(Sp, 0.0, out=Sp)\n\n            # Orthogonal part: time-changed BESQ(0) step (exact, absorbing at 0)\n            tau = c_perp * 0.5 * (so * so + sn * sn) * dt\n            lam = 2.0 * Sp / tau\n\n            out = np.empty_like(Sp)\n            big = lam > LAM_SWITCH\n            nb = int(np.count_nonzero(big))\n            if nb > 0:\n                Spb = Sp[big]\n                vb = Spb + np.sqrt(tau[big] * Spb) * rng.standard_normal(nb)\n                np.maximum(vb, 0.0, out=vb)\n                out[big] = vb\n            small = ~big\n            ns = int(np.count_nonzero(small))\n            if ns > 0:\n                lam_s = lam[small]\n                tau_s = tau[small]\n                N = rng.poisson(lam_s)\n                G = np.zeros(ns, dtype=np.float64)\n                pos = N > 0\n                if np.any(pos):\n                    G[pos] = rng.standard_gamma(N[pos].astype(np.float64))\n                out[small] = 0.5 * tau_s * G\n\n            S[idx] = out\n\n        sig = sig_new\n\n    terminal = np.column_stack((S, sig))\n\n    functionals = {}\n    for name, K in zip((\"price_K1\", \"price_K2\", \"price_K3\"), strikes):\n        functionals[name] = float(np.mean(np.maximum(S - K, 0.0)))\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": [float(np.mean(S)), float(np.mean(sig))],\n        \"empirical_variance\": [float(np.var(S, ddof=1)), float(np.var(sig, ddof=1))],\n        \"functionals\": functionals,\n    }\n\n\nif __name__ == \"__main__\":\n    res = solve_sde(num_paths=100000, dt=0.004, T=10, seed=42)\n    print(res[\"empirical_mean\"], res[\"functionals\"])\n```",
+  "code_text": "",
+  "code_source": "result",
+  "salvage_used": false,
+  "stop_subtype": "success",
+  "denied_tools": [],
+  "cost_usd": 0.290476,
+  "input_tokens": 35810,
+  "output_tokens": 10935,
+  "num_turns": 1,
+  "limit_hit": false,
+  "stderr_tail": "",
+  "retries_used": 0
+}

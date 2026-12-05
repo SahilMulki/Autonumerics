@@ -76,6 +76,10 @@ def _pathwise_arm_paragraph(problem, arm):
     if problem.get("pathwise_substeps"):
         return (UNRESTRICTED_SUBSTEP_PARAGRAPH if arm == "unrestricted"
                 else SCHEME_MATCHED_SUBSTEP_PARAGRAPH)
+    # A reference truth with no sub-increments: neither pair above is true of it.
+    if V._pathwise_truth_kind(problem) == "reference":
+        return (UNRESTRICTED_REFERENCE_PARAGRAPH if arm == "unrestricted"
+                else SCHEME_MATCHED_REFERENCE_PARAGRAPH)
     return UNRESTRICTED_PARAGRAPH if arm == "unrestricted" else SCHEME_MATCHED_PARAGRAPH
 
 
@@ -665,7 +669,8 @@ def select(only):
     return chosen
 
 
-SUITES = ("main", "no-closed-form", "benchop", "sciml", "notable", "notable-hardened")
+SUITES = ("main", "no-closed-form", "benchop", "sciml", "notable",
+          "notable-hardened", "win-candidates", "win-candidates-2")
 
 #: The two arms of the SciML comparison, and why they can never be averaged [H10].
 #:
@@ -743,6 +748,36 @@ UNRESTRICTED_SUBSTEP_PARAGRAPH = (
     "recognising that the sub-increments make a finer integration available is part of "
     "what is being measured. A scheme that steps once per entry of `dW` is equally "
     "acceptable and is graded by the same gate.")
+
+#: A third pair, for the case the `win-candidates` suite is the first to reach: a
+#: `pathwise_reference` truth with **no** sub-increments supplied. Neither existing
+#: pair fits. `SCHEME_MATCHED_PARAGRAPH` asserts "the exact solution of this equation
+#: is known in closed form", which on `sde_engel_chain` is simply false -- the entry
+#: has a reference precisely because no closed form exists -- and a brief that states
+#: a falsehood about the problem is a defect whichever way it cuts the comparison.
+#: `SCHEME_MATCHED_SUBSTEP_PARAGRAPH` points at a `dW_sub` these entries do not hand
+#: over. So this pair says what is true of them and nothing more: the ladder check
+#: applies, and the increments at the step are all there is.
+#:
+#: It deliberately does NOT say whether a closed form exists. On two of the three
+#: entries that use it one does, and naming that is the "technique is supplied" marker
+#: §6 of the win-pattern document identifies as a tie-by-construction -- the same
+#: hint `sde_clark_cameron` carries, where both arms then wrote the same scheme and
+#: agreed to machine precision.
+SCHEME_MATCHED_REFERENCE_PARAGRAPH = (
+    "\n\n**A discretised scheme at the step `dt` is required.** The harness re-solves "
+    "at `dt`, `dt/2` and `dt/4` driven by coarsenings of one Brownian path, and a "
+    "solver that carries no `dt`-dependent error returns terminal states identical to "
+    "rounding at all three. Such a run is **excluded** from the comparison rather than "
+    "failed — it is recorded as having bypassed the step rather than integrating at it. "
+    "Advance the state step by step from the increments you are given; they are at the "
+    "step `dt`, and no finer path information is available to you.")
+
+UNRESTRICTED_REFERENCE_PARAGRAPH = (
+    "\n\n**Any method is permitted.** The harness re-solves at `dt`, `dt/2` and `dt/4` "
+    "on coarsenings of one Brownian path and records whether your solver carried any "
+    "`dt`-dependent error at all. Whatever you use, the increments you are given are at "
+    "the step `dt` and no finer path information is available to you.")
 
 #: And the pair for the suite's moment-graded entries, which the sciml fix never
 #: reached: `contract_footer` rendered an arm paragraph on pathwise problems only, so

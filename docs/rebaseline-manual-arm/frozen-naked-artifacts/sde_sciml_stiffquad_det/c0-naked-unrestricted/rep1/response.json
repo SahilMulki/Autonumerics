@@ -1,0 +1,17 @@
+{
+  "agent_status": "ok",
+  "wall_s": 10.6,
+  "result_text": "```python\nimport numpy as np\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42,\n              dW: np.ndarray | None = None) -> dict:\n    alpha = 500.0\n    beta = 1.0\n    x0 = 0.5\n\n    rng = np.random.default_rng(seed)\n\n    Nt = max(1, round(T / dt))\n    if dW is None:\n        dt = T / Nt\n        dW = rng.standard_normal((num_paths, Nt)) * np.sqrt(dt)\n    else:\n        dW = np.asarray(dW, dtype=float)\n        Nt = dW.shape[1]\n        num_paths = dW.shape[0]\n    dt = T / Nt\n\n    # Exact solution: X = tanh(Y), dY = -alpha dt + beta dW\n    y0 = np.arctanh(x0)\n    W = np.cumsum(dW, axis=1)\n    t = dt * np.arange(1, Nt + 1)\n    Y = y0 - alpha * t[None, :] + beta * W\n    X = np.tanh(Y)\n\n    terminal = X[:, -1].copy()\n\n    n_save = 25\n    path_values = np.empty((num_paths, n_save))\n    W_full = np.concatenate([np.zeros((num_paths, 1)), W], axis=1)\n    for k in range(n_save):\n        tk = (k + 1) * T / n_save\n        pos = tk / dt\n        i = int(round(pos))\n        if abs(pos - i) < 1e-9 and 0 <= i <= Nt:\n            Wk = W_full[:, i]\n        else:\n            # linear interpolation of Brownian path if not on grid\n            i0 = int(np.floor(pos))\n            i0 = min(max(i0, 0), Nt - 1)\n            frac = pos - i0\n            Wk = W_full[:, i0] + frac * (W_full[:, i0 + 1] - W_full[:, i0])\n        path_values[:, k] = np.tanh(y0 - alpha * tk + beta * Wk)\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": float(np.mean(terminal)),\n        \"empirical_variance\": float(np.var(terminal, ddof=1)) if num_paths > 1 else 0.0,\n        \"path_values\": path_values,\n    }\n\n\nif __name__ == \"__main__\":\n    rng = np.random.default_rng(0)\n    dW = rng.standard_normal((1000, 100)) * np.sqrt(1e-5)\n    out = solve_sde(1000, 1e-5, 0.001, 42, dW=dW)\n    print(out[\"empirical_mean\"], out[\"empirical_variance\"])\n```",
+  "code_text": "",
+  "code_source": "result",
+  "salvage_used": false,
+  "stop_subtype": "success",
+  "denied_tools": [],
+  "cost_usd": 0.12837,
+  "input_tokens": 40512,
+  "output_tokens": 1145,
+  "num_turns": 1,
+  "limit_hit": false,
+  "stderr_tail": "",
+  "retries_used": 0
+}

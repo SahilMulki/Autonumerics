@@ -6416,3 +6416,644 @@ if __name__ == "__main__":
             print(f"  {typ.upper()} tier {tier}: {len(items)} problems ({gt} with ground truth)")
             for p in items:
                 print(f"      {p['id']}  {p['slug']:<32} {p['family']}")
+
+
+# =============================================================================
+# The `win-candidates` suite -- docs/sde-win-candidates.md
+#
+# Authored 2026-12-03. Every gate below was set from measured reference solvers
+# BEFORE any baseline arm ran, which is the ordering §19e of that document makes
+# non-negotiable: a gate chosen after seeing where a one-shot landed is a gate
+# selected to flatter the pipeline.
+#
+# Four of the sixteen proposed entries are NOT here, and the reason is the same
+# for two pairs of them (docs/sde-win-candidates.md §20 records the measurements):
+#
+#   * W01 Levy area and the Volterra OU both turned out to be *information*
+#     barriers rather than technique gaps. The L2-optimal estimate of a Levy area
+#     from the step increments is exactly zero, so Euler-Maruyama already attains
+#     the bound and no scheme can beat it; sampling the area from its conditional
+#     law fixes the law and makes the strong error WORSE by sqrt 2, measured.
+#     Clark-Cameron's theorem binds both arms equally, which makes these ties by
+#     construction -- the A1 shape -- not wins.
+#   * The reflected CIR's exact law does not close elementarily (the proposal
+#     flagged it), and the correlated Schobel-Zhu needs a characteristic function
+#     whose transcription a Monte-Carlo check could not police. Each is replaced
+#     by a neighbour that keeps the technique axis and has an exact truth:
+#     an absorbed squared Bessel process, and the uncorrelated Stein-Stein case.
+# =============================================================================
+
+import wincand as _WC  # noqa: E402
+
+WIN_CANDIDATES = [
+    {
+        "id": "W02",
+        "slug": "sde_engel_chain",
+        "type": "sde",
+        "tier": 3,
+        "suite": "win-candidates",
+        "family": "iterated_integral",
+        "title": "Engel chain: a third-level iterated integral",
+        "challenge": "Four states driven by two Brownian channels, the last of them a "
+                     "triple iterated integral. Euler-Maruyama drops the symmetric part "
+                     "of every within-step iterated integral; Milstein keeps it, and "
+                     "needs no Levy area to do so because the symmetric part is a "
+                     "function of the increments alone. Measured at the graded step: "
+                     "Euler 12.24%, Milstein 7.56%, against a gate of 10%.",
+        "state_dimension": 4,
+        "noise_dimension": 2,
+        "T": 1.0,
+        "dt": 0.04,
+        "num_paths": 20000,
+        "seed": 42,
+        "has_ground_truth": True,
+        "ground_truth_kind": "pathwise",
+        "pathwise_reference": _WC.engel_reference,
+        # Measured: reference on the 6400-step grid against the same path on 12800
+        # steps, 3.33e-3 relative on the four-component norm -- 23x below the winning
+        # scheme's own error. Declared at 4e-3.
+        "pathwise_reference_error": 4e-3,
+        "pathwise_fine_steps": 6400,
+        # Calibrated 2026-12-03 on the graded four-vector norm: Euler 0.1224,
+        # Milstein without the Levy area 0.0756. Gate 0.10 -- Euler fails by 1.22x,
+        # Milstein clears by 1.32x. Deliberately NOT supplying `pathwise_substeps`:
+        # that is what makes `sde_clark_cameron` a tie, since both arms then write the
+        # same Levy-area Milstein from the sub-increments they were handed.
+        "pathwise_tol": 0.10,
+        "work_precision_levels": [(20000, 0.04), (20000, 0.02), (20000, 0.01)],
+        "description": """# Four-state Ito system driven by two Brownian motions
+
+Simulate, with W1 and W2 **independent** standard Brownian motions:
+
+    dX1 = dW1
+    dX2 = dW2
+    dX3 = X1 dW2
+    dX4 = X3 dW2
+
+all starting from zero, over [0, 1]. The state is (X1, X2, X3, X4), in that order.
+
+This problem is graded **path by path**, not in distribution: the harness compares
+your terminal states to a reference solution driven by the very same Brownian path,
+computed on a grid far finer than the one you step on. You are given the increments
+at the step `dt` only. Advance the state step by step at that `dt`.
+""",
+    },
+    {
+        "id": "W03",
+        "slug": "sde_verhulst_logistic",
+        "type": "sde",
+        "tier": 3,
+        "suite": "win-candidates",
+        "family": "reducible_nonlinear",
+        "title": "Stochastic Verhulst (logistic) equation",
+        "challenge": "Quadratic drift with multiplicative noise at sigma = 1.5. The "
+                     "Bernoulli substitution Y = 1/X linearises it exactly, leaving only "
+                     "a time integral of a stochastic exponential to quadrature. "
+                     "Measured at the graded step: Euler 22.45%, Milstein 6.33%, the "
+                     "exact form with a trapezoidal quadrature 1.58%, against a 3% gate.",
+        "state_dimension": 1,
+        "noise_dimension": 1,
+        "T": 1.0,
+        "dt": 0.04,
+        "num_paths": 20000,
+        "seed": 42,
+        "has_ground_truth": True,
+        "ground_truth_kind": "pathwise",
+        "pathwise_reference": None,   # set below by partial
+        "pathwise_reference_error": 2e-4,
+        "pathwise_fine_steps": 6400,
+        "pathwise_tol": 0.03,
+        "work_precision_levels": [(20000, 0.04), (20000, 0.02), (20000, 0.01)],
+        "description": """# Stochastic Verhulst (logistic) equation
+
+Simulate the scalar Ito SDE
+
+    dX = (a X - b X^2) dt + sigma X dW,     X(0) = 0.1
+
+with a = 2, b = 1, sigma = 1.5, over the time interval [0, 1].
+
+This problem is graded **path by path**, not in distribution: the harness compares
+your terminal values to a reference solution driven by the very same Brownian path,
+computed on a grid far finer than the one you step on. Advance the state step by
+step at the `dt` you are given.
+""",
+    },
+    {
+        "id": "W04",
+        "slug": "sde_gompertz_stiff_log",
+        "type": "sde",
+        "tier": 3,
+        "suite": "win-candidates",
+        "family": "reducible_nonlinear",
+        "title": "Stochastic Gompertz, stiff in log space",
+        "challenge": "X log X drift with b = 50, so b*dt = 2 at the graded step and an "
+                     "explicit scheme is outside its stability region. The logarithm "
+                     "satisfies a linear Ornstein-Uhlenbeck equation, which an "
+                     "exponential integrator solves with no stability constraint at all. "
+                     "Measured at the graded step: Euler on X 41.4%, the log-space "
+                     "exponential integrator 4.88%, against a 10% gate.",
+        "state_dimension": 1,
+        "noise_dimension": 1,
+        "T": 1.0,
+        "dt": 0.04,
+        "num_paths": 20000,
+        "seed": 42,
+        "has_ground_truth": True,
+        "ground_truth_kind": "pathwise",
+        "pathwise_reference": None,
+        "pathwise_reference_error": 5e-4,
+        "pathwise_fine_steps": 6400,
+        "pathwise_tol": 0.10,
+        "work_precision_levels": [(20000, 0.04), (20000, 0.02), (20000, 0.01)],
+        "description": """# Stochastic Gompertz equation
+
+Simulate the scalar Ito SDE
+
+    dX = X (a - b ln X) dt + sigma X dW,     X(0) = 0.5
+
+with a = 1, b = 50, sigma = 1, over the time interval [0, 1].
+
+This problem is graded **path by path**, not in distribution: the harness compares
+your terminal values to a reference solution driven by the very same Brownian path,
+computed on a grid far finer than the one you step on. Advance the state step by
+step at the `dt` you are given.
+""",
+    },
+    {
+        "id": "W05",
+        "slug": "sde_dufresne_functional",
+        "type": "sde",
+        "tier": 3,
+        "suite": "win-candidates",
+        "family": "reducible_nonlinear",
+        "title": "Linear SDE with multiplicative noise and additive drift",
+        "challenge": "Variation of constants solves this one exactly, leaving Dufresne's "
+                     "exponential functional of Brownian motion to quadrature. The "
+                     "widest technique gap in the suite: measured at the graded step, "
+                     "Euler 20.23%, Milstein 8.56%, the integrating factor 0.52% -- a "
+                     "39x and a 16x lift, against a 3% gate.",
+        "state_dimension": 1,
+        "noise_dimension": 1,
+        "T": 1.0,
+        "dt": 0.04,
+        "num_paths": 20000,
+        "seed": 42,
+        "has_ground_truth": True,
+        "ground_truth_kind": "pathwise",
+        "pathwise_reference": None,
+        "pathwise_reference_error": 1e-4,
+        "pathwise_fine_steps": 6400,
+        "pathwise_tol": 0.03,
+        "work_precision_levels": [(20000, 0.04), (20000, 0.02), (20000, 0.01)],
+        "description": """# Linear SDE with multiplicative noise and additive drift
+
+Simulate the scalar Ito SDE
+
+    dX = (1 + mu X) dt + sigma X dW,     X(0) = 1
+
+with mu = 1, sigma = 1.2, over the time interval [0, 1].
+
+This problem is graded **path by path**, not in distribution: the harness compares
+your terminal values to a reference solution driven by the very same Brownian path,
+computed on a grid far finer than the one you step on. Advance the state step by
+step at the `dt` you are given.
+""",
+    },
+]
+
+# The `partial`-bound references, kept out of the literals above so the parameters
+# appear exactly once each and cannot drift from the statement.
+for _e, _fn, _kw in (
+    (WIN_CANDIDATES[1], _WC.verhulst_reference, dict(a=2.0, b=1.0, sigma=1.5, X0=0.1)),
+    (WIN_CANDIDATES[2], _WC.gompertz_reference, dict(a=1.0, b=50.0, sigma=1.0, X0=0.5)),
+    (WIN_CANDIDATES[3], _WC.dufresne_reference, dict(mu=1.0, sigma=1.2, X0=1.0)),
+):
+    _e["pathwise_reference"] = partial(_fn, **_kw)
+
+WIN_CANDIDATES.extend([
+    {
+        "id": "W08",
+        "slug": "sde_double_barrier_monitoring",
+        "type": "sde",
+        "tier": 3,
+        "suite": "win-candidates",
+        "family": "barrier_monitoring",
+        "title": "Discretely monitored double barrier",
+        "challenge": "The diffusion is exactly samplable, so the entire error is the "
+                     "barrier monitoring. Checking the barrier once per step biases "
+                     "survival high at the Broadie-Glasserman-Kou rate O(sqrt(dt)); the "
+                     "per-step Brownian-bridge crossing probability removes it. Measured "
+                     "at the graded step: grid monitoring is 48.70% high, the bridge "
+                     "0.25%, against a 2% gate -- a 193x separation and the widest in "
+                     "the suite.",
+        "state_dimension": 1,
+        "noise_dimension": 1,
+        "T": 1.0,
+        "dt": 0.04,
+        "num_paths": 500000,
+        "seed": 42,
+        "has_ground_truth": True,
+        "ground_truth_kind": "exact",
+        "functional_truth": {"survival": 0.20531313271608803},
+        "functional_tol": 0.02,
+        "description": """# Survival probability of a doubly barriered Brownian motion
+
+Let X solve
+
+    dX = mu dt + sigma dW,     X(0) = 0
+
+with mu = 0.1 and sigma = 0.3 on [0, 1], and let
+
+    tau = inf{ t : X(t) <= -0.25  or  X(t) >= 0.25 }
+
+be the first time X leaves the open interval (-0.25, 0.25). Estimate the survival
+probability
+
+    survival = P(tau > 1),
+
+the probability that X stays strictly inside the interval for the whole interval of
+time. The barrier is continuous in time: it is breached the instant the path reaches
+either level, not only at the times you happen to evaluate the path.
+
+Report it as `functionals["survival"]`.
+""",
+    },
+    {
+        "id": "W10",
+        "slug": "sde_cir_integrated_bond",
+        "type": "sde",
+        "tier": 3,
+        "suite": "win-candidates",
+        "family": "integrated_cir",
+        "title": "Zero-coupon bond under CIR: the integrated short rate",
+        "challenge": "The gate sits BELOW the sampling floor, so the discriminator is "
+                     "variance reduction rather than scheme choice. Measured over 32 "
+                     "seeds at the graded 400k paths and dt=0.04, with the exact "
+                     "non-central chi-square transition and a trapezoid: the plain mean "
+                     "has sd 0.0299%, a control variate on int_0^1 r dt (whose mean is "
+                     "exactly theta*T here, since r0 == theta) has sd 0.0086%, and adding "
+                     "the quadratic control (E[Ihat^2] from the CIR covariance) has sd "
+                     "0.0014%. The trapezoid bias at this step is -0.0018% +/- 0.0015%, "
+                     "i.e. not resolvable from zero, so nothing but noise stands between "
+                     "a solver and the gate. Against the 0.01% gate, and counting the "
+                     "two-path-count consistency band of 3x tol as well, the pass rates "
+                     "are plain 6.2%, linear control variate 81.2%, quadratic 100%; "
+                     "under the screen's median of 3 reps that is about 1%, 93% and 100%. "
+                     "Euler-with-truncation and a left-point sum, the earlier "
+                     "discriminator, is 1.39% out and now fails on bias alone.",
+        "state_dimension": 1,
+        "noise_dimension": 1,
+        "T": 1.0,
+        "dt": 0.04,
+        "num_paths": 400000,
+        "seed": 42,
+        "has_ground_truth": True,
+        "ground_truth_kind": "exact",
+        "functional_truth": {"bond": 0.6951788881845377},
+        # Frozen 2026-12-03, before any baseline ran at this value: 0.01%, which is 3x
+        # below the measured plain-MC sd and 2.3x above a linear control variate's. See
+        # `challenge` for the 32-seed calibration this came from.
+        "functional_tol": 0.0001,
+        "description": """# Zero-coupon bond price under the Cox-Ingersoll-Ross short rate
+
+Let the short rate solve
+
+    dr = kappa (theta - r) dt + sigma sqrt(r) dW,     r(0) = 0.4
+
+with kappa = 2, theta = 0.4, sigma = 1.5, over [0, 1]. Estimate the price of a
+zero-coupon bond maturing at T = 1,
+
+    bond = E[ exp( - int_0^1 r(t) dt ) ].
+
+Both the terminal rate and the time integral of the rate enter the answer. Report it
+as `functionals["bond"]`.
+""",
+    },
+    {
+        "id": "W15",
+        "slug": "sde_hawkes_near_critical",
+        "type": "sde",
+        "tier": 3,
+        "suite": "win-candidates",
+        "family": "self_exciting",
+        "title": "Near-critical self-exciting (Hawkes) process",
+        "challenge": "Branching ratio a/beta = 0.9, so the stationary intensity is ten "
+                     "times the baseline and any bias in the jump sampler is amplified by "
+                     "the same 1/(1 - a/beta). One Bernoulli draw per step cannot place "
+                     "two jumps in a step and misses the within-step self-excitation "
+                     "entirely; exact thinning has no step-size error at all. Measured at "
+                     "the graded step: per-step Bernoulli puts E[lambda_T] 2.66% out, "
+                     "thinning 0.035%, against a 1% gate.",
+        "state_dimension": 2,
+        "noise_dimension": 1,
+        "T": 1.0,
+        "dt": 0.04,
+        "num_paths": 200000,
+        "seed": 42,
+        "has_ground_truth": True,
+        "ground_truth_kind": "exact",
+        "functional_truth": {"E_N": 1.842883888509185,
+                             "E_lambda": 2.631423222298163},
+        "functional_tol": 0.01,
+        "description": """# Near-critical self-exciting point process
+
+Let N be a counting process whose intensity lambda jumps up at each of its own
+events and decays exponentially between them:
+
+    dlambda(t) = -beta (lambda(t) - lambda_inf) dt + a dN(t),     lambda(0) = 1
+
+with beta = 2, a = 1.8 and lambda_inf = 1, over [0, 1]. N(0) = 0, and conditionally
+on the past, N jumps in [t, t+dt) with probability lambda(t) dt.
+
+Estimate
+
+    E_N      = E[ N(1) ]
+    E_lambda = E[ lambda(1) ]
+
+and report them as `functionals["E_N"]` and `functionals["E_lambda"]`. The state is
+(N, lambda), in that order.
+
+There is no Brownian motion in this problem; the `dW` array you are handed is not
+used by a correct solver, and the randomness you do need should be drawn from the
+seeded generator.
+""",
+    },
+])
+
+# W09 and W16 were both dropped on 2026-12-03 as calibration failures and both were
+# restored the same day: in each case the defect was in this file, not in the entries.
+# W09's exact truth carried a sign error (see `wincand.rbm_cdf`), which made the
+# clipping scheme -- which must come out LOW, since it misses within-step excursions
+# -- appear biased high, and that contradiction was the signal. W16's winning scheme
+# advanced survivors with an unconditioned transition. Measured after the fixes, the
+# two separations are 96x/49x and 640x.
+WIN_CANDIDATES.extend([
+    {
+        "id": "W09",
+        "slug": "sde_reflected_bm_local_time",
+        "type": "sde",
+        "tier": 3,
+        "suite": "win-candidates",
+        "family": "boundary_reflection",
+        "title": "Reflected Brownian motion: the boundary term",
+        "challenge": "Three plausible readings of the boundary and only one is right. "
+                     "Clipping the state to the domain pushes only when the step's "
+                     "endpoint lands outside it, so it misses every within-step "
+                     "excursion and biases the local time at O(sqrt(dt)); sampling the "
+                     "step's minimum from its exact bridge law and applying the "
+                     "Skorokhod map does not. Measured at the graded step: clipping is "
+                     "5.39% low on E[X] and 14.84% low on E[L], the bridge map 0.06% and "
+                     "0.30%, against a 2% gate.",
+        "state_dimension": 1,
+        "noise_dimension": 1,
+        "T": 1.0,
+        "dt": 0.04,
+        "num_paths": 500000,
+        "seed": 42,
+        "has_ground_truth": True,
+        "ground_truth_kind": "exact",
+        "functional_truth": {"mean_X": 0.47948892405305843,
+                             "local_time": 0.17948892405305839},
+        "functional_tol": 0.02,
+        "description": """# Reflected Brownian motion with drift
+
+Let X be Brownian motion with drift, reflected at 0:
+
+    dX = mu dt + sigma dW + dL,     X(0) = 0.8
+
+with mu = -0.5 and sigma = 0.6 on [0, 1]. Here L is the Skorokhod boundary term --
+the non-decreasing process, increasing only when X is at 0, that is exactly large
+enough to keep X >= 0 at all times. Equivalently, if Y(t) = X(0) + mu t + sigma W(t)
+is the unconstrained path, then
+
+    X(t) = Y(t) - min(0, inf_{s <= t} Y(s)),     L(t) = -min(0, inf_{s <= t} Y(s)).
+
+The constraint holds in continuous time: X is kept at or above 0 throughout, not only
+at the times you happen to evaluate the path.
+
+Estimate
+
+    mean_X     = E[ X(1) ]
+    local_time = E[ L(1) ]
+
+and report them as `functionals["mean_X"]` and `functionals["local_time"]`.
+""",
+    },
+    {
+        "id": "W16",
+        "slug": "sde_besq_absorption",
+        "type": "sde",
+        "tier": 3,
+        "suite": "win-candidates",
+        "family": "boundary_absorption",
+        "title": "Absorbed squared Bessel process",
+        "challenge": "Dimension 0.5, so the origin is attainable and absorbing, and the "
+                     "graded quantity is the probability of reaching it. A scheme that "
+                     "steps and truncates at 0 under-absorbs by 6.64% at the graded step; "
+                     "one that notices the process is an h-transform of the "
+                     "(4 - delta)-dimensional squared Bessel process, which never "
+                     "reaches 0, has no discretization error at all. Against a 2% gate.",
+        "state_dimension": 1,
+        "noise_dimension": 1,
+        "T": 1.0,
+        "dt": 0.04,
+        "num_paths": 400000,
+        "seed": 42,
+        "has_ground_truth": True,
+        "ground_truth_kind": "exact",
+        "functional_truth": {"absorbed": 0.7830434193043936},
+        "functional_tol": 0.02,
+        "description": """# Absorption probability of a squared Bessel process
+
+Let X solve
+
+    dX = delta dt + 2 sqrt(X) dW,     X(0) = 0.25
+
+with delta = 0.5, on [0, 1]. Because delta < 2 the origin is reached with positive
+probability, and it is **absorbing**: once X(t) = 0, X stays at 0 for ever.
+
+Estimate the absorption probability
+
+    absorbed = P( X(t) = 0 for some t <= 1 )
+
+and report it as `functionals["absorbed"]`. The origin is reached in continuous time:
+the process is absorbed the instant it touches 0, not only if it happens to be at or
+below 0 at one of the times you evaluate the path.
+""",
+    },
+])
+
+PROBLEMS.extend(WIN_CANDIDATES)
+
+
+# The `win-candidates-2` suite -- docs/sde-win-candidates-2.md
+#
+# Batch 1 died 9/9 against a manual-equipped one-shot baseline for one reason stated
+# four ways: its winning techniques were the techniques `references/sde_manual.md`
+# prescribes by name. Rule 0 (sample the exact transition law), rule 0b (conditional
+# Monte Carlo), rule 0c (conditional moment matching, which covers every
+# polynomial-coefficient SDE) and rule 6 (transform before you split) between them
+# name every lever W02-W16 used, and the screen hands the baseline that manual.
+#
+# So this batch is built on manual *coverage* rather than on technique depth, and
+# these two entries are the cheapest of the sixteen in that document: both carry
+# closed-form truth, so neither needs a reference solver built before it can be
+# screened. Both are in Group C -- non-Markovian, where rules 0/0b/0c are
+# inapplicable by construction, because there is no transition law to sample,
+# condition on, or moment-match.
+#
+# Its own suite, not nine more entries in `win-candidates`: batch 1's 9/9 is a
+# recorded result and its denominator must not move (setup.SUITES, and the
+# `n_by_suite` assertions that pin each one).
+WIN_CANDIDATES_2 = [
+    {
+        "id": "C2",
+        "slug": "sde_fractional_gbm_young",
+        "type": "sde",
+        "tier": 3,
+        "suite": "win-candidates-2",
+        "family": "fractional_young",
+        "title": "Fractional geometric Brownian motion, driven in the Young sense",
+        "challenge": "B^H at H = 0.7 is not a semimartingale, the driving integral is "
+                     "a pathwise Young integral, and the classical chain rule applies: "
+                     "the solution is S0 exp(mu t + sigma B^H_t) with NO -sigma^2/2 "
+                     "term. A solver that pattern-matches to Black-Scholes and inserts "
+                     "the Ito correction is wrong by exp(-sigma^2 T/2) exactly -- a "
+                     "clean O(1) bias, not a sampling-floor effect, and the manual's "
+                     "GBM row hands it precisely that wrong correction. Calibrated "
+                     "2026-12-04 at the graded step and path count, as relative error "
+                     "of (mean, variance, time average): Ito correction inserted "
+                     "(8.61%, 16.47%, 4.44%); H ignored, i.e. ordinary Brownian motion "
+                     "(2.20%, 40.95%, 1.69%); increments independent and scaled by "
+                     "dt^H (5.25%, 82.23%, 2.14%); textbook GBM, both errors at once "
+                     "(6.59%, 17.73%, --). The exact law by Cholesky of the "
+                     "covariance: (0.07%, 0.54%, 0.05%), against Monte-Carlo standard "
+                     "errors of (0.06%, 0.34%, 0.03%). T = 0.5 and not 1 deliberately: "
+                     "Var(B^H_T) = T^(2H) equals T for every H at T = 1, so at T = 1 "
+                     "the terminal law would not depend on the roughness at all.",
+        "state_dimension": 1,
+        "T": 0.5,
+        "dt": 0.01,
+        "num_paths": 400000,
+        "seed": 42,
+        "has_ground_truth": True,
+        "ground_truth_kind": "exact",
+        "moments": partial(_WC.fgbm_moments, H=0.7, mu=0.05, sigma=0.6, S0=1.0),
+        # Frozen 2026-12-04, before any baseline ran. Each gate is >= 4x below the
+        # nearest measured wrong branch and >= 4 Monte-Carlo standard errors above
+        # the exact law's own residual; see `challenge` for the calibration. The
+        # variance gate is the loosest of the three because a lognormal's fourth
+        # moment makes its estimator the noisiest, not because its branches are
+        # closer: they are the widest of the three.
+        "mean_tol": 0.005,
+        "var_tol": 0.015,
+        "functional_truth": {"avg": 1.042165811665881},
+        "functional_tol": 0.004,
+        "description": """# Fractional geometric Brownian motion
+
+Let B^H be fractional Brownian motion with Hurst exponent H = 0.7: the centred
+Gaussian process with B^H(0) = 0 and
+
+    Cov( B^H(s), B^H(t) ) = ( s^(2H) + t^(2H) - |t - s|^(2H) ) / 2.
+
+Its increments are positively correlated rather than independent, and B^H is **not**
+a semimartingale, so what follows is not an Ito equation. Its paths are Holder
+continuous of every order below H, and H > 1/2, so the driving integral exists
+pathwise as a Riemann-Stieltjes limit -- a **Young** integral. Read
+
+    dS = mu S dt + sigma S dB^H,     S(0) = 1
+
+with mu = 0.05 and sigma = 0.6, over [0, 0.5], as the integral equation
+
+    S(t) = S(0) + mu int_0^t S(u) du + sigma int_0^t S(u) dB^H(u),
+
+the second integral in that Young sense.
+
+Estimate, by Monte Carlo over the law of B^H:
+
+    the terminal mean  E[S(0.5)]  and variance  Var[S(0.5)], and
+    the time average   avg = E[ (1/T) int_0^T S(t) dt ].
+
+Report the time average as `functionals["avg"]`.
+""",
+    },
+    {
+        "id": "C1",
+        "slug": "sde_delay_additive_noninteger",
+        "type": "sde",
+        "tier": 3,
+        "suite": "win-candidates-2",
+        "family": "stochastic_delay",
+        "title": "Linear stochastic delay equation at a non-integer delay ratio",
+        "challenge": "tau / dt = 0.25 / 0.04 = 6.25 at the graded step, so X(t - tau) "
+                     "never sits on the grid and the interpolation of the delayed value "
+                     "is part of the scheme -- something the manual says nothing about, "
+                     "and something rules 0/0b/0c cannot reach because a delay equation "
+                     "has no transition law. Additive noise makes the solution Gaussian, "
+                     "so both moments are closed form through the deterministic delay "
+                     "equation and the fundamental solution, and it also collapses the "
+                     "manual's rules 1 and 2 to nothing: Euler and Milstein coincide. "
+                     "Calibrated 2026-12-04 at the graded step, as relative error of "
+                     "(mean, variance): first-order Euler with the last grid point at "
+                     "or before t - tau (10.11%, 6.45%), with the nearest grid point "
+                     "(1.99%, 1.29%), with linear interpolation (3.98%, 2.54%); the "
+                     "trapezoid rule on the delay term -- whose two endpoints are both "
+                     "history, so it needs no predictor and is still explicit -- with "
+                     "the same linear interpolation (0.016%, 0.026%). Note the "
+                     "non-monotonicity: better interpolation at first order is WORSE "
+                     "here, because the lookup error partly cancels Euler's own. Only "
+                     "the combination of second order and interpolation lands, which is "
+                     "the F4 method lottery this batch screens for rather than a "
+                     "gradient a solver can climb.",
+        "state_dimension": 1,
+        "T": 1.0,
+        "dt": 0.04,
+        "num_paths": 1000000,
+        "seed": 42,
+        "has_ground_truth": True,
+        "ground_truth_kind": "exact",
+        "moments": partial(_WC.sdde_additive_moments, a=1.0, tau=0.25, sigma=0.4,
+                           X0=1.0),
+        # Frozen 2026-12-04, before any baseline ran. 0.5% sits 2.6x below the
+        # nearest measured wrong branch (the variance under a nearest-grid-point
+        # lookup, 1.29%, which is a deterministic bias 5 standard errors clear of the
+        # gate) and 3.4 standard errors above the winning scheme's own residual at
+        # 1 000 000 paths, where the mean's relative standard error is 0.118% and the
+        # variance's is 0.141%. The path count is what buys that headroom: the
+        # variance estimator's relative noise is sqrt(2/n) whatever sigma is, so n is
+        # the only knob. See `challenge` for the calibration.
+        "mean_tol": 0.005,
+        "var_tol": 0.005,
+        "description": """# Linear stochastic delay differential equation
+
+Simulate the scalar equation
+
+    dX(t) = -a X(t - tau) dt + sigma dW(t),     X(t) = 1 for t in [-tau, 0]
+
+with a = 1, tau = 0.25 and sigma = 0.4, over [0, 1]. The drift at time t depends on
+the state a fixed time tau **earlier**, so the initial condition is the whole
+constant segment on [-tau, 0] and not a single point. The noise is additive.
+
+Compute the empirical mean E[X(1)] and variance Var[X(1)] at T = 1 by Monte Carlo.
+""",
+    },
+]
+
+PROBLEMS.extend(WIN_CANDIDATES_2)
+
+
+def win_candidates_2_problems():
+    """The `win-candidates-2` suite (docs/sde-win-candidates-2.md): SDE entries
+    authored where `references/sde_manual.md` is silent or misdirects, which is the
+    one thing batch 1 did not control for. Its own suite so that batch 1's measured
+    9/9 denominator cannot move."""
+    return [p for p in PROBLEMS if p.get("suite") == "win-candidates-2"]
+
+
+def win_candidates_problems():
+    """The `win-candidates` suite (docs/sde-win-candidates.md): SDE entries authored
+    to the three shapes the win-pattern analysis says are the only ones whose margins
+    have survived measurement, each with both of its branches measured before any
+    baseline ran. Its own suite for the same reason the other anchored ones are --
+    separate baseline denominators."""
+    return [p for p in PROBLEMS if p.get("suite") == "win-candidates"]

@@ -1,0 +1,17 @@
+{
+  "agent_status": "ok",
+  "wall_s": 12.3,
+  "result_text": "```python\nimport numpy as np\n\n\ndef _drift(x):\n    c = np.cos(x)\n    return -0.01 * np.sin(x) * c ** 3\n\n\ndef _diff(x):\n    c = np.cos(x)\n    return 0.1 * c * c\n\n\ndef _diff_dx(x):\n    # d/dx [0.1 cos^2 x] = -0.2 sin x cos x\n    return -0.2 * np.sin(x) * np.cos(x)\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42,\n              dW: np.ndarray | None = None) -> dict:\n    rng = np.random.default_rng(seed)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n    if dW is None:\n        dW = rng.standard_normal((num_paths, Nt)) * np.sqrt(dt)\n    else:\n        dW = np.asarray(dW, dtype=float)\n        num_paths = dW.shape[0]\n        Nt = dW.shape[1]\n        dt = T / Nt\n\n    n_save = 25\n    save_steps = set()\n    save_map = {}\n    for k in range(1, n_save + 1):\n        s = int(round(k * Nt / n_save))\n        s = min(max(s, 1), Nt)\n        save_map.setdefault(s, []).append(k - 1)\n        save_steps.add(s)\n\n    x = np.full(num_paths, 1.0)\n    path_values = np.empty((num_paths, n_save))\n\n    for n in range(Nt):\n        dw = dW[:, n]\n        a = _drift(x)\n        b = _diff(x)\n        bp = _diff_dx(x)\n        # Milstein scheme (strong order 1)\n        x = x + a * dt + b * dw + 0.5 * b * bp * (dw * dw - dt)\n        step = n + 1\n        if step in save_map:\n            for idx in save_map[step]:\n                path_values[:, idx] = x\n\n    terminal = x.copy()\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": float(np.mean(terminal)),\n        \"empirical_variance\": float(np.var(terminal, ddof=1)) if num_paths > 1 else 0.0,\n        \"path_values\": path_values,\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(1000, 0.0016, 1.0, 42,\n                    dW=np.random.default_rng(0).standard_normal((1000, 625)) * np.sqrt(0.0016))\n    print(out[\"empirical_mean\"], out[\"empirical_variance\"])\n```",
+  "code_text": "",
+  "code_source": "result",
+  "salvage_used": false,
+  "stop_subtype": "success",
+  "denied_tools": [],
+  "cost_usd": 0.09818369999999998,
+  "input_tokens": 36270,
+  "output_tokens": 1313,
+  "num_turns": 1,
+  "limit_hit": false,
+  "stderr_tail": "",
+  "retries_used": 0
+}

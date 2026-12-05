@@ -1,0 +1,17 @@
+{
+  "agent_status": "ok",
+  "wall_s": 11.2,
+  "result_text": "```python\nimport numpy as np\n\n\ndef _cbrt(x):\n    return np.cbrt(x)\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42,\n              dW: np.ndarray | None = None) -> dict:\n    rng = np.random.default_rng(seed)\n    Nt = max(1, int(round(T / dt)))\n    dt = T / Nt\n    if dW is None:\n        dW = rng.standard_normal((num_paths, Nt)) * np.sqrt(dt)\n    else:\n        dW = np.asarray(dW, dtype=float)\n        num_paths, Nt = dW.shape\n        dt = T / Nt\n\n    n_save = 25\n    save_steps = [int(round((k + 1) * Nt / n_save)) for k in range(n_save)]\n    save_idx = {s: k for k, s in enumerate(save_steps)}\n    path_values = np.zeros((num_paths, n_save))\n\n    X = np.full(num_paths, 1.0)\n    for n in range(Nt):\n        dw = dW[:, n]\n        c1 = _cbrt(X)          # X^(1/3), real cube root\n        c2 = c1 * c1           # X^(2/3)\n        a = (1.0 / 3.0) * c1 + 6.0 * c2\n        b = c2\n        bbp = (2.0 / 3.0) * c1  # b * b'\n        X = X + a * dt + b * dw + 0.5 * bbp * (dw * dw - dt)\n        step = n + 1\n        if step in save_idx:\n            path_values[:, save_idx[step]] = X\n\n    terminal = X.copy()\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": float(np.mean(terminal)),\n        \"empirical_variance\": float(np.var(terminal, ddof=1)) if num_paths > 1 else 0.0,\n        \"path_values\": path_values,\n    }\n\n\nif __name__ == \"__main__\":\n    res = solve_sde(num_paths=1000, dt=0.004, T=10, seed=42)\n    print(res[\"empirical_mean\"], res[\"empirical_variance\"])\n```",
+  "code_text": "",
+  "code_source": "result",
+  "salvage_used": false,
+  "stop_subtype": "success",
+  "denied_tools": [],
+  "cost_usd": 0.14793760000000003,
+  "input_tokens": 38658,
+  "output_tokens": 1238,
+  "num_turns": 1,
+  "limit_hit": false,
+  "stderr_tail": "",
+  "retries_used": 0
+}

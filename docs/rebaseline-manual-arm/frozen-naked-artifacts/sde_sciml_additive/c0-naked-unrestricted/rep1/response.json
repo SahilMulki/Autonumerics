@@ -1,0 +1,17 @@
+{
+  "agent_status": "ok",
+  "wall_s": 12.3,
+  "result_text": "```python\nimport numpy as np\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42,\n              dW: np.ndarray | None = None) -> dict:\n    alpha = 0.1\n    beta = 0.05\n    x0 = 1.0\n    T = float(T)\n\n    rng = np.random.default_rng(seed)\n\n    if dW is None:\n        Nt = max(1, int(round(T / dt)))\n        dt = T / Nt\n        dW = rng.standard_normal((num_paths, Nt)) * np.sqrt(dt)\n    else:\n        dW = np.asarray(dW, dtype=float)\n        if dW.ndim == 1:\n            dW = dW.reshape(1, -1)\n        Nt = dW.shape[1]\n        dt = T / Nt\n        num_paths = dW.shape[0]\n\n    # Exact solution: X(t) = (1+t)^{-1/2} * (x0 + beta*t + alpha*beta*W_t)\n    W = np.concatenate([np.zeros((num_paths, 1)), np.cumsum(dW, axis=1)], axis=1)\n    t_grid = np.linspace(0.0, T, Nt + 1)\n    X = (x0 + beta * t_grid[None, :] + alpha * beta * W) / np.sqrt(1.0 + t_grid[None, :])\n\n    terminal = X[:, -1].copy()\n\n    n_save = 25\n    save_times = T * np.arange(1, n_save + 1) / n_save\n    path_values = np.empty((num_paths, n_save))\n    for k, ts in enumerate(save_times):\n        pos = ts / dt\n        i0 = int(np.floor(pos + 1e-9))\n        if i0 >= Nt:\n            path_values[:, k] = X[:, Nt]\n            continue\n        frac = pos - i0\n        if abs(frac) < 1e-9:\n            path_values[:, k] = X[:, i0]\n        else:\n            Wt = W[:, i0] + frac * (W[:, i0 + 1] - W[:, i0])\n            path_values[:, k] = (x0 + beta * ts + alpha * beta * Wt) / np.sqrt(1.0 + ts)\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": float(np.mean(terminal)),\n        \"empirical_variance\": float(np.var(terminal, ddof=1)) if num_paths > 1 else 0.0,\n        \"path_values\": path_values,\n    }\n\n\nif __name__ == \"__main__\":\n    res = solve_sde(num_paths=1000, dt=0.0016, T=1, seed=42,\n                    dW=np.random.default_rng(0).standard_normal((1000, 625)) * np.sqrt(0.0016))\n    print(res[\"empirical_mean\"], res[\"empirical_variance\"])\n```",
+  "code_text": "",
+  "code_source": "result",
+  "salvage_used": false,
+  "stop_subtype": "success",
+  "denied_tools": [],
+  "cost_usd": 0.1313581,
+  "input_tokens": 40502,
+  "output_tokens": 1299,
+  "num_turns": 1,
+  "limit_hit": false,
+  "stderr_tail": "",
+  "retries_used": 0
+}
