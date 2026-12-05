@@ -57,6 +57,7 @@ def test_the_manifest_counts_four_suites_apart(tmp_path):
     with open(path) as fh:
         manifest = json.load(fh)
     assert manifest["n_by_suite"] == {"win-candidates": 9, "win-candidates-2": 2,
+                                      "win-candidates-3": 3, "win-candidates-4": 4,
                                       "main": 49, "no-closed-form": 7,
                                       "benchop": 10, "sciml": 9, "notable": 9,
                                       "notable-hardened": 10}
@@ -437,8 +438,15 @@ def test_the_arm_cannot_reach_a_problem_outside_the_pathwise_route(tmp_path):
     # because batch 2 deliberately grades no strong error: with `dt`, `seed` and
     # `num_paths` pinned a pathwise answer is bit-identical across reps, which is
     # exactly the tie-by-construction the new screen is built to avoid
-    # (docs/sde-win-candidates-2.md SS0, constraint 2).
-    assert len(others) == 74
+    # (docs/sde-win-candidates-2.md SS0, constraint 2). 77 since `win-candidates-3`
+    # added three more non-pathwise entries on 2026-12-04, for the same reason.
+    # 81 since `win-candidates-4` added four on 2026-12-05. Those four are
+    # non-pathwise for a *different* reason than batch 2's: their discriminator is a
+    # structurally wrong SDE, so it shows up in the terminal moments and needs no
+    # strong-error route. Batch 2's step-size discriminator, by contrast, was
+    # measured unenforceable on the moments route and is exactly what the pathwise
+    # route would have been needed for (docs/win-candidates-4/PROPOSAL.md).
+    assert len(others) == 81
     for prob in others:
         assert _brief(prob, "unrestricted", tmp_path / "u") == \
                _brief(prob, "scheme-matched", tmp_path / "s")

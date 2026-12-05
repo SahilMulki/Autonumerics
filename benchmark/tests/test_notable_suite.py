@@ -39,13 +39,21 @@ def test_the_manifest_counts_the_suites_apart(tmp_path):
     assert manifest["n_by_suite"] == {"main": 49, "no-closed-form": 7, "benchop": 10,
                                       "sciml": 9, "notable": 9,
                                       "notable-hardened": 10, "win-candidates": 9,
-                                      "win-candidates-2": 2}
+                                      "win-candidates-2": 2, "win-candidates-3": 3,
+                                      "win-candidates-4": 4}
     # 103: the `notable-hardened` suite restated the nine (§19) and authored a tenth
     # entry of its own (§21), and `win-candidates` (docs/sde-win-candidates.md) added
     # nine on 2026-12-03. Every earlier count is unmoved, which is the point of
     # asserting the breakdown rather than only the total -- a new suite must not be
     # able to change what an existing suite's baselines are quoted against.
-    assert manifest["n_total"] == 105
+    # 108: `win-candidates-3` (batch 2's Group A stiff-drift subset) added three on
+    # 2026-12-04, in its own suite so that batch 2's recorded 2-entry screen
+    # denominator cannot move.
+    # 112: `win-candidates-4` (batch 3) added four on 2026-12-05, once batch 2's
+    # step-size discriminator had been measured unenforceable -- the graded `dt`
+    # bounds only the outer iteration. Again its own suite, so batch 2's recorded
+    # 3-entry screen denominator cannot move either.
+    assert manifest["n_total"] == 112
 
 
 def test_the_gate_constants_problems_mirrors_are_the_verifiers():

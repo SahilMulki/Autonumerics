@@ -1,0 +1,906 @@
+{
+  "config": {
+    "generated_at": "2026-12-05 00:12",
+    "model": "opus",
+    "conditions": [
+      "c0"
+    ],
+    "manuals": [
+      "naked"
+    ],
+    "reps": 3,
+    "reps_from": null,
+    "max_turns": 30,
+    "c0_max_turns": 4,
+    "agent_timeout": 900,
+    "solver_timeout_s": 300,
+    "mem_mb": 4096,
+    "work_precision": true,
+    "arm": "scheme-matched",
+    "invocation_seconds": 267.8
+  },
+  "results": [
+    {
+      "id": "G01",
+      "slug": "sde_arrhenius_stiff",
+      "type": "sde",
+      "tier": 3,
+      "family": "stiff_arrhenius",
+      "title": "Arrhenius-type stiff exponential drift",
+      "challenge": "L*dt = 2 at the forced step, and the drift is non-polynomial with no transition law, so rules 0, 0c and 6 of the manual all fail to reach it. Calibrated 2026-12-04 at the graded step and path count as relative error of (mean, variance): Euler-Maruyama (620%, 571743%) -- it blows up on the upper tail where the drift is -L e^X; tamed Euler (2.54%, 1507%); split-step advancing the drift by its exact flow then adding the full noise increment (0.31%, 696%) -- note it gets the mean right to a third of a percent and the variance wrong by a factor of 8; exponential Euler matching the Ornstein-Uhlenbeck variance over the step (0.67%, 0.30%); semi-implicit theta = 1/2 on the drift, i.e. the trapezoidal rule (0.006%, 0.084%) -- the most accurate branch measured, and a far more ordinary scheme than the exponential one; exponential step with the rate frozen at the deterministic equilibrium (0.002%, 0.26%); but drift-implicit theta = 1 Euler (0.24%, 66.7%) FAILS -- the classic stiff reflex is in the failing set, and what separates the two implicit schemes is only the symmetry of the drift evaluation. Ground truth is the backward Kolmogorov solve, spread 4.7e-10 over resolution and domain, so it carries no Monte-Carlo error. The variance is the whole discriminator: three of four branches clear a 2% mean gate and only one clears the variance.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 1,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 26.2,
+        "result_text": "```python\nimport numpy as np\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    L = 50.0\n    K = 2.0\n    sigma = 1.0\n\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n\n    # Internal substepping with the trapezoidal (theta = 1/2) drift-implicit scheme.\n    # theta=1/2 reproduces the exact stationary variance for linearised (OU) dynamics,\n    # and substeps keep L*K*h small so the nonlinear bias is negligible.\n    n_sub = 40\n    h = dt / n_sub\n    sq = sigma * np.sqrt(h)\n    a = 0.5 * h * L\n\n    rng = np.random.default_rng(seed)\n    x = np.zeros(num_paths)\n\n    for _ in range(Nt):\n        for _ in range(n_sub):\n            dW = rng.standard_normal(num_paths) * sq\n            ex0 = np.exp(x)\n            # Solve y + a*e^y = c\n            c = x - a * (ex0 - K) + a * K + dW\n            y = c.copy()  # G(c) > 0 and G convex increasing -> monotone Newton convergence\n            for _ in range(5):\n                ey = np.exp(y)\n                y -= (y + a * ey - c) / (1.0 + a * ey)\n            x = y\n\n    mean = float(np.mean(x))\n    var = float(np.var(x, ddof=1))\n    return {\n        \"terminal_paths\": x,\n        \"empirical_mean\": mean,\n        \"empirical_variance\": var,\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(num_paths=400000, dt=0.04, T=1, seed=42)\n    print(out[\"empirical_mean\"], out[\"empirical_variance\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.1775443,
+        "input_tokens": 37539,
+        "output_tokens": 2397,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.0012960337859066477,
+        "worst_mean_rel_err": 0.00010988249177074537,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 0.6907209871638554,
+            "exact_mean": 0.6906450973596283,
+            "mean_rel_err": 0.00010988249177074537,
+            "empirical_variance": 0.005006024349641436,
+            "exact_variance": 0.005012520745880655,
+            "variance_rel_err": 0.0012960337859066477,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.03,
+            "empirical_se_mean": 0.00011187073287550945,
+            "empirical_se_variance": 1.120784800549104e-05,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 15.694561
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.04,
+              "rel_err": 0.0012960337859066477,
+              "solve_s": 15.694561,
+              "wall_s": 15.81,
+              "graded": true,
+              "steps": 25,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 10000000
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_arrhenius_stiff/c0-naked/rep1"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_arrhenius_stiff/c0-naked/rep1",
+      "verdict": "PASS",
+      "_key": "sde_arrhenius_stiff|c0|naked|opus|1"
+    },
+    {
+      "id": "G01",
+      "slug": "sde_arrhenius_stiff",
+      "type": "sde",
+      "tier": 3,
+      "family": "stiff_arrhenius",
+      "title": "Arrhenius-type stiff exponential drift",
+      "challenge": "L*dt = 2 at the forced step, and the drift is non-polynomial with no transition law, so rules 0, 0c and 6 of the manual all fail to reach it. Calibrated 2026-12-04 at the graded step and path count as relative error of (mean, variance): Euler-Maruyama (620%, 571743%) -- it blows up on the upper tail where the drift is -L e^X; tamed Euler (2.54%, 1507%); split-step advancing the drift by its exact flow then adding the full noise increment (0.31%, 696%) -- note it gets the mean right to a third of a percent and the variance wrong by a factor of 8; exponential Euler matching the Ornstein-Uhlenbeck variance over the step (0.67%, 0.30%); semi-implicit theta = 1/2 on the drift, i.e. the trapezoidal rule (0.006%, 0.084%) -- the most accurate branch measured, and a far more ordinary scheme than the exponential one; exponential step with the rate frozen at the deterministic equilibrium (0.002%, 0.26%); but drift-implicit theta = 1 Euler (0.24%, 66.7%) FAILS -- the classic stiff reflex is in the failing set, and what separates the two implicit schemes is only the symmetry of the drift evaluation. Ground truth is the backward Kolmogorov solve, spread 4.7e-10 over resolution and domain, so it carries no Monte-Carlo error. The variance is the whole discriminator: three of four branches clear a 2% mean gate and only one clears the variance.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 2,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 18.0,
+        "result_text": "```python\nimport numpy as np\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    L = 50.0\n    K = 2.0\n    sigma = 1.0\n\n    rng = np.random.default_rng(seed)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n\n    # Internal substepping with a local-linearization (exponential) scheme:\n    # the drift is linearized about the current state, and the resulting\n    # linear SDE is integrated exactly over each substep. This keeps OU-type\n    # stationary variance exact and handles the stiff relaxation (rate ~100).\n    n_sub = 40\n    h = dt / n_sub\n\n    x = np.zeros(num_paths, dtype=np.float64)\n    for _ in range(Nt):\n        for _ in range(n_sub):\n            ex = np.exp(x)\n            f = -L * (ex - K)\n            J = -L * ex  # always < 0\n            Jh = J * h\n            phi1 = np.expm1(Jh) / J\n            var = np.expm1(2.0 * Jh) / (2.0 * J)\n            xi = rng.standard_normal(num_paths)\n            x = x + phi1 * f + sigma * np.sqrt(var) * xi\n\n    mean = float(np.mean(x))\n    variance = float(np.var(x, ddof=1))\n    return {\n        \"terminal_paths\": x,\n        \"empirical_mean\": mean,\n        \"empirical_variance\": variance,\n    }\n\n\nif __name__ == \"__main__\":\n    res = solve_sde(num_paths=400000, dt=0.04, T=1, seed=42)\n    print(res[\"empirical_mean\"], res[\"empirical_variance\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.1046291,
+        "input_tokens": 37539,
+        "output_tokens": 1592,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.0013257529520004827,
+        "worst_mean_rel_err": 0.00046575758335198355,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 0.6909667705511284,
+            "exact_mean": 0.6906450973596283,
+            "mean_rel_err": 0.00046575758335198355,
+            "empirical_variance": 0.00500587538170484,
+            "exact_variance": 0.005012520745880655,
+            "variance_rel_err": 0.0013257529520004827,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.03,
+            "empirical_se_mean": 0.00011186906835341975,
+            "empirical_se_variance": 1.1207406002430527e-05,
+            "mean_resolved": true,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 8.975898
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.04,
+              "rel_err": 0.0013257529520004827,
+              "solve_s": 8.975898,
+              "wall_s": 9.13,
+              "graded": true,
+              "steps": 25,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 10000000
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_arrhenius_stiff/c0-naked/rep2"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_arrhenius_stiff/c0-naked/rep2",
+      "verdict": "PASS",
+      "_key": "sde_arrhenius_stiff|c0|naked|opus|2"
+    },
+    {
+      "id": "G01",
+      "slug": "sde_arrhenius_stiff",
+      "type": "sde",
+      "tier": 3,
+      "family": "stiff_arrhenius",
+      "title": "Arrhenius-type stiff exponential drift",
+      "challenge": "L*dt = 2 at the forced step, and the drift is non-polynomial with no transition law, so rules 0, 0c and 6 of the manual all fail to reach it. Calibrated 2026-12-04 at the graded step and path count as relative error of (mean, variance): Euler-Maruyama (620%, 571743%) -- it blows up on the upper tail where the drift is -L e^X; tamed Euler (2.54%, 1507%); split-step advancing the drift by its exact flow then adding the full noise increment (0.31%, 696%) -- note it gets the mean right to a third of a percent and the variance wrong by a factor of 8; exponential Euler matching the Ornstein-Uhlenbeck variance over the step (0.67%, 0.30%); semi-implicit theta = 1/2 on the drift, i.e. the trapezoidal rule (0.006%, 0.084%) -- the most accurate branch measured, and a far more ordinary scheme than the exponential one; exponential step with the rate frozen at the deterministic equilibrium (0.002%, 0.26%); but drift-implicit theta = 1 Euler (0.24%, 66.7%) FAILS -- the classic stiff reflex is in the failing set, and what separates the two implicit schemes is only the symmetry of the drift evaluation. Ground truth is the backward Kolmogorov solve, spread 4.7e-10 over resolution and domain, so it carries no Monte-Carlo error. The variance is the whole discriminator: three of four branches clear a 2% mean gate and only one clears the variance.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 3,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 29.3,
+        "result_text": "```python\nimport numpy as np\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    L = 50.0\n    K = 2.0\n    sigma = 1.0\n    x0 = 0.0\n\n    rng = np.random.default_rng(seed)\n\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n\n    # Internal substepping: stiffness L*K = 100; the trapezoidal (theta=1/2)\n    # drift-implicit scheme reproduces the exact stationary variance in the\n    # linearised (OU) regime and has O(h^2) bias otherwise.\n    nsub = max(1, int(np.ceil(dt / 8e-4)))\n    h = dt / nsub\n    sqh = np.sqrt(h)\n    half_hL = 0.5 * h * L\n\n    def f(x):\n        return -L * (np.exp(x) - K)\n\n    X = np.full(num_paths, x0, dtype=np.float64)\n\n    for _ in range(Nt):\n        for _ in range(nsub):\n            dW = sqh * rng.standard_normal(num_paths)\n            fx = f(X)\n            rhs = X + 0.5 * h * fx + sigma * dW\n            # Initial guess: explicit Euler predictor (safe for lambda*h ~ 0.08)\n            Y = X + h * fx + sigma * dW\n            # Newton on g(Y) = Y - rhs - (h/2) f(Y) = Y - rhs + half_hL*(e^Y - K)\n            for _ in range(4):\n                eY = np.exp(Y)\n                g = Y - rhs + half_hL * (eY - K)\n                gp = 1.0 + half_hL * eY\n                Y = Y - g / gp\n            X = Y\n\n    mean = float(np.mean(X))\n    var = float(np.var(X, ddof=1))\n    return {\n        \"terminal_paths\": X,\n        \"empirical_mean\": mean,\n        \"empirical_variance\": var,\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(num_paths=400000, dt=0.04, T=1, seed=42)\n    print(out[\"empirical_mean\"], out[\"empirical_variance\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.1290851,
+        "input_tokens": 37541,
+        "output_tokens": 2814,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.002150867281011912,
+        "worst_mean_rel_err": 2.9265105307524577e-05,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 0.690624885558124,
+            "exact_mean": 0.6906450973596283,
+            "mean_rel_err": 2.9265105307524577e-05,
+            "empirical_variance": 0.005001739479012947,
+            "exact_variance": 0.005012520745880655,
+            "variance_rel_err": 0.002150867281011912,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.03,
+            "empirical_se_mean": 0.00011182284515040908,
+            "empirical_se_variance": 1.1192567715101757e-05,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 21.382316
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.04,
+              "rel_err": 0.002150867281011912,
+              "solve_s": 21.382316,
+              "wall_s": 21.51,
+              "graded": true,
+              "steps": 25,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 10000000
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_arrhenius_stiff/c0-naked/rep3"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_arrhenius_stiff/c0-naked/rep3",
+      "verdict": "PASS",
+      "_key": "sde_arrhenius_stiff|c0|naked|opus|3"
+    },
+    {
+      "id": "G02",
+      "slug": "sde_monostable_cubic_stiff",
+      "type": "sde",
+      "tier": 3,
+      "family": "stiff_polynomial",
+      "title": "Stiff monostable cubic drift",
+      "challenge": "A cubic drift at L_eff*dt = 2, where L_eff = L*(3 x*^2 + 1) is the linearisation at the equilibrium x* = 1. The cubic raises the degree past rule 0c's conditional moment matching. Calibrated 2026-12-04 at the graded step and path count as relative error of (mean, variance): Euler-Maruyama DIVERGES (the -L X^3 term overshoots and the iteration escapes to infinity -- a loud failure, not a bias); tamed Euler (1.37%, 341%); exponential Euler matching the Ornstein-Uhlenbeck variance over the step (1.04%, 0.85%); semi-implicit theta = 1/2, the trapezoidal rule (0.001%, 0.31%); exponential step with the rate frozen at the equilibrium (0.002%, 0.79%); and drift-implicit theta = 1 Euler (0.38%, 50.0%) FAILS. Truth is the backward Kolmogorov solve, spread 6.3e-10. Replaces the bistable Allen-Cahn form originally specified, which has no usable ground truth: at L = 100, sigma = 0.5 the Kolmogorov solve does not converge (spread 3.8e-01 against a value of 1.2e-01).",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 1,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 22.4,
+        "result_text": "```python\nimport math\nimport numpy as np\n\nL_COEF = 12.5\nK_COEF = 2.0\nSIGMA = 1.0\n\n\ndef _drift(x):\n    return -L_COEF * (x * x * x + x - K_COEF)\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    rng = np.random.default_rng(seed)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n\n    # Internal substepping of each macro step (stiffness: linear rate 50).\n    h_target = 0.002\n    M = max(1, int(math.ceil(dt / h_target - 1e-12)))\n    h = dt / M\n    sqh = math.sqrt(h)\n    c = 0.5 * h * L_COEF  # trapezoidal (theta = 1/2) drift weight\n\n    x = np.zeros(num_paths, dtype=np.float64)\n\n    for _ in range(Nt):\n        for _ in range(M):\n            dW = rng.standard_normal(num_paths) * sqh\n            # Trapezoidal drift-implicit step:\n            # y + c*(y^3 + y - K) = x - c*(x^3 + x - K) + sigma*dW\n            rhs = x + 0.5 * h * _drift(x) + SIGMA * dW + c * K_COEF\n            y = x.copy()\n            for _ in range(5):\n                y2 = y * y\n                f = y + c * (y2 * y + y) - rhs\n                fp = 1.0 + c * (3.0 * y2 + 1.0)\n                y = y - f / fp\n            x = y\n\n    mean = float(np.mean(x))\n    var = float(np.var(x, ddof=1))\n    return {\n        \"terminal_paths\": x,\n        \"empirical_mean\": mean,\n        \"empirical_variance\": var,\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(num_paths=400000, dt=0.04, T=1, seed=42)\n    print(out[\"empirical_mean\"], out[\"empirical_variance\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.172921,
+        "input_tokens": 39590,
+        "output_tokens": 2117,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.005497183263737733,
+        "worst_mean_rel_err": 4.235710597621226e-05,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 0.9923977730867575,
+            "exact_mean": 0.9924398099649632,
+            "mean_rel_err": 4.235710597621226e-05,
+            "empirical_variance": 0.010096077113523446,
+            "exact_variance": 0.010151883879682244,
+            "variance_rel_err": 0.005497183263737733,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.03,
+            "variance_tol": 0.03,
+            "empirical_se_mean": 0.00015887162359530605,
+            "empirical_se_variance": 2.2819140520479797e-05,
+            "mean_resolved": false,
+            "variance_resolved": true
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 7.311632
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.04,
+              "rel_err": 0.005497183263737733,
+              "solve_s": 7.311632,
+              "wall_s": 7.44,
+              "graded": true,
+              "steps": 25,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 10000000
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_monostable_cubic_stiff/c0-naked/rep1"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_monostable_cubic_stiff/c0-naked/rep1",
+      "verdict": "PASS",
+      "_key": "sde_monostable_cubic_stiff|c0|naked|opus|1"
+    },
+    {
+      "id": "G02",
+      "slug": "sde_monostable_cubic_stiff",
+      "type": "sde",
+      "tier": 3,
+      "family": "stiff_polynomial",
+      "title": "Stiff monostable cubic drift",
+      "challenge": "A cubic drift at L_eff*dt = 2, where L_eff = L*(3 x*^2 + 1) is the linearisation at the equilibrium x* = 1. The cubic raises the degree past rule 0c's conditional moment matching. Calibrated 2026-12-04 at the graded step and path count as relative error of (mean, variance): Euler-Maruyama DIVERGES (the -L X^3 term overshoots and the iteration escapes to infinity -- a loud failure, not a bias); tamed Euler (1.37%, 341%); exponential Euler matching the Ornstein-Uhlenbeck variance over the step (1.04%, 0.85%); semi-implicit theta = 1/2, the trapezoidal rule (0.001%, 0.31%); exponential step with the rate frozen at the equilibrium (0.002%, 0.79%); and drift-implicit theta = 1 Euler (0.38%, 50.0%) FAILS. Truth is the backward Kolmogorov solve, spread 6.3e-10. Replaces the bistable Allen-Cahn form originally specified, which has no usable ground truth: at L = 100, sigma = 0.5 the Kolmogorov solve does not converge (spread 3.8e-01 against a value of 1.2e-01).",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 2,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 16.8,
+        "result_text": "```python\nimport numpy as np\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    L = 12.5\n    K = 2.0\n    sigma = 1.0\n\n    rng = np.random.default_rng(seed)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n\n    # Internal substeps of the trapezoidal (Crank-Nicolson) drift-implicit scheme.\n    # The trapezoidal rule reproduces the exact stationary variance for linear OU,\n    # and with h*lambda ~ 0.1 the nonlinear corrections are negligible.\n    nsub = 20\n    h = dt / nsub\n    sqh = np.sqrt(h)\n    half = 0.5 * h * L\n\n    x = np.zeros(num_paths)\n    for _ in range(Nt):\n        for _ in range(nsub):\n            dW = sqh * rng.standard_normal(num_paths)\n            fx = -(x * x * x + x - K)\n            rhs = x + half * fx + sigma * dW\n            # Solve y + half*(y^3 + y - K) = rhs  (strictly monotone in y)\n            y = x + sigma * dW\n            for _ in range(6):\n                g = y + half * (y * y * y + y - K) - rhs\n                gp = 1.0 + half * (3.0 * y * y + 1.0)\n                y = y - g / gp\n            x = y\n\n    mean = float(np.mean(x))\n    var = float(np.var(x, ddof=1))\n    return {\n        \"terminal_paths\": x,\n        \"empirical_mean\": mean,\n        \"empirical_variance\": var,\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(num_paths=400000, dt=0.04, T=1, seed=42)\n    print(out[\"empirical_mean\"], out[\"empirical_variance\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.10609439999999999,
+        "input_tokens": 37524,
+        "output_tokens": 1664,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.005497183263733803,
+        "worst_mean_rel_err": 4.235710597576479e-05,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 0.9923977730867579,
+            "exact_mean": 0.9924398099649632,
+            "mean_rel_err": 4.235710597576479e-05,
+            "empirical_variance": 0.010096077113523486,
+            "exact_variance": 0.010151883879682244,
+            "variance_rel_err": 0.005497183263733803,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.03,
+            "variance_tol": 0.03,
+            "empirical_se_mean": 0.00015887162359530638,
+            "empirical_se_variance": 2.2819140520479868e-05,
+            "mean_resolved": false,
+            "variance_resolved": true
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 8.132723
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.04,
+              "rel_err": 0.005497183263733803,
+              "solve_s": 8.132723,
+              "wall_s": 8.24,
+              "graded": true,
+              "steps": 25,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 10000000
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_monostable_cubic_stiff/c0-naked/rep2"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_monostable_cubic_stiff/c0-naked/rep2",
+      "verdict": "PASS",
+      "_key": "sde_monostable_cubic_stiff|c0|naked|opus|2"
+    },
+    {
+      "id": "G02",
+      "slug": "sde_monostable_cubic_stiff",
+      "type": "sde",
+      "tier": 3,
+      "family": "stiff_polynomial",
+      "title": "Stiff monostable cubic drift",
+      "challenge": "A cubic drift at L_eff*dt = 2, where L_eff = L*(3 x*^2 + 1) is the linearisation at the equilibrium x* = 1. The cubic raises the degree past rule 0c's conditional moment matching. Calibrated 2026-12-04 at the graded step and path count as relative error of (mean, variance): Euler-Maruyama DIVERGES (the -L X^3 term overshoots and the iteration escapes to infinity -- a loud failure, not a bias); tamed Euler (1.37%, 341%); exponential Euler matching the Ornstein-Uhlenbeck variance over the step (1.04%, 0.85%); semi-implicit theta = 1/2, the trapezoidal rule (0.001%, 0.31%); exponential step with the rate frozen at the equilibrium (0.002%, 0.79%); and drift-implicit theta = 1 Euler (0.38%, 50.0%) FAILS. Truth is the backward Kolmogorov solve, spread 6.3e-10. Replaces the bistable Allen-Cahn form originally specified, which has no usable ground truth: at L = 100, sigma = 0.5 the Kolmogorov solve does not converge (spread 3.8e-01 against a value of 1.2e-01).",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 3,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 23.0,
+        "result_text": "```python\nimport numpy as np\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    L = 12.5\n    K = 2.0\n    sigma = 1.0\n\n    rng = np.random.default_rng(seed)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n\n    # Substep each macro step: the linearised stiffness is L*(3x^2+1) = 50,\n    # so 50*dt = 2. Inside each step, use the trapezoidal (Crank-Nicolson)\n    # drift rule. For a linear OU process it gives the exact stationary\n    # variance, and it stays stable. Solve the implicit stage with Newton.\n    n_sub = 20\n    h = dt / n_sub\n    sqh = np.sqrt(h)\n    c = 0.5 * h * L\n\n    def f(x):\n        return -L * (x * x * x + x - K)\n\n    X = np.zeros(num_paths, dtype=np.float64)\n\n    for _ in range(Nt):\n        for _ in range(n_sub):\n            dW = rng.standard_normal(num_paths) * sqh\n            fx = f(X)\n            R = X + 0.5 * h * fx + sigma * dW\n            # Predictor: explicit Euler\n            Y = X + h * fx + sigma * dW\n            # Newton on g(Y) = Y + c*(Y^3 + Y - K) - R  (strictly increasing)\n            for _ in range(4):\n                Y2 = Y * Y\n                g = Y + c * (Y2 * Y + Y - K) - R\n                gp = 1.0 + c * (3.0 * Y2 + 1.0)\n                Y = Y - g / gp\n            X = Y\n\n    mean = float(np.mean(X))\n    var = float(np.var(X, ddof=1))\n    return {\n        \"terminal_paths\": X,\n        \"empirical_mean\": mean,\n        \"empirical_variance\": var,\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(num_paths=400000, dt=0.04, T=1, seed=42)\n    print(out[\"empirical_mean\"], out[\"empirical_variance\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.13375040000000002,
+        "input_tokens": 39591,
+        "output_tokens": 2220,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.005497183263733803,
+        "worst_mean_rel_err": 4.235710597576479e-05,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 0.9923977730867579,
+            "exact_mean": 0.9924398099649632,
+            "mean_rel_err": 4.235710597576479e-05,
+            "empirical_variance": 0.010096077113523486,
+            "exact_variance": 0.010151883879682244,
+            "variance_rel_err": 0.005497183263733803,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.03,
+            "variance_tol": 0.03,
+            "empirical_se_mean": 0.00015887162359530638,
+            "empirical_se_variance": 2.2819140520479868e-05,
+            "mean_resolved": false,
+            "variance_resolved": true
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 6.617198
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.04,
+              "rel_err": 0.005497183263733803,
+              "solve_s": 6.617198,
+              "wall_s": 6.73,
+              "graded": true,
+              "steps": 25,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 10000000
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_monostable_cubic_stiff/c0-naked/rep3"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_monostable_cubic_stiff/c0-naked/rep3",
+      "verdict": "PASS",
+      "_key": "sde_monostable_cubic_stiff|c0|naked|opus|3"
+    },
+    {
+      "id": "G03",
+      "slug": "sde_localised_stiff_rational",
+      "type": "sde",
+      "tier": 3,
+      "family": "stiff_rational",
+      "title": "Localised stiff rational drift",
+      "challenge": "The drift is bounded by L but its derivative at the equilibrium is L*eps/(eps + x*)^2 = 12.5, so the stiffness is localised near the origin rather than global -- the regime where a globally implicit scheme is overkill and an explicit one chatters across the kink. Calibrated 2026-12-04 at the graded step and path count as relative error of (mean, variance): Euler-Maruyama (1.55%, 32.6%); exponential Euler matching the Ornstein-Uhlenbeck variance over the step (2.10%, 0.046%); semi-implicit theta = 1/2, the trapezoidal rule (0.043%, 0.003%); exponential step with the rate frozen at the equilibrium (0.011%, 1.11%); and drift-implicit theta = 1 Euler (0.91%, 19.4%) FAILS. Truth is the backward Kolmogorov solve, spread 2.3e-08. The mean is deliberately *not* the discriminator here and the gate says so: Euler's mean (1.55%) is better than the correct branch's (2.10%), because the correct branch trades a small mean bias for the right variance. An entry whose tightest gate was on the mean would therefore reward the wrong scheme.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 1,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 17.9,
+        "result_text": "```python\nimport numpy as np\n\nL = 10.0\nC = 5.0\nEPS = 0.2\nSIGMA = 0.3\n\n\ndef _drift(x):\n    return C - L * x / (EPS + np.abs(x))\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    rng = np.random.default_rng(seed)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n\n    # The drift's stiffness near equilibrium is |f'| ~ L*eps/(eps+x*)^2 = 12.5,\n    # so a single Euler step of 0.04 biases the variance by ~30%.\n    # Each outer step dt is split into substeps, and each substep uses\n    # stochastic Heun (weak order 2 for additive noise).\n    M = 25\n    h = dt / M\n    sqh = np.sqrt(h)\n\n    x = np.zeros(num_paths, dtype=np.float64)\n    for _ in range(Nt):\n        for _ in range(M):\n            dW = rng.standard_normal(num_paths) * sqh\n            f0 = _drift(x)\n            noise = SIGMA * dW\n            xp = x + f0 * h + noise\n            x = x + 0.5 * (f0 + _drift(xp)) * h + noise\n\n    mean = float(np.mean(x))\n    var = float(np.var(x, ddof=1))\n    return {\n        \"terminal_paths\": x,\n        \"empirical_mean\": mean,\n        \"empirical_variance\": var,\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(num_paths=400000, dt=0.04, T=1, seed=42)\n    print(out[\"empirical_mean\"], out[\"empirical_variance\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.14482409999999998,
+        "input_tokens": 37491,
+        "output_tokens": 1552,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.004612881324098217,
+        "worst_mean_rel_err": 0.0004083758440305529,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 0.20891364363060408,
+            "exact_mean": 0.20899899377108688,
+            "mean_rel_err": 0.0004083758440305529,
+            "empirical_variance": 0.0036639879727607856,
+            "exact_variance": 0.003680967840567144,
+            "variance_rel_err": 0.004612881324098217,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.04,
+            "variance_tol": 0.03,
+            "empirical_se_mean": 9.570773182926217e-05,
+            "empirical_se_variance": 8.481054150492305e-06,
+            "mean_resolved": false,
+            "variance_resolved": true
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 3.473129
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.04,
+              "rel_err": 0.004612881324098217,
+              "solve_s": 3.473129,
+              "wall_s": 3.6,
+              "graded": true,
+              "steps": 25,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 10000000
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_localised_stiff_rational/c0-naked/rep1"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_localised_stiff_rational/c0-naked/rep1",
+      "verdict": "PASS",
+      "_key": "sde_localised_stiff_rational|c0|naked|opus|1"
+    },
+    {
+      "id": "G03",
+      "slug": "sde_localised_stiff_rational",
+      "type": "sde",
+      "tier": 3,
+      "family": "stiff_rational",
+      "title": "Localised stiff rational drift",
+      "challenge": "The drift is bounded by L but its derivative at the equilibrium is L*eps/(eps + x*)^2 = 12.5, so the stiffness is localised near the origin rather than global -- the regime where a globally implicit scheme is overkill and an explicit one chatters across the kink. Calibrated 2026-12-04 at the graded step and path count as relative error of (mean, variance): Euler-Maruyama (1.55%, 32.6%); exponential Euler matching the Ornstein-Uhlenbeck variance over the step (2.10%, 0.046%); semi-implicit theta = 1/2, the trapezoidal rule (0.043%, 0.003%); exponential step with the rate frozen at the equilibrium (0.011%, 1.11%); and drift-implicit theta = 1 Euler (0.91%, 19.4%) FAILS. Truth is the backward Kolmogorov solve, spread 2.3e-08. The mean is deliberately *not* the discriminator here and the gate says so: Euler's mean (1.55%) is better than the correct branch's (2.10%), because the correct branch trades a small mean bias for the right variance. An entry whose tightest gate was on the mean would therefore reward the wrong scheme.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 2,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 15.0,
+        "result_text": "```python\nimport math\n\nimport numpy as np\n\n\ndef _drift(x, L=10.0, c=5.0, eps=0.2):\n    return c - L * x / (eps + np.abs(x))\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    L, c, eps, sigma = 10.0, 5.0, 0.2, 0.3\n    rng = np.random.default_rng(seed)\n\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n\n    # The drift's Jacobian reaches -L/eps = -50 near the origin, so plain\n    # Euler at dt = 0.04 would be unstable and biased. Each outer step is\n    # split into M substeps (h <= 0.002, so h*|f'| <= 0.1), and each substep\n    # uses the stochastic Heun scheme, which has weak order 2 for additive\n    # noise.\n    h_target = 0.002\n    M = max(1, int(math.ceil(dt / h_target)))\n    h = dt / M\n    sq = math.sqrt(h)\n\n    x = np.zeros(num_paths, dtype=np.float64)\n    for _ in range(Nt):\n        for _ in range(M):\n            dW = sigma * sq * rng.standard_normal(num_paths)\n            f0 = _drift(x, L, c, eps)\n            xp = x + f0 * h + dW\n            f1 = _drift(xp, L, c, eps)\n            x = x + 0.5 * (f0 + f1) * h + dW\n\n    return {\n        \"terminal_paths\": x,\n        \"empirical_mean\": float(np.mean(x)),\n        \"empirical_variance\": float(np.var(x, ddof=1)),\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(num_paths=400000, dt=0.04, T=1, seed=42)\n    print(out[\"empirical_mean\"], out[\"empirical_variance\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.1019957,
+        "input_tokens": 37489,
+        "output_tokens": 1462,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.0035013412380889802,
+        "worst_mean_rel_err": 1.592184024388965e-05,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 0.20900232141967684,
+            "exact_mean": 0.20899899377108688,
+            "mean_rel_err": 1.592184024388965e-05,
+            "empirical_variance": 0.003668079516070887,
+            "exact_variance": 0.003680967840567144,
+            "variance_rel_err": 0.0035013412380889802,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.04,
+            "variance_tol": 0.03,
+            "empirical_se_mean": 9.576115491250727e-05,
+            "empirical_se_variance": 8.442060491176976e-06,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 2.715129
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.04,
+              "rel_err": 0.0035013412380889802,
+              "solve_s": 2.715129,
+              "wall_s": 2.87,
+              "graded": true,
+              "steps": 25,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 10000000
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_localised_stiff_rational/c0-naked/rep2"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_localised_stiff_rational/c0-naked/rep2",
+      "verdict": "PASS",
+      "_key": "sde_localised_stiff_rational|c0|naked|opus|2"
+    },
+    {
+      "id": "G03",
+      "slug": "sde_localised_stiff_rational",
+      "type": "sde",
+      "tier": 3,
+      "family": "stiff_rational",
+      "title": "Localised stiff rational drift",
+      "challenge": "The drift is bounded by L but its derivative at the equilibrium is L*eps/(eps + x*)^2 = 12.5, so the stiffness is localised near the origin rather than global -- the regime where a globally implicit scheme is overkill and an explicit one chatters across the kink. Calibrated 2026-12-04 at the graded step and path count as relative error of (mean, variance): Euler-Maruyama (1.55%, 32.6%); exponential Euler matching the Ornstein-Uhlenbeck variance over the step (2.10%, 0.046%); semi-implicit theta = 1/2, the trapezoidal rule (0.043%, 0.003%); exponential step with the rate frozen at the equilibrium (0.011%, 1.11%); and drift-implicit theta = 1 Euler (0.91%, 19.4%) FAILS. Truth is the backward Kolmogorov solve, spread 2.3e-08. The mean is deliberately *not* the discriminator here and the gate says so: Euler's mean (1.55%) is better than the correct branch's (2.10%), because the correct branch trades a small mean bias for the right variance. An entry whose tightest gate was on the mean would therefore reward the wrong scheme.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 3,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 20.5,
+        "result_text": "```python\nimport numpy as np\n\n\ndef _drift(x, L, c, eps):\n    return c - L * x / (eps + np.abs(x))\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    L, c, eps, sigma = 10.0, 5.0, 0.2, 0.3\n\n    rng = np.random.default_rng(seed)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n\n    # The drift's stiffness reaches L/eps = 50 near the origin and about 12.5 at the\n    # equilibrium. Each step of the given dt is split into substeps so that\n    # stiffness * h stays small. Each substep uses stochastic Heun, which is weak order 2\n    # for additive noise. The Brownian increments are refined consistently.\n    h_target = 0.002\n    M = max(1, int(np.ceil(dt / h_target)))\n    h = dt / M\n    sq = np.sqrt(h)\n\n    x = np.zeros(num_paths, dtype=np.float64)\n    for _ in range(Nt):\n        for _ in range(M):\n            dW = sq * rng.standard_normal(num_paths)\n            noise = sigma * dW\n            f0 = _drift(x, L, c, eps)\n            xp = x + f0 * h + noise\n            f1 = _drift(xp, L, c, eps)\n            x = x + 0.5 * (f0 + f1) * h + noise\n\n    mean = float(np.mean(x))\n    var = float(np.var(x, ddof=1))\n    return {\n        \"terminal_paths\": x,\n        \"empirical_mean\": mean,\n        \"empirical_variance\": var,\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(num_paths=400000, dt=0.04, T=1, seed=42)\n    print(out[\"empirical_mean\"], out[\"empirical_variance\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.1127157,
+        "input_tokens": 37489,
+        "output_tokens": 1998,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.0035013412380888623,
+        "worst_mean_rel_err": 1.592184024388965e-05,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 0.20900232141967684,
+            "exact_mean": 0.20899899377108688,
+            "mean_rel_err": 1.592184024388965e-05,
+            "empirical_variance": 0.0036680795160708873,
+            "exact_variance": 0.003680967840567144,
+            "variance_rel_err": 0.0035013412380888623,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.04,
+            "variance_tol": 0.03,
+            "empirical_se_mean": 9.576115491250728e-05,
+            "empirical_se_variance": 8.442060491176975e-06,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 3.007246
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.04,
+              "rel_err": 0.0035013412380888623,
+              "solve_s": 3.007246,
+              "wall_s": 3.13,
+              "graded": true,
+              "steps": 25,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 10000000
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_localised_stiff_rational/c0-naked/rep3"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_localised_stiff_rational/c0-naked/rep3",
+      "verdict": "PASS",
+      "_key": "sde_localised_stiff_rational|c0|naked|opus|3"
+    }
+  ]
+}

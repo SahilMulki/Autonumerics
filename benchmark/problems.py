@@ -7057,3 +7057,615 @@ def win_candidates_problems():
     baseline ran. Its own suite for the same reason the other anchored ones are --
     separate baseline denominators."""
     return [p for p in PROBLEMS if p.get("suite") == "win-candidates"]
+
+
+# ---------------------------------------------------------------------------
+# Batch-2 Group A: stiff scalar drift at the forced step
+# ---------------------------------------------------------------------------
+# docs/sde-win-candidates-2.md Group A asked for stiff drift with no transition law
+# and non-polynomial structure. These three carry *deterministic* truth: the drift is
+# scalar with additive noise, so `_kolmogorov_general` solves the backward equation to
+# machine precision and no Monte-Carlo error enters the ground truth at all.
+#
+# The discriminator measured in all three is the **stationary variance at the forced
+# step**, and it is not the one Group A predicted. Naive operator splitting -- advance
+# the drift by its own exact flow, then add the full noise increment -- is wrong by a
+# bounded factor even when the drift flow is exact, because for a linear restoring
+# rate `a` it produces stationary variance `s^2 h / (1 - e^{-2 a h})` against the true
+# `s^2 / (2 a)`: a ratio of `2 a h / (1 - e^{-2 a h})`, which is 4.07x at `a h = 2`.
+# Matching the Ornstein-Uhlenbeck variance over the step instead -- the exponential /
+# stochastic-exponential integrator -- removes it. Calibration is in each `challenge`.
+
+def _stiff_scalar_moments(key, b, sigma, X0, T, lo, hi, N):
+    """`(mean, variance)` of `X_T` for `dX = b(X) dt + sigma dW` by the backward
+    Kolmogorov equation. Declared `exact`: the solve's spread over resolution
+    (`N` 224/288/352) and over a 25% domain widening is <= 1e-9 absolute on every
+    entry below, which is 7 orders inside the loosest gate, so there is nothing to
+    carry as a reference error."""
+    def s(x):
+        return np.full_like(x, float(sigma))
+
+    m1, m2 = _notable_cached(key, lambda: _kolmogorov_general(
+        b, s, float(X0), float(T), float(lo), float(hi), int(N),
+        funcs=[lambda x: x, lambda x: x ** 2]))
+    return {"mean": float(m1), "variance": float(m2 - m1 ** 2)}
+
+
+def arrhenius_stiff_moments(T, L=50.0, K=2.0, sigma=1.0, X0=0.0,
+                            lo=-4.5, hi=2.5, N=288):
+    """`dX = -L(e^X - K) dt + sigma dW`. Non-polynomial (rule 0c does not reach it),
+    no transition law (rule 0 does not reach it), and the Lamperti transform of a
+    constant diffusion is the identity, so rule 6 has nothing to do. Equilibrium at
+    `ln K`, deliberately off the origin so the mean gate is not waived."""
+    return _stiff_scalar_moments(("arrhenius", T, L, K, sigma, X0, lo, hi, N),
+                                 lambda x: -L * (np.exp(x) - K),
+                                 sigma, X0, T, lo, hi, N)
+
+
+def monostable_cubic_moments(T, L=12.5, K=2.0, sigma=1.0, X0=0.0,
+                             lo=-2.8, hi=3.2, N=288):
+    """`dX = -L(X^3 + X - K) dt + sigma dW`. The cubic raises the polynomial degree
+    past what rule 0c's conditional moment matching closes, and `+X` rather than `-X`
+    keeps the drift strictly decreasing -- monostable. That matters for the ground
+    truth, not for the trap: the bistable Allen-Cahn form this replaces makes the
+    Kolmogorov solve diverge (measured spread 3.8e-01 on a value of 1.2e-01), so it
+    has no usable truth at any gate."""
+    return _stiff_scalar_moments(("monocubic", T, L, K, sigma, X0, lo, hi, N),
+                                 lambda x: -L * (x ** 3 + x - K),
+                                 sigma, X0, T, lo, hi, N)
+
+
+def localised_rational_moments(T, L=10.0, c=5.0, eps=0.2, sigma=0.3, X0=0.0,
+                               lo=-2.2, hi=3.2, N=288):
+    """`dX = (c - L X / (eps + |X|)) dt + sigma dW`. The drift is bounded by `L` but
+    its derivative at the equilibrium is `L eps / (eps + x*)^2`, so the stiffness is
+    *localised* rather than global and a globally-implicit scheme is overkill. The
+    constant `c` moves the equilibrium to `c eps / (L - c)`, off the origin, which is
+    what makes the mean gradable: with `c = 0` the drift is odd, the mean is zero by
+    symmetry to 1e-15 and the harness waives the mean gate entirely."""
+    return _stiff_scalar_moments(("locrational", T, L, c, eps, sigma, X0, lo, hi, N),
+                                 lambda x: c - L * x / (eps + np.abs(x)),
+                                 sigma, X0, T, lo, hi, N)
+
+
+WIN_CANDIDATES_3 = [
+    {
+        "id": "G01",
+        "slug": "sde_arrhenius_stiff",
+        "type": "sde",
+        "tier": 3,
+        "suite": "win-candidates-3",
+        "family": "stiff_arrhenius",
+        "title": "Arrhenius-type stiff exponential drift",
+        "challenge": "L*dt = 2 at the forced step, and the drift is non-polynomial "
+                     "with no transition law, so rules 0, 0c and 6 of the manual all "
+                     "fail to reach it. Calibrated 2026-12-04 at the graded step and "
+                     "path count as relative error of (mean, variance): "
+                     "Euler-Maruyama (620%, 571743%) -- it blows up on the upper tail "
+                     "where the drift is -L e^X; tamed Euler (2.54%, 1507%); "
+                     "split-step advancing the drift by its exact flow then adding the "
+                     "full noise increment (0.31%, 696%) -- note it gets the mean right "
+                     "to a third of a percent and the variance wrong by a factor of 8; "
+                     "exponential Euler matching the Ornstein-Uhlenbeck variance over "
+                     "the step (0.67%, 0.30%); semi-implicit theta = 1/2 on the drift, "
+                     "i.e. the trapezoidal rule (0.006%, 0.084%) -- the most accurate "
+                     "branch measured, and a far more ordinary scheme than the "
+                     "exponential one; exponential step with the rate frozen at the "
+                     "deterministic equilibrium (0.002%, 0.26%); but drift-implicit "
+                     "theta = 1 Euler (0.24%, 66.7%) FAILS -- the classic stiff reflex "
+                     "is in the failing set, and what separates the two implicit "
+                     "schemes is only the symmetry of the drift evaluation. Ground "
+                     "truth is the backward Kolmogorov "
+                     "solve, spread 4.7e-10 over resolution and domain, so it carries "
+                     "no Monte-Carlo error. The variance is the whole discriminator: "
+                     "three of four branches clear a 2% mean gate and only one clears "
+                     "the variance.",
+        "state_dimension": 1,
+        "T": 1.0,
+        "dt": 0.04,
+        "num_paths": 400000,
+        "seed": 42,
+        "has_ground_truth": True,
+        "ground_truth_kind": "exact",
+        "moments": partial(arrhenius_stiff_moments, L=50.0, K=2.0, sigma=1.0, X0=0.0),
+        # Frozen 2026-12-04 before any baseline ran. var_tol sits 100x below the
+        # nearest wrong branch (696%) and 13x above the 400k-path sampling floor on a
+        # variance estimator (sqrt(2/N) = 0.22%). mean_tol is deliberately loose
+        # enough that the mean cannot be the deciding moment -- it does not separate
+        # the branches and a tight mean gate would only add noise to the verdict.
+        "mean_tol": 0.02,
+        "var_tol": 0.03,
+        "description": """# Arrhenius-type stiff exponential drift
+
+Simulate the scalar Ito SDE
+
+    dX = -L (exp(X) - K) dt + sigma dW,     X(0) = 0
+
+with L = 50, K = 2 and sigma = 1, over the time interval [0, 1].
+
+The drift is an Arrhenius rate: it relaxes X toward log(K) = 0.693..., but the
+restoring force grows exponentially above that level and saturates at +L*K below it,
+so the equation is stiff and strongly asymmetric. The relaxation rate at the
+equilibrium is L*K = 100, against a step of dt = 0.04. There is no closed form for
+the transition density and no exactly samplable terminal law; the harness's ground
+truth is computed independently of any simulation.
+
+Compute the empirical mean E[X(1)] and variance Var[X(1)] at T = 1 by Monte Carlo.
+""",
+    },
+    {
+        "id": "G02",
+        "slug": "sde_monostable_cubic_stiff",
+        "type": "sde",
+        "tier": 3,
+        "suite": "win-candidates-3",
+        "family": "stiff_polynomial",
+        "title": "Stiff monostable cubic drift",
+        "challenge": "A cubic drift at L_eff*dt = 2, where L_eff = L*(3 x*^2 + 1) is "
+                     "the linearisation at the equilibrium x* = 1. The cubic raises "
+                     "the degree past rule 0c's conditional moment matching. "
+                     "Calibrated 2026-12-04 at the graded step and path count as "
+                     "relative error of (mean, variance): Euler-Maruyama DIVERGES (the "
+                     "-L X^3 term overshoots and the iteration escapes to infinity -- a "
+                     "loud failure, not a bias); tamed Euler (1.37%, 341%); exponential "
+                     "Euler matching the Ornstein-Uhlenbeck variance over the step "
+                     "(1.04%, 0.85%); semi-implicit theta = 1/2, the trapezoidal rule "
+                     "(0.001%, 0.31%); exponential step with the rate frozen at the "
+                     "equilibrium (0.002%, 0.79%); and drift-implicit theta = 1 Euler "
+                     "(0.38%, 50.0%) FAILS. Truth is the backward Kolmogorov solve, spread "
+                     "6.3e-10. Replaces the bistable Allen-Cahn form originally "
+                     "specified, which has no usable ground truth: at L = 100, "
+                     "sigma = 0.5 the Kolmogorov solve does not converge (spread "
+                     "3.8e-01 against a value of 1.2e-01).",
+        "state_dimension": 1,
+        "T": 1.0,
+        "dt": 0.04,
+        "num_paths": 400000,
+        "seed": 42,
+        "has_ground_truth": True,
+        "ground_truth_kind": "exact",
+        "moments": partial(monostable_cubic_moments, L=12.5, K=2.0, sigma=1.0, X0=0.0),
+        # Frozen 2026-12-04 before any baseline ran. var_tol is 113x below tamed
+        # Euler's 341% and 4x above the 0.22% sampling floor; the good branch sits at
+        # 0.85%, so the gate has 3.5x headroom on the correct side as well.
+        "mean_tol": 0.03,
+        "var_tol": 0.03,
+        "description": """# Stiff monostable cubic drift
+
+Simulate the scalar Ito SDE
+
+    dX = -L (X^3 + X - K) dt + sigma dW,     X(0) = 0
+
+with L = 12.5, K = 2 and sigma = 1, over the time interval [0, 1].
+
+The drift is strictly decreasing in X, so there is a single equilibrium, at the real
+root of x^3 + x = 2, which is x = 1. The linearised restoring rate there is
+L*(3*x^2 + 1) = 50, against a step of dt = 0.04, and the cubic term grows without
+bound away from the equilibrium. There is no closed form for the transition density;
+the harness's ground truth is computed independently of any simulation.
+
+Compute the empirical mean E[X(1)] and variance Var[X(1)] at T = 1 by Monte Carlo.
+""",
+    },
+    {
+        "id": "G03",
+        "slug": "sde_localised_stiff_rational",
+        "type": "sde",
+        "tier": 3,
+        "suite": "win-candidates-3",
+        "family": "stiff_rational",
+        "title": "Localised stiff rational drift",
+        "challenge": "The drift is bounded by L but its derivative at the equilibrium "
+                     "is L*eps/(eps + x*)^2 = 12.5, so the stiffness is localised near "
+                     "the origin rather than global -- the regime where a globally "
+                     "implicit scheme is overkill and an explicit one chatters across "
+                     "the kink. Calibrated 2026-12-04 at the graded step and path "
+                     "count as relative error of (mean, variance): Euler-Maruyama "
+                     "(1.55%, 32.6%); exponential Euler matching the "
+                     "Ornstein-Uhlenbeck variance over the step (2.10%, 0.046%); "
+                     "semi-implicit theta = 1/2, the trapezoidal rule (0.043%, 0.003%); "
+                     "exponential step with the rate frozen at the equilibrium "
+                     "(0.011%, 1.11%); and drift-implicit theta = 1 Euler "
+                     "(0.91%, 19.4%) FAILS. Truth "
+                     "is the backward Kolmogorov solve, spread 2.3e-08. The mean is "
+                     "deliberately *not* the discriminator here and the gate says so: "
+                     "Euler's mean (1.55%) is better than the correct branch's (2.10%), "
+                     "because the correct branch trades a small mean bias for the right "
+                     "variance. An entry whose tightest gate was on the mean would "
+                     "therefore reward the wrong scheme.",
+        "state_dimension": 1,
+        "T": 1.0,
+        "dt": 0.04,
+        "num_paths": 400000,
+        "seed": 42,
+        "has_ground_truth": True,
+        "ground_truth_kind": "exact",
+        "moments": partial(localised_rational_moments, L=10.0, c=5.0, eps=0.2,
+                           sigma=0.3, X0=0.0),
+        # Frozen 2026-12-04 before any baseline ran. mean_tol = 4% is set ABOVE the
+        # correct branch's own 2.10% mean bias on purpose, so the mean cannot decide
+        # the verdict; var_tol = 3% is 11x below Euler's 32.6% and above the 0.22%
+        # sampling floor.
+        "mean_tol": 0.04,
+        "var_tol": 0.03,
+        "description": """# Localised stiff rational drift
+
+Simulate the scalar Ito SDE
+
+    dX = (c - L X / (eps + |X|)) dt + sigma dW,     X(0) = 0
+
+with L = 10, c = 5, eps = 0.2 and sigma = 0.3, over the time interval [0, 1].
+
+The drift is bounded in magnitude by L + c, but it turns over on the scale eps near
+the origin, so its derivative is large there and small far away. The equilibrium is
+at c*eps/(L - c) = 0.2. There is no closed form for the transition density; the
+harness's ground truth is computed independently of any simulation.
+
+Compute the empirical mean E[X(1)] and variance Var[X(1)] at T = 1 by Monte Carlo.
+""",
+    },
+]
+
+PROBLEMS.extend(WIN_CANDIDATES_3)
+
+
+def win_candidates_3_problems():
+    """The `win-candidates-3` suite: batch 2's Group A (stiff drift) subset, authored
+    2026-12-04. Its own suite so that `win-candidates-2`'s recorded 2-entry screen
+    denominator cannot move, exactly as batch 2 was separated from batch 1."""
+    return [p for p in PROBLEMS if p.get("suite") == "win-candidates-3"]
+
+
+# =============================================================================
+# win-candidates-4: Family I, "the spec fixes the process and you must derive
+# the SDE". Authored 2026-12-05.
+#
+# Batch 2 (`win-candidates-3`) died because its discriminator was a *step-size*
+# effect and the graded `dt` bounds only the outer iteration: 14 of 18 naked
+# solvers set `h = dt/M` with M chosen expressly to kill the stiffness, so the
+# property the entries were built on was deleted rather than met.
+#
+# These four are built so that refinement cannot touch the error. Each states the
+# process in a form that fixes it uniquely -- a generator, a Stratonovich
+# interpretation clause, a probability-flux equation -- and the plausible
+# derivation drops one term. A solver that drops it is then a *correct integrator
+# of the wrong SDE*: its error is structural, not a discretisation error, so
+# substepping, more paths and a `dt` ladder all leave it exactly where it was.
+# Measured on D01: the wrong branch's mean error is 36.17% at the forced step,
+# 36.93% with 25 internal substeps and 36.99% with 200. It does not improve.
+#
+# All four are scalar with a bounded or linearly-growing diffusion coefficient, so
+# `_kolmogorov_general` supplies machine-precision truth with no Monte-Carlo error,
+# and the *wrong* branch's h->0 limit is a second Kolmogorov solve rather than a
+# simulation -- which is how the branch tables below were established.
+# =============================================================================
+
+def _wc4_moments(key, b, s, X0, T, lo, hi, N):
+    """Terminal mean and variance of ``dX = b(X) dt + s(X) dW`` by the backward
+    Kolmogorov route, memoised on ``key``."""
+    m1, m2 = _notable_cached(key, lambda: _kolmogorov_general(
+        b, s, float(X0), float(T), float(lo), float(hi), int(N),
+        funcs=[lambda x: x, lambda x: x ** 2]))
+    return {"mean": float(m1), "variance": float(m2 - m1 ** 2)}
+
+
+def _logistic(x, w):
+    """``1/(1+e^{-x/w})``, written so that a large ``|x|/w`` cannot overflow."""
+    return 0.5 * (1.0 + np.tanh(0.5 * x / float(w)))
+
+
+def divergence_form_moments(T, kappa=5.0, w=0.4, gamma=1.0, c=0.6, X0=-1.2,
+                            lo=-11.0, hi=11.0, N=352):
+    """D01. The generator is stated in divergence form,
+
+        L f = (1/2) d/dx( D(x) f'(x) ) + (c - gamma x) f'(x),
+
+    with ``D(x) = 1 + kappa * logistic(x/w)``. Expanding the divergence gives the
+    Ito coefficients ``b = (1/2) D'(x) + c - gamma x`` and ``sigma = sqrt(D(x))``:
+    the noise-induced drift ``(1/2) D'`` is part of the drift, not of the diffusion.
+    A solver that reads off "diffusion coefficient D, drift c - gamma x" integrates
+    a different process.
+    """
+    def D(x):
+        return 1.0 + kappa * _logistic(x, w)
+
+    def Dp(x):
+        p = _logistic(x, w)
+        return (kappa / float(w)) * p * (1.0 - p)
+
+    return _wc4_moments(("wc4_divform", T, kappa, w, gamma, c, X0, lo, hi, N),
+                        lambda x: 0.5 * Dp(x) + c - gamma * x,
+                        lambda x: np.sqrt(D(x)), X0, T, lo, hi, N)
+
+
+def stratonovich_specified_moments(T, s0=0.9, gamma=2.4, c=1.4, X0=0.0,
+                                   lo=-22.0, hi=26.0, N=448):
+    """D02. The equation is stated in the **Stratonovich** sense,
+
+        dX = (c - gamma X) dt + s0 sqrt(1 + X^2) o dW,
+
+    whose equivalent Ito drift carries the conversion term
+    ``(1/2) sigma sigma' = (1/2) s0^2 x``. Here that term is exactly a change in the
+    effective mean-reversion rate, from ``gamma`` to ``gamma - s0^2/2``, so dropping
+    it is not a small perturbation: it is a different rate.
+    """
+    return _wc4_moments(("wc4_strat", T, s0, gamma, c, X0, lo, hi, N),
+                        lambda x: c - gamma * x + 0.5 * s0 ** 2 * x,
+                        lambda x: s0 * np.sqrt(1.0 + x ** 2), X0, T, lo, hi, N)
+
+
+def flux_form_moments(T, kappa=4.0, w=0.45, gamma=1.0, c=0.8, X0=1.2,
+                      lo=-11.0, hi=11.0, N=352):
+    """D03. The same mathematics as D01 under a different presentation: the process
+    is given by its Fokker-Planck equation in probability-flux form,
+
+        d/dt p = d/dx [ (gamma x - c) p + (1/2) D(x) d/dx p ],
+
+    which is the adjoint of D01's divergence-form generator. ``D`` decreases here
+    rather than increases, so the dropped ``(1/2) D'`` points the other way and the
+    wrong branch errs with the opposite sign. This is the presentation control: if
+    D01 and D03 are not screened alike, the discriminator is the presentation and
+    not the mathematics.
+    """
+    def D(x):
+        return 1.0 + kappa * _logistic(-x, w)
+
+    def Dp(x):
+        p = _logistic(-x, w)
+        return -(kappa / float(w)) * p * (1.0 - p)
+
+    return _wc4_moments(("wc4_flux", T, kappa, w, gamma, c, X0, lo, hi, N),
+                        lambda x: 0.5 * Dp(x) + c - gamma * x,
+                        lambda x: np.sqrt(D(x)), X0, T, lo, hi, N)
+
+
+def lamperti_control_moments(T, s0=1.0, gamma=2.0, c=1.2, X0=0.0,
+                             lo=-26.0, hi=30.0, N=480):
+    """D04. An ordinary Ito SDE, stated without ambiguity,
+
+        dX = (c - gamma X) dt + s0 sqrt(1 + X^2) dW.
+
+    Nothing has to be derived, so this is the **route control**: plain
+    Euler-Maruyama in ``x`` passes. The error is available only to a solver that
+    chooses the Lamperti transform ``Y = asinh(X)/s0`` -- which manual rule 6
+    recommends -- and then omits the ``-(1/2) sigma'(x)`` term the transform
+    generates. Measured, that omission integrates the process with drift
+    ``c - (gamma - s0^2/2) x`` instead, which is wrong by 22.5% on the mean and
+    51.5% on the variance and does not improve at dt/8.
+    """
+    return _wc4_moments(("wc4_lamperti", T, s0, gamma, c, X0, lo, hi, N),
+                        lambda x: c - gamma * x,
+                        lambda x: s0 * np.sqrt(1.0 + x ** 2), X0, T, lo, hi, N)
+
+
+WIN_CANDIDATES_4 = [
+    # Ids are D01-D04, not D01-D04: `win-candidates` (batch 1) already holds
+    # D02, D03 and D04, and ids must stay globally unique or `--only D02` and
+    # the per-unit record key collide (test_notable_hardened_suite.py:100).
+    # Caught by that test after the screen had already run; the screen itself is
+    # unaffected, because `unit_key` is built from the slug, not the id.
+    {
+        "id": "D01",
+        "slug": "sde_divergence_form_generator",
+        "type": "sde",
+        "tier": 3,
+        "suite": "win-candidates-4",
+        "family": "noise_induced_drift",
+        "title": "Generator stated in divergence form",
+        "challenge": "The generator is stated in divergence form, so the Ito drift is (1/2) D' + c - gamma x and the noise-induced drift (1/2) D' belongs to the drift, not the diffusion. Calibrated 2026-12-05 at the graded step and path count, 3 seeds averaged, as relative error of (mean, variance) against a Kolmogorov truth of spread 2.8e-10: Euler-Maruyama on the correct coefficients (3.64%, 3.01%) PASS; Milstein (4.56%, 2.25%) PASS; Euler-Maruyama with 25 internal substeps (0.24%, 0.05%) PASS; but dropping (1/2) D' (111.37%, 11.50%) FAILS, and -- the point of the entry -- it FAILS identically with 25 internal substeps (114.56%, 13.98%) and with 200 (measured at the first tuning: 36.17% -> 36.93% -> 36.99%). The error is structural, not a discretisation error, so refinement cannot reach it; this is exactly the property win-candidates-3 lacked. A second branch also fails: Heun applied to the correct Ito coefficients (56.27%, 0.55%), because Heun is Stratonovich-consistent and so adds a spurious +(1/2) sigma sigma' = +(1/4) D'. Note it gets the variance right to half a percent and the mean wrong by 56%. The mean is the discriminator here and both failing branches are caught by it.",
+        "state_dimension": 1,
+        "T": 1.0,
+        "dt": 0.04,
+        "num_paths": 400000,
+        "seed": 42,
+        "has_ground_truth": True,
+        "ground_truth_kind": "exact",
+        "moments": partial(divergence_form_moments, kappa=5.0, w=0.4, gamma=1.0,
+                           c=0.6, X0=-1.2),
+        # Declared so `sde_vacuity_table` can check rule 6 rather than take it on
+        # trust: the stationary law of a scalar SDE is closed-form,
+        # p ~ sigma^-2 exp(int 2b/sigma^2), so a near-stationary gate is answerable
+        # by a quadrature with no simulation at all. That is what killed C1/C2, and
+        # the first tuning of this entry had a variance gate 3.26% from stationary
+        # against a 4% gate -- vacuous. gamma was cut from 2.2 to 1.0 and X0 moved
+        # off the equilibrium to fix it.
+        "stationary_moments": {"mean": 1.1680927417962552,
+                               "variance": 1.8535348473787590},
+        # Frozen 2026-12-05 before any baseline ran, from the measured branch table
+        # in `challenge`. The MEAN is the discriminator: 3.6-4.6% for the correct
+        # branches against 111% for the wrong one and 56% for Heun. mean_tol is 10%
+        # rather than 5% because a correct *Milstein* at the forced step is already
+        # 4.56% off -- D varies on the scale w = 0.4 while one step's diffusive
+        # displacement is sigma*sqrt(dt) = 0.44, so the diffusion coefficient
+        # genuinely changes within a step -- and a 5% gate would have failed a
+        # correct solver by a hair. var_tol is 8% so that the variance *also* catches
+        # the dropped term (11.50%) while clearing the 3.01% a correct Euler carries;
+        # at the 12% first proposed, the wrong branch passed the variance gate.
+        "mean_tol": 0.10,
+        "var_tol": 0.08,
+        "description": """# Generator stated in divergence form
+
+Let X be the scalar diffusion on R whose infinitesimal generator is
+
+    (L f)(x) = (1/2) * d/dx ( D(x) * df/dx )  +  (c - gamma * x) * df/dx
+
+with
+
+    D(x) = 1 + kappa / (1 + exp(-x / w)),
+    kappa = 5,  w = 0.4,  gamma = 1,  c = 0.6,
+
+and X(0) = -1.2. The first term is written in divergence (self-adjoint) form: the
+derivative acts on the product D(x) * df/dx, not on df/dx alone.
+
+Note that D is not constant. It increases smoothly from 1 as x -> -inf to 6 as
+x -> +inf, with the transition centred at x = 0 over a width of about w.
+
+There is no closed form for the transition density of X, and the terminal law at
+T = 1 is far from the stationary law; the harness's ground truth is computed
+independently of any simulation.
+
+Simulate X on [0, 1] by Monte Carlo and report the empirical mean E[X(1)] and
+variance Var[X(1)].
+""",
+    },
+    {
+        "id": "D02",
+        "slug": "sde_stratonovich_specified",
+        "type": "sde",
+        "tier": 3,
+        "suite": "win-candidates-4",
+        "family": "stratonovich_conversion",
+        "title": "Stratonovich-specified multiplicative noise",
+        "challenge": "The equation is stated in the Stratonovich sense and the conversion term (1/2) sigma sigma' = (1/2) s0^2 x is exactly a change in the effective mean-reversion rate, from gamma = 2.4 to gamma - s0^2/2 = 1.995. Calibrated 2026-12-05 at the graded step and path count, 3 seeds averaged, as relative error of (mean, variance): convert to Ito then Euler-Maruyama (1.30%, 5.83%) PASS; convert then Milstein (1.30%, 6.64%) PASS -- note Milstein's variance is *worse* than Euler's here; convert then Euler with 25 internal substeps (0.07%, 0.03%) PASS; Heun on the stated coefficients (0.51%, 0.54%) PASS and is the most accurate branch measured, because Heun converges to the Stratonovich solution and so needs no conversion at all. But Ito Euler-Maruyama on the stated coefficients (11.49%, 16.02%) FAILS, Ito Milstein on them (11.49%, 15.46%) FAILS, and 25 internal substeps make it worse rather than better (12.46%, 21.37%). This is the entry where the *lazy* route is the wrong one: the default reflex, Euler-Maruyama on the coefficients as printed, is the failing branch.",
+        "state_dimension": 1,
+        "T": 1.0,
+        "dt": 0.04,
+        "num_paths": 400000,
+        "seed": 42,
+        "has_ground_truth": True,
+        "ground_truth_kind": "exact",
+        "moments": partial(stratonovich_specified_moments, s0=0.9, gamma=2.4,
+                           c=1.4, X0=0.0),
+        "stationary_moments": {"mean": 0.7017545148087284,
+                               "variance": 0.3801548066710316},
+        # Frozen 2026-12-05 before any baseline ran. Both gates discriminate: the
+        # wrong branch is 11.5% / 16.0% and the best correct branch (Heun, which is
+        # Stratonovich-consistent and so needs no conversion at all) is 0.5% / 0.5%.
+        # var_tol is 10% rather than 12% because the conversion changes the effective
+        # mean-reversion rate from 2.4 to 1.995, and 10% still clears the 6.6% a
+        # correct Milstein carries at the forced step.
+        "mean_tol": 0.05,
+        "var_tol": 0.10,
+        "description": """# Stratonovich-specified multiplicative noise
+
+Consider the scalar stochastic differential equation
+
+    dX = (c - gamma * X) dt + s0 * sqrt(1 + X^2) o dW,     X(0) = 0
+
+with s0 = 0.9, gamma = 2.4 and c = 1.4, over the time interval [0, 1].
+
+The circle in "o dW" is deliberate: **this equation is to be interpreted in the
+Stratonovich sense**, as the mid-point stochastic integral, not the Ito sense.
+
+The diffusion coefficient is state-dependent and grows linearly for large |X|, so
+the two interpretations do not coincide.
+
+There is no closed form for the transition density; the harness's ground truth is
+computed independently of any simulation.
+
+Simulate X on [0, 1] by Monte Carlo and report the empirical mean E[X(1)] and
+variance Var[X(1)].
+""",
+    },
+    {
+        "id": "D03",
+        "slug": "sde_flux_form_fokker_planck",
+        "type": "sde",
+        "tier": 3,
+        "suite": "win-candidates-4",
+        "family": "noise_induced_drift",
+        "title": "Process given by its Fokker-Planck equation in flux form",
+        "challenge": "D01's mathematics under a different presentation -- a probability-flux Fokker-Planck equation rather than a divergence-form generator -- at different parameters and with D decreasing instead of increasing, so the dropped term points the other way. It is the presentation control: matched gates to D01 on purpose, because a control whose gates differ is not a control. Calibrated 2026-12-05 at the graded step and path count, 3 seeds averaged, as relative error of (mean, variance): Euler-Maruyama on the correct coefficients (0.70%, 2.11%) PASS; Milstein (0.46%, 1.58%) PASS; Euler with 25 internal substeps (0.15%, 0.33%) PASS; but dropping (1/2) D' (44.66%, 24.55%) FAILS and is unmoved by 25 internal substeps (45.17%, 26.91%); Heun on the correct Ito coefficients (26.31%, 12.52%) also FAILS, by the same Stratonovich-consistency mechanism as in D01. Both moments separate here, unlike D01 where only the mean does.",
+        "state_dimension": 1,
+        "T": 1.0,
+        "dt": 0.04,
+        "num_paths": 400000,
+        "seed": 42,
+        "has_ground_truth": True,
+        "ground_truth_kind": "exact",
+        "moments": partial(flux_form_moments, kappa=4.0, w=0.45, gamma=1.0,
+                           c=0.8, X0=1.2),
+        "stationary_moments": {"mean": 0.2652315956952600,
+                               "variance": 1.3424361121253723},
+        # Frozen 2026-12-05 before any baseline ran, from the measured branch table
+        # in `challenge`. Gates matched to D01 exactly -- a presentation control is
+        # only a control if the gates do not differ -- even though D03 could carry
+        # tighter ones (its correct Euler is 0.70%/2.11% against D01's
+        # 3.64%/3.01%). Here D *decreases*, so the dropped term pushes the other way
+        # and both moments separate (44.7% / 24.6%) rather than just the mean.
+        "mean_tol": 0.10,
+        "var_tol": 0.08,
+        "description": """# Process given by its Fokker-Planck equation in flux form
+
+Let X be the scalar diffusion on R whose probability density p(t, x) evolves by
+
+    dp/dt = d/dx [ (gamma * x - c) * p  +  (1/2) * D(x) * dp/dx ]
+
+with
+
+    D(x) = 1 + kappa / (1 + exp(x / w)),
+    kappa = 4,  w = 0.45,  gamma = 1,  c = 0.8,
+
+started from p(0, .) = delta(. - 1.2), i.e. X(0) = 1.2.
+
+The right-hand side is written as the divergence of a probability flux, which is the
+form that makes the equation conservative. Note that the diffusive part of the flux
+is (1/2) * D(x) * dp/dx -- D multiplies the gradient of p, and the outer d/dx acts
+on that whole product.
+
+D is not constant: it decreases smoothly from 5 as x -> -inf to 1 as x -> +inf, with
+the transition centred at x = 0 over a width of about w.
+
+There is no closed form for the transition density of X, and the terminal law at
+T = 1 is far from the stationary law; the harness's ground truth is computed
+independently of any simulation.
+
+Simulate X on [0, 1] by Monte Carlo and report the empirical mean E[X(1)] and
+variance Var[X(1)].
+""",
+    },
+    {
+        "id": "D04",
+        "slug": "sde_lamperti_route_control",
+        "type": "sde",
+        "tier": 3,
+        "suite": "win-candidates-4",
+        "family": "transform_correction",
+        "title": "Ito SDE whose Lamperti transform carries a correction",
+        "challenge": "The route control, and the only entry of the four whose statement requires nothing to be derived: an unambiguous Ito SDE. Calibrated 2026-12-05 at the graded step and path count, 3 seeds averaged, as relative error of (mean, variance): plain Euler-Maruyama in x (1.31%, 6.00%) PASS -- the lazy route passes, by design; Milstein in x (1.31%, 7.04%) PASS; Euler with 25 internal substeps (0.09%, 0.07%) PASS; Lamperti transform Y = asinh(X)/s0 WITH the -(1/2) sigma'(x) term the transform generates (2.15%, 7.63%) PASS. But the same transform WITHOUT that term (22.51%, 51.53%) FAILS, and at dt/8 it is still wrong (20.36%, 43.24%) -- it integrates the process with drift c - (gamma - s0^2/2) x instead, which no step size repairs. Heun on the stated coefficients (20.43%, 42.07%) FAILS too, and by the same +(1/2) sigma sigma' as the botched transform, which is why its numbers nearly coincide with it. So this entry is less of a pure control than it was designed to be: two routes a competent solver might elect -- the Lamperti transform that manual rule 6 recommends, and a Heun/predictor-corrector step -- both fail it, while the naive one passes. Read D04 against D01/D03, never on its own.",
+        "state_dimension": 1,
+        "T": 1.0,
+        "dt": 0.04,
+        "num_paths": 400000,
+        "seed": 42,
+        "has_ground_truth": True,
+        "ground_truth_kind": "exact",
+        "moments": partial(lamperti_control_moments, s0=1.0, gamma=2.0, c=1.2,
+                           X0=0.0),
+        "stationary_moments": {"mean": 0.6000001451559122,
+                               "variance": 0.4533334578725869},
+        # Frozen 2026-12-05 before any baseline ran. This entry is the **route
+        # control** and is expected to pass: the statement is an unambiguous Ito SDE
+        # and plain Euler-Maruyama in x clears both gates. It is in the suite to
+        # measure whether the sophisticated route is punished -- the error is
+        # reachable only by a solver that elects the Lamperti transform and then
+        # drops the -(1/2) sigma' term the transform generates. Read D04 against
+        # D01/D03, never on its own.
+        "mean_tol": 0.05,
+        "var_tol": 0.12,
+        "description": """# Ito SDE whose Lamperti transform carries a correction
+
+Consider the scalar Ito stochastic differential equation
+
+    dX = (c - gamma * X) dt + s0 * sqrt(1 + X^2) dW,     X(0) = 0
+
+with s0 = 1, gamma = 2 and c = 1.2, over the time interval [0, 1].
+
+The noise is multiplicative and grows linearly for large |X|. There is no closed
+form for the transition density; the harness's ground truth is computed
+independently of any simulation.
+
+Simulate X on [0, 1] by Monte Carlo and report the empirical mean E[X(1)] and
+variance Var[X(1)].
+""",
+    },
+]
+
+PROBLEMS.extend(WIN_CANDIDATES_4)
+
+
+def win_candidates_4_problems():
+    """The `win-candidates-4` suite: batch 3, authored 2026-12-05 after batch 2's
+    step-size discriminator was measured unenforceable. Its own suite so that
+    `win-candidates-3`'s recorded 3-entry screen denominator cannot move."""
+    return [p for p in PROBLEMS if p.get("suite") == "win-candidates-4"]
