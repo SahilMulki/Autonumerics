@@ -240,3 +240,220 @@ And the finding that is not an authoring finding at all: the re-baseline measure
 **best-of-3 baseline beating the pipeline on both suites** (0.611×, 0.696×), because
 the pipeline ships a *blind* pick among its graded plans. Four batches and 18 dead
 entries say the measured target is selection, not problem supply.
+
+---
+
+## Pipeline column: D01 (2026-12-05)
+
+First of three pipeline runs (`--only D04,D01,D02 --seed-study 16`). The invocation runs
+in suite order, so **D01 ran first and D02 was cut mid-flight by a usage limit**; D04
+never started. Durable copies: `benchmark/results/pipeline/wc4_pipeline.{json,REPORT.md}`
+(gitignored; the final 3-entry copies are `pipeline_wc4.json` / `pipeline_wc4.REPORT.md`).
+
+**D01 pipeline: VERIFIED_PASS, score 10/10, 8.2 min, $3.47.**
+Winner `1-lamperti-heun-weak2` (mean err 0.081%, var err 0.269%).
+
+| | fraction-of-gate error |
+|---|---|
+| pipeline, graded contract seed | **0.033632** |
+| pipeline, 16-seed median | **0.047398** (p10 0.023427, p90 0.069760, spread 2.98x, 16/16 pass) |
+| harness error margin | 0.029954 |
+| Opus naked x3 | 0.002912 / 0.108556 / 0.118498 — median 0.108556, **best 0.002912** |
+| Sonnet naked x3 | 0.033140 / 0.033140 / 0.042303 — median 0.033140 |
+
+### The pool: no ranker defect, and a real order lift
+
+| plan | fraction-of-gate | |
+|---|---|---|
+| `1-lamperti-heun-weak2` | 0.0336 | **shipped — and the pool's best, regret 1.0** |
+| `3-euler-maruyama` | 0.3711 | |
+| `2-milstein` | 0.4587 | |
+
+The pipeline beat its *own* naive plans by 11x. That is the M01/M05 "order lift" mechanism
+reproducing: the gain came from electing a transformed, weak-order-2 scheme, not from
+better coefficients. The ranker picked the best of the three.
+
+### Against the baseline: one win, two losses, and the win is the unresolved one
+
+| comparison | ratio | |
+|---|---|---|
+| Opus median / pipeline graded seed | 3.228x | pipeline |
+| Opus median / pipeline 16-seed median | 2.290x | pipeline |
+| Opus **best** draw / pipeline seed median | 0.061x | **baseline, 16.3x** |
+| Sonnet median / pipeline seed median | 0.699x | **baseline** |
+
+**The only comparison the pipeline wins is against Opus's median — and that median is not
+resolved.** The three Opus draws span 0.1156 of gate, **3.86x the harness margin**, so
+median-of-3 does not settle it. The gap the pipeline does win is 2.04x the margin, i.e.
+outside it, but it is a win over an unresolved quantity.
+
+What produced Opus's 0.002912 draw, from `solvers/opus/sde_divergence_form_generator/rep1.py`:
+**Milstein with `M = 25` substeps**, having derived `½D'` in a comment first and identified
+`σσ' = D'/2` for the Milstein term. One cold draw in three wrote the scheme that beats every
+one of the pipeline's 16 seeded gradings (pipeline best seed: 0.0234, i.e. 8x worse).
+
+And **Sonnet cold matches the pipeline at ~1/58 the cost** — median 0.0331 at ~$0.06 a draw
+against the pipeline's 0.0474 at $3.47.
+
+### What it means for the two remaining entries
+
+D01 was the mid-headroom candidate (4.5x). Its result is consistent with
+[`../selection-ceiling/README.md`](../selection-ceiling/README.md): the pipeline selects
+well (regret 1.0 here) and still does not clear a one-shot's *best of three*, because the
+one-shot's draw-to-draw lottery reaches further than the pipeline's pool. D04 carries more
+headroom (6.3x) and its baseline spread is the entry's largest, so it is the better test —
+but on this evidence the expected outcome is another unresolved median win.
+
+**Correction to the cost note in the pre-run plan:** pipeline cost *is* recorded, at
+`run.cost.usd` (not `run.cost_usd`, which is why an earlier sweep found it absent).
+D01 cost $3.47 — $2.03 Sonnet (solver) + $1.45 Opus (formulator, plan-creator).
+
+---
+
+## Pipeline column complete: D01, D02, D04 (2026-12-05)
+
+D02 and D04 finished on the resumed invocation (`--only D02,D04 --fresh --seed-study 16`).
+**All three VERIFIED_PASS, 10/10, 16/16 seeds passing on each. Pipeline spend $11.73**
+($3.47 + $4.23 + $4.02) against **$1.05** for the nine naked Opus draws they are compared
+to — **11.2x the cost**. D03 was excluded before the run on measured headroom.
+Durable copies: `pipeline_wc4.json` / `pipeline_wc4.REPORT.md`.
+
+### Every plan, graded
+
+| entry | shipped | pool best | gap vs margin |
+|---|---|---|---|
+| D01 | `1-lamperti-heun-weak2` **0.0336** | same | **regret 1.0** |
+| D02 | `2-lamperti-heun` 0.0482 | `1-moment-matched-gaussian` **0.0237** | +0.0246 vs 0.0398 — inside |
+| D04 | `2-lamperti-heun` 0.0394 | `1-moment-matched-gaussian` **0.0221** | +0.0173 vs 0.0376 — inside |
+
+Neither wrong pick is resolved — both gaps sit inside the harness margin, so the harness
+cannot separate them. But **both point the same way**, and in both cases the better plan is
+the moment-matched Gaussian: on an entry whose law is close to tractable, the pipeline
+prefers the elaborate transformed scheme over the near-exact sampler. That is the A2 shape
+(`where-the-pipeline-wins.md` §A2, H05's mechanism) recurring twice in three entries.
+`3-milstein` was near-gate on both (0.619, 0.548).
+
+### Head-to-head, pipeline 16-seed median vs the naked screen
+
+| entry | pipeline (16-seed med) | Opus median | Opus best | Sonnet median |
+|---|---|---|---|---|
+| D01 | 0.047398 | 0.108556 → **2.290x** ✔ | 0.002912 → **0.061x** ✗ | 0.033140 → 0.699x ~ |
+| D02 | 0.038095 | 0.047377 → 1.244x ~ | 0.047377 → 1.244x ~ | 0.107879 → **2.832x** ✔ |
+| D04 | 0.043189 | 0.110657 → **2.562x** ✔ | 0.081301 → **1.882x** ✔* | 0.062525 → 1.448x ~ |
+| **geomean** | | **1.940x** | **0.524x** | **1.421x** |
+
+✔ outside the margin · ~ inside it (unresolved) · ✗ a resolved loss
+`*` D04's win over Opus's best clears the margin **by 1.5%** — at it, not past it.
+
+**Against Opus median: 2 wins, 1 tie, geomean 1.940x.**
+**Against Opus best-of-3: 1 resolved loss (D01, 16.3x), 1 tie, 1 win that clears by 1.5%.
+Geomean 0.524x.**
+
+### Reading
+
+This is the `../selection-ceiling/` result reproducing on purpose-built entries, with the
+seed study that the corpus comparisons lacked:
+
+1. **The pipeline's selection is not the problem.** Regret 1.0 on D01; the two misses on
+   D02/D04 are inside the margin and together worth less than 2x. Consistent with the
+   1.086x ranking headroom measured on sciml run 3.
+2. **It still does not clear a cold model's best of three** (0.524x), and loses that
+   comparison the same way the corpus does: the one-shot's draw-to-draw lottery reaches
+   further than the pipeline's pool. D01's Opus rep1 (Milstein, `M = 25` substeps, 0.0029)
+   beat all 16 of the pipeline's seeded gradings — its best seed, 0.0234, is 8x worse.
+3. **Opus's own medians are mostly unresolved**: 3-draw spreads of 3.86x (D01) and
+   **21.49x** (D04) the margin. Only D02's is resolved (0.37x). So the 1.940x column is a
+   win over a quantity three draws do not settle.
+4. **The entries behaved as designed.** All three are PASS at 10/10 with 16/16 seeds — the
+   mathematics is not where anything is decided, which is `generator-derivation-not-a-gap`
+   confirmed from the pipeline side too.
+
+### The one asymmetry left, and it is free to close
+
+The pipeline side is seed-resolved at k=16; **the baseline side is not** — the screen ran
+with `seed_study: {"status": "not_run"}`, so every Opus and Sonnet number above is a single
+seed. The pipeline's own seed spread is 2.98x-4.06x, comparable to the margin, so a
+single-seed baseline could sit anywhere in a similar band. **None of the ✔ or ✗ verdicts
+above is safe until the baseline is resolved on the same axis.**
+
+The 9 Opus solvers are archived under `solvers/opus/`, so re-grading them at the same 16
+seeds costs **no API spend** — 144 sandboxed solves, roughly 35-45 min of wall clock at the
+screen's ~15 s/solve. `oneshot.py` has no re-grade flag (`--resume` skips completed units
+rather than re-grading them), so it needs a short script against the verifier, as the
+12-solver calibration pass used. That is the last measurement this suite needs.
+
+---
+
+## Baseline seed study, and the paired verdict (2026-12-05)
+
+The asymmetry flagged above is closed. `baseline_seed_study.py` re-graded all 18 archived
+naked solvers (Opus and Sonnet × D01/D02/D04 × 3 reps) through **the harness's own**
+`verify.sde_seed_study`, at the same `SEED_STUDY_BASE..+16` seeds the pipeline column used.
+**No API spend; 288 sandboxed solves, 12.8 min.** Output: `baseline_seed_study.json`.
+
+**Validation gate: 18 of 18 reproduce the screen's recorded fraction-of-gate error
+bit-identically** at the contract seed, so the archived copies are faithful.
+
+### The contract seed was not neutral
+
+`graded_over_median` — where seed 42 sat in each solver's own 16-seed distribution:
+
+| | graded/median |
+|---|---|
+| baseline, 15 of 18 solvers | **> 1** (median ≈ 1.44) — seed 42 *penalised* the baseline |
+| baseline, Opus D01 rep1 | **0.12** — seed 42 flattered it **8x** |
+| pipeline, D01 / D02 / D04 | 0.71 / 1.27 / 0.91 — roughly neutral |
+
+Per-solver p90/p10 spreads run **1.18x to 5.60x**. Against margins of 0.030–0.040, a single
+seed cannot resolve any of these comparisons, in either direction.
+
+### Paired analysis
+
+Both sides now have per-seed values at the *same* 16 seeds, so the comparison is paired and
+the shared Monte-Carlo noise cancels. `paired_analysis.py` reduces the three baseline draws
+per seed two ways — `median3` (what a user drawing 3 times gets) and `best3` (the oracle a
+one-shot cannot run, since picking it needs the answer) — and runs a two-sided sign test.
+
+| | vs Opus median3 | vs Opus best3 | vs Sonnet median3 | vs Sonnet best3 |
+|---|---|---|---|---|
+| D01 | 1.358x, 12/16, p=0.077 | 0.570x, 4/16, p=0.077 | 0.779x, 7/16 | 0.645x, 4/16, p=0.077 |
+| D02 | 0.809x, 7/16 | 0.679x, 6/16 | 1.936x, 11/16, p=0.210 | 0.916x, 6/16 |
+| D04 | **2.409x, 13/16, p=0.021** | 1.255x, 8/16, p=1.00 | 1.372x, 10/16 | 0.676x, 4/16, p=0.077 |
+| geomean | **1.383x** | **0.786x** | **1.274x** | **0.736x** |
+| pooled | 32/48, p=0.029 ✔ | 18/48, p=0.111 | 28/48, p=0.312 | 14/48, p=0.006 ✗ |
+
+Pooling is approximate: the entries share seeds, so the 48 trials are not fully independent.
+
+### Three of the four verdicts reported before the seed study did not survive
+
+| claim, single-seed baseline | seed-resolved |
+|---|---|
+| D01: Opus best beats the pipeline **16.3x** (resolved loss) | **0.570x, p=0.077 — unresolved.** The 16.3x was one lucky seed |
+| D04: pipeline beats Opus best **1.882x** (cleared margin by 1.5%) | **1.255x, 8/16, p=1.00 — gone** |
+| D02: pipeline beats Sonnet median **2.832x** | **1.936x, p=0.210 — unresolved** |
+| D04: pipeline beats Opus median **2.562x** | **2.409x, 13/16, p=0.021 — HOLDS** |
+
+Seed resolution moved the corpus-style numbers toward 1.0 from *both* sides — the win over
+the median shrank (1.940x → 1.383x) and the loss to best-of-3 softened (0.524x → 0.786x).
+That is `plan-notable-sde.md` §8g's finding reproducing on purpose-built entries: a single
+graded seed exaggerates in whichever direction it happens to fall.
+
+### What stands
+
+1. **One resolved win in twelve comparisons: D04 vs Opus median-of-3, 2.409x, 13/16 seeds,
+   p=0.021.** That is a real, seed-resolved pipeline accuracy win over a cold Opus draw —
+   the first in this authoring programme, on the entry picked for highest headroom (6.3x).
+2. **It does not extend to best-of-3.** Against Opus's best draw the pipeline is 0.786x and
+   unresolved; against Sonnet's best it is 0.736x and the pooled sign test resolves
+   **against** it (14/48, p=0.006). The one-shot's draw lottery still reaches past the pool.
+3. **Cost stands where it was**: $11.73 for three pipeline runs against $1.05 for the nine
+   draws, 11.2x, for one resolved median win.
+4. **`../selection-ceiling/`'s reading survives intact, now seed-resolved**: the pipeline
+   selects well (regret 1.0 on D01; both misses inside the margin) and beats a *median*
+   draw, but not a cold model's best of three — and best-of-three is an oracle no one-shot
+   user can actually run. The deliverable comparison is the median one, and it is 1.383x.
+
+### Files
+
+* `baseline_seed_study.py` / `.json` — the study, with its validation gate. $0 to re-run.
+* `paired_analysis.py` — the paired sign test over the 16 common seeds.
