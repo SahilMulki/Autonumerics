@@ -1,0 +1,4 @@
+status ok None
+[G01 H_MAX=1e-4] median=0.051672 p10=0.013854 p90=0.120825 pass=100%
+   vs opus   med3: shipped 0.752x (7/16) -> tighter 1.194x (9/16, p=0.804)
+   vs sonnet med3: shipped 1.442x (12/16) -> tighter 2.289x (15/16, p=0.001)

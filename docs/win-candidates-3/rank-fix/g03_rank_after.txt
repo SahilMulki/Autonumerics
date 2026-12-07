@@ -1,0 +1,9 @@
+plan                         score  cert  provenance                  sqi      acc      ord      str      res     cost  solve_s
+2-stationary-law-inverse-cdf   9.0    no  surrogate                 0.704    0.945        -    0.281        -    1.000    0.202
+1-stochastic-trapezoidal      10.0   yes  surrogate                 0.599    0.776    0.993    0.289    0.886    0.000    0.821
+3-local-linearization          9.0    no  surrogate                 0.439    0.524    0.980    0.291    0.000    0.471    0.424
+note: 2-stationary-law-inverse-cdf is ranked at 10, not the 9 it scored: the only cap binding it is one the kernel recorded as 'uncertified, not suspect' -- a check that could not run on this plan -- and its accuracy is resolved, so the cap does not outrank the index (ranking.ranked_score). The recorded score and `certified` are unchanged.
+note: 3-local-linearization is ranked at 10, not the 9 it scored: the only cap binding it is one the kernel recorded as 'uncertified, not suspect' -- a check that could not run on this plan -- and its accuracy is resolved, so the cap does not outrank the index (ranking.ranked_score). The recorded score and `certified` are unchanged.
+
+best: 2-stationary-law-inverse-cdf   decided_by: sqi
+note: the index above is over accuracy, structure only. order, consistency did not resolve on every plan in this pool, and a component no comparison was made on does not decide one -- see ranking.comparable_keys. Each plan's own index, over whatever it measured, is 2-stationary-law-inverse-cdf=0.704, 1-stochastic-trapezoidal=0.741, 3-local-linearization=0.541.

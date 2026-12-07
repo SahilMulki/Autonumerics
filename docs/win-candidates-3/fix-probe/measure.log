@@ -1,0 +1,19 @@
+=== PART 1: the pipeline's own plan + internal substepping ===
+[G02 substepped] median=0.043024 p10=0.013040 p90=0.113022 spread=8.67x pass=100%
+      vs opus   med3:  shipped  0.318x (1/16) -> substepped  1.332x (9/16, p=0.804)
+      vs sonnet med3:  shipped  1.624x (15/16) -> substepped  6.800x (16/16, p=0.000)
+      substepped / shipped-plan improvement: 4.19x (14/16 seeds)
+[G03 substepped] median=0.037216 p10=0.013624 p90=0.120875 spread=8.87x pass=100%
+      vs opus   med3:  shipped  0.681x (6/16) -> substepped  1.088x (9/16, p=0.804)
+      vs sonnet med3:  shipped  1.518x (10/16) -> substepped  2.425x (13/16, p=0.021)
+      substepped / shipped-plan improvement: 1.60x (11/16 seeds)
+
+=== PART 2: where the error actually bottoms out ===
+[G01 M=100] median=0.055852 p10=0.016194 p90=0.105769 spread=6.53x pass=100%
+[G01 M=400] median=0.049807 p10=0.012292 p90=0.128382 spread=10.44x pass=100%
+[G02 M=100] median=0.065742 p10=0.011659 p90=0.107672 spread=9.24x pass=100%
+[G02 M=400] median=0.038036 p10=0.010593 p90=0.113883 spread=10.75x pass=100%
+[G03 M=100] median=0.075303 p10=0.029702 p90=0.133980 spread=4.51x pass=100%
+[G03 M=400] median=0.036971 p10=0.006501 p90=0.083512 spread=12.85x pass=100%
+
+done in 619.0 min

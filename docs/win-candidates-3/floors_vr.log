@@ -1,0 +1,3 @@
+[C1-VR] floor median=0.000369304 p10=5.95138e-05 p90=0.000993819 spread=16.70x pass=100% mean_rel=1.79112e-07 var_rel=1.84652e-06
+[C2-VR] floor median=0.00213947 p10=0.000686532 p90=0.00479742 spread=6.99x pass=100% mean_rel=5.53311e-07 var_rel=3.2092e-05
+done in 0.3 min

@@ -1,0 +1,16 @@
+=== evaluate 1-stochastic-trapezoidal
+  ok
+=== evaluate 2-stationary-law-inverse-cdf
+  ok
+=== evaluate 3-local-linearization
+  ok
+=== rank (seed study on, new rule)
+plan                         score  cert  provenance                  sqi      acc      ord      str      res     cost  solve_s
+1-stochastic-trapezoidal      10.0   yes  surrogate                 0.718    0.963    0.993    0.289    0.886        -    0.821
+2-stationary-law-inverse-cdf   9.0    no  surrogate                 0.738    1.000        -    0.281        -        -    0.202
+3-local-linearization          9.0    no  surrogate                 0.396    0.456    0.980    0.291    0.000        -    0.424
+
+best: 1-stochastic-trapezoidal   decided_by: score
+note: the index above is over accuracy, structure only. order, consistency did not resolve on every plan in this pool, and a component no comparison was made on does not decide one -- see ranking.comparable_keys. Each plan's own index, over whatever it measured, is 1-stochastic-trapezoidal=0.813, 2-stationary-law-inverse-cdf=0.738, 3-local-linearization=0.514.
+warning: 1-stochastic-trapezoidal reports estimated_rel_error 0.000554 against a Monte-Carlo standard error of 0.00231 (4x larger) -- its accuracy is unmeasured at this path count, not good
+warning: 2-stationary-law-inverse-cdf reports estimated_rel_error 6.82e-06 against a Monte-Carlo standard error of 0.00231 (339x larger) -- its accuracy is unmeasured at this path count, not good

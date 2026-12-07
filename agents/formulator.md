@@ -115,6 +115,35 @@ three correct order-1 plans and the Euler control came out as one order-½ schem
 problem fact, not an ambiguity: ledger it `kind: evaluation`, `status: mapped`. Leave it absent
 when the contract has no `dW_sub`.
 
+**The step contract: say what "use the supplied `dt`" guards, or you forbid something the harness
+allows.** The graded call hands the solver a `dt`. That number fixes the **outer** grid — the number
+of increments the CRN ladder builds and the points at which observables are accumulated — and
+nothing else. It does **not** bound the step the scheme integrates with: a solver is free to take
+`M` substeps of `h = dt / M` inside each supplied increment, reconstructing the sub-increments by
+Brownian bridge (`sub = Z - Z.mean(axis=1, keepdims=True) + dW[:, n:n+1] / M`, which sums exactly to
+the increment it was given). `runner.run_solver` passes `sde_crn` only on the route that grades a
+path, so on a moments-route entry no increments are supplied on the graded call at all and the
+internal resolution is entirely the plan's own choice.
+
+So write the contract clause in two halves, both of them:
+
+> use the supplied `dt` as the **outer** grid and never hardcode a different one — `Nt =
+> max(1, round(T/dt))`, `dt = T/Nt`; **the internal step is the scheme's own choice**, and a plan
+> may substep inside each increment provided it consumes the supplied increments when they are given
+
+**Never ship the first half alone.** Measured on the wc3 column (2026-12-06): all three specs
+carried "use the supplied dt (no hardcoded step)" unqualified, the phrase is **not** in
+`problem.md`, and only the pipeline reads `problem_spec.json` — so the pipeline alone obeyed a bound
+the harness does not impose. Its plans took one step at `λh = 2` while the one-shot baseline, which
+never saw the line, substepped `M = 20`. Resolving the internal step in the pipeline's **own shipped
+solvers**, changing nothing else, moved the pooled accuracy from **0.546× of the Opus median
+(a resolved loss, 14/48 seeds, p = 0.006) to 1.200× (a tie, 27/48, p = 0.471)**, each entry landing
+within 1.01–1.13× of the Monte-Carlo floor. The whole loss was this one sentence.
+
+The corollary for authoring: a step-size trap is not enforceable on a moments-route entry. If the
+difficulty you intend *is* the step, put it on the pathwise route, where the graded increments are
+the step. See `agents/plan-creator-sde.md` Step 2 for the rule the solver side now reads.
+
 **Write** `problem_spec.json` following `problem_spec-example-sde.json`. Key fields:
 - `equation_type: "SDE"`
 - `sde_family`, `state_dimension`, `noise_structure`, `linear`, `stiff`

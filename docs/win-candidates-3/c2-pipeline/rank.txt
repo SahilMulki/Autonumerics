@@ -1,0 +1,10 @@
+plan                         score  cert  provenance                  sqi      acc      ord      str      res     cost  solve_s
+2-conditional-mc-terminal      9.0    no  analytic                  0.752    1.000        -    0.319        -    1.000    0.525
+1-exact-fbm-stratified         9.0    no  analytic                  0.751    1.000        -    0.314        -    0.467    0.889
+3-young-milstein               9.0    no  analytic                  0.469    0.605        -    0.231        -    0.000    1.410
+note: 2-conditional-mc-terminal is ranked at 10, not the 9 it scored: the only cap binding it is one the kernel recorded as 'uncertified, not suspect' -- a check that could not run on this plan -- and its accuracy is resolved, so the cap does not outrank the index (ranking.ranked_score). The recorded score and `certified` are unchanged.
+note: 1-exact-fbm-stratified is ranked at 10, not the 9 it scored: the only cap binding it is one the kernel recorded as 'uncertified, not suspect' -- a check that could not run on this plan -- and its accuracy is resolved, so the cap does not outrank the index (ranking.ranked_score). The recorded score and `certified` are unchanged.
+note: 3-young-milstein is ranked at 10, not the 9 it scored: the only cap binding it is one the kernel recorded as 'uncertified, not suspect' -- a check that could not run on this plan -- and its accuracy is resolved, so the cap does not outrank the index (ranking.ranked_score). The recorded score and `certified` are unchanged.
+
+best: 2-conditional-mc-terminal   decided_by: sqi
+note: the index above is over accuracy, structure only. order, consistency did not resolve on every plan in this pool, and a component no comparison was made on does not decide one -- see ranking.comparable_keys. Each plan's own index, over whatever it measured, is 2-conditional-mc-terminal=0.752, 1-exact-fbm-stratified=0.751, 3-young-milstein=0.469.

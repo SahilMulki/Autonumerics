@@ -1143,6 +1143,13 @@ RECORDED_METRICS = (
         # records just below. A record without them re-ranks as though the study had
         # never run, i.e. back to the single-seed lottery it exists to replace.
         "accuracy_seeds", "accuracy_seed_median_rel_error", "accuracy_seed_median_se_rel",
+        # The refinement's three fields, promoted for the same reason: they are what
+        # `ranking.accuracy_is_resolved` reads, so `ranking.ranked_score` re-ranks a
+        # record without them as though the estimate were still unmeasured -- i.e.
+        # back to score-first, which is the behaviour the refinement exists to give
+        # evidence against.
+        "accuracy_refined_num_paths", "accuracy_refined_rel_error",
+        "accuracy_refined_se_rel",
         # The pathwise axis, for the same reason: `ranking.accuracy` prefers
         # `strong_rel_err` over the moment error on a pathwise-graded problem, so a
         # record without these three re-ranks as though the axis did not exist --

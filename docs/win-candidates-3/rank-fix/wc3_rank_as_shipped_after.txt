@@ -1,0 +1,30 @@
+######## sde_arrhenius_stiff
+plan                         score  cert  provenance                  sqi      acc      ord      str      res     cost  solve_s
+1-strang-bridge-substep       10.0   yes  surrogate                 0.603    0.881        -    0.222    0.391        -    5.162
+2-exact-flow-variance-matched   8.0    no  surrogate                 0.532    0.834    0.574    0.270    0.000        -    0.281
+3-local-linearisation          8.0    no  surrogate                 0.480    0.736    0.572    0.273    0.000        -    0.293
+
+best: 1-strang-bridge-substep   decided_by: score
+note: the index above is over accuracy, structure, consistency only. order did not resolve on every plan in this pool, and a component no comparison was made on does not decide one -- see ranking.comparable_keys. Each plan's own index, over whatever it measured, is 1-strang-bridge-substep=0.603, 2-exact-flow-variance-matched=0.544, 3-local-linearisation=0.506.
+
+######## sde_monostable_cubic_stiff
+plan                         score  cert  provenance                  sqi      acc      ord      str      res     cost  solve_s
+2-implicit-midpoint            9.0    no  surrogate                 0.705    0.938    0.985    0.297    0.000    0.866    0.374
+1-exponential-euler-linearised   9.0    no  surrogate                 0.678    0.884    0.964    0.299    0.000    1.000    0.299
+3-strang-split-exact-ou        9.0   yes  surrogate                 0.539    0.472    0.959    0.296    0.208    0.000    1.579
+note: 2-implicit-midpoint is ranked at 10, not the 9 it scored: the only cap binding it is one the kernel recorded as 'uncertified, not suspect' -- a check that could not run on this plan -- and its accuracy is resolved, so the cap does not outrank the index (ranking.ranked_score). The recorded score and `certified` are unchanged.
+note: 1-exponential-euler-linearised is ranked at 10, not the 9 it scored: the only cap binding it is one the kernel recorded as 'uncertified, not suspect' -- a check that could not run on this plan -- and its accuracy is resolved, so the cap does not outrank the index (ranking.ranked_score). The recorded score and `certified` are unchanged.
+
+best: 2-implicit-midpoint   decided_by: sqi
+
+######## sde_localised_stiff_rational
+plan                         score  cert  provenance                  sqi      acc      ord      str      res     cost  solve_s
+1-stochastic-trapezoidal      10.0   yes  surrogate                 0.718    0.963    0.993    0.289    0.886        -    0.821
+2-stationary-law-inverse-cdf   9.0    no  surrogate                 0.738    1.000        -    0.281        -        -    0.202
+3-local-linearization          9.0    no  surrogate                 0.396    0.456    0.980    0.291    0.000        -    0.424
+
+best: 1-stochastic-trapezoidal   decided_by: score
+note: the index above is over accuracy, structure only. order, consistency did not resolve on every plan in this pool, and a component no comparison was made on does not decide one -- see ranking.comparable_keys. Each plan's own index, over whatever it measured, is 1-stochastic-trapezoidal=0.813, 2-stationary-law-inverse-cdf=0.738, 3-local-linearization=0.514.
+warning: 1-stochastic-trapezoidal reports estimated_rel_error 0.000554 against a Monte-Carlo standard error of 0.00231 (4x larger) -- its accuracy is unmeasured at this path count, not good
+warning: 2-stationary-law-inverse-cdf reports estimated_rel_error 6.82e-06 against a Monte-Carlo standard error of 0.00231 (339x larger) -- its accuracy is unmeasured at this path count, not good
+

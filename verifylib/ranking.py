@@ -1024,6 +1024,141 @@ def sqi_cert(summary, tol):
     return sqi(summary, tol, keys=CERT_COMPONENTS)[0]
 
 
+# --- a cap that is not a finding about the solver -----------------------------
+
+#: The tail of every cap reason the kernel records for a check that **could not
+#: run**, as opposed to one that ran and failed:
+#: :data:`verifylib.kernel.score._NO_GENERATOR_EVIDENCE` and the sentence
+#: :func:`verifylib.kernel.score._generator_evidence_gap` wraps it in both end this
+#: way. The distinction was already in the data and nothing read it.
+UNRUNNABLE_CAP_MARKER = "uncertified, not suspect"
+
+
+def cap_is_unrunnable(cap):
+    """True where this cap records a check that could not run, not one that failed.
+
+    Read off the recorded reason rather than off the cap's ``source``, because the
+    source says *which rubric row* bound the score and the reason is the only field
+    that says whether the row is a finding. ``score.py`` writes the marker
+    deliberately -- "everything that could be measured passed, and the plan is
+    uncertified rather than suspect" -- and until now the ranker could not tell that
+    apart from a plan whose generator check disagreed with its paths.
+    """
+    reason = str((cap or {}).get("reason") or "")
+    return reason.rstrip().rstrip(".").endswith(UNRUNNABLE_CAP_MARKER)
+
+
+def accuracy_is_resolved(summary, tol=None, pool=()):
+    """True where this plan's accuracy reading is a located error, not a bound.
+
+    Three conditions, and only the first is one :func:`accuracy` already applies.
+
+    1. The component has to exist at all -- a seed study, or a graded error outside
+       its own bar.
+    2. **The pool must not be read off the bounds.** Where
+       :func:`accuracy_on_bounds` fires, every plan's accuracy is "the error is at
+       most X", and two upper bounds do not establish which error is smaller however
+       far apart they are. That function exists precisely because such a pool cannot
+       be ranked on point estimates; reading its output as a resolved gap would undo
+       the care it takes.
+    3. The reading must not be swamped by its own sampling noise -- **tested against
+       the statistic actually being ranked**, which is the distinction that decides
+       this. Where a seed study ran, that statistic is the seed median, and
+       :func:`seed_resolved` is the resolution: :func:`accuracy`'s own docstring
+       argues the case, that over ``k`` seeds the sampling term has been divided by
+       ``sqrt(k)`` and the bias has not, so "the error is inside its own bar" stops
+       being ignorance and becomes the measurement *this plan is at the floor its
+       path count allows*. 16 seeds are the evidence a single run lacks. Where no
+       study ran, the test falls to the plan's own estimate against its own
+       ``mc_se_rel`` -- the condition ``cli.py`` prints an F13 warning for, since an
+       ``estimated_rel_error`` of 6.82e-06 against an ``mc_se_rel`` of 0.00231 is
+       not a small error but no measurement -- and to the refined pair
+       (``accuracy_refined_*``) in preference to the graded one where
+       `kernel.sde.driver._accuracy_refine` supplied it.
+
+    This predicate exists for :func:`ranked_score` alone. It deliberately changes
+    nothing in :func:`accuracy`, :func:`sqi` or any certification: those report what
+    was measured, and this answers a narrower question -- whether a *comparison*
+    between two plans is solid enough to overrule a cap.
+    """
+    if pool and accuracy_on_bounds([s for s in pool if isinstance(s, dict)], tol):
+        return False
+    if seed_resolved(summary) is not None:
+        return True
+    est = _num(summary.get("accuracy_refined_rel_error"))
+    se = _num(summary.get("accuracy_refined_se_rel"))
+    if est is None or se is None:
+        est, se = (_num(summary.get("estimated_rel_error")),
+                   _num(summary.get("mc_se_rel")))
+    if est is None or se is None or est <= 0.0:
+        return False
+    return se <= ACCURACY_RESOLUTION_FACTOR * est
+
+
+#: How many times the estimate the standard error may be before
+#: :func:`accuracy_is_resolved` calls the estimate unmeasured. ``2.0`` is
+#: ``cli.py``'s own F13 warning threshold, kept the same so the table's warning and
+#: the key's behaviour cannot disagree about one pool.
+ACCURACY_RESOLUTION_FACTOR = 2.0
+
+
+def ranked_score(entry, tol=None, pool=()):
+    """``(score_to_rank_on, softened_from)``: the entry's score, unless the only
+    thing holding it down is a check that could not run.
+
+    :func:`rank_key`'s docstring defends ``score`` ahead of the quality index
+    because the two measure different things: a score is a claim about *what was
+    established*, and a weighted mean must not trade a validated 9 against a
+    self-convergent 10. That argument holds wherever the cap is a finding. It does
+    **not** cover a cap the kernel itself labels ``uncertified, not suspect`` -- a
+    check that structurally could not run on this plan. There the score is reporting
+    an absence of evidence, and letting an absence outrank a *resolved* measurement
+    of accuracy is how the pool ships the worse solver.
+
+    Measured on `sde_localised_stiff_rational` (wc3, 2026-12-06). Plan 2 drew the
+    terminal state from the stationary law and produced no paths, so the Dynkin
+    ladder had nothing to measure and the rubric capped it at 9 with exactly that
+    reason; plan 1 scored 10. The index preferred plan 2 (0.738 vs 0.718, accuracy
+    1.000 vs 0.963), ``score`` overrode it, and the shipped plan carried **185x**
+    the error of the one the pool already held -- 16 of 16 seeds, p < 0.001. Across
+    the three wc3 pools the index put all nine plans in the measured accuracy order,
+    3 for 3.
+
+    **The guard is accuracy resolution, and it is strict on purpose.** The softening
+    fires only where :func:`accuracy_is_resolved`, so a pool whose estimates sit
+    under their own sampling noise keeps score-first and the certification keeps the
+    tie -- which is the right default when quality is unmeasured, and is also why
+    the wc3 run as recorded would **not** have flipped: both G03 plans report errors
+    4x and 339x inside their own standard error. Resolving that first
+    (``accuracy_refined_*``, `sde/driver._accuracy_refine`) is what gives this rule
+    something to stand on.
+
+    ``softened_from`` is the recorded score, for the table to print. The entry's own
+    ``score`` and ``certified`` are untouched: this changes the order plans are
+    offered in, never what was certified about them.
+    """
+    m = entry.get("kernel") or entry.get("metrics") or {}
+    recorded = _num(m.get("score"))
+    if recorded is None:
+        return 0.0, None
+    caps = (((entry.get("evaluation") or {}).get("certification") or {})
+            .get("caps")) or []
+    binding = [c for c in caps if _num(c.get("score")) == recorded]
+    if not binding or not all(cap_is_unrunnable(c) for c in binding):
+        return recorded, None
+    summary = m.get("summary") or m
+    if not accuracy_is_resolved(summary, tol, pool):
+        return recorded, None
+    # What the plan would have scored had the unrunnable check not been reached. The
+    # next cap up, not 10: a second, genuine cap below it still binds.
+    others = [s for s in (_num(c.get("score")) for c in caps
+                          if not cap_is_unrunnable(c)) if s is not None]
+    lifted = min(others) if others else 10.0
+    if lifted <= recorded:
+        return recorded, None
+    return lifted, recorded
+
+
 # --- the key -----------------------------------------------------------------
 
 
@@ -1054,9 +1189,14 @@ def rank_key(entry, pool=()):
     # provenance and the index all tie, `iter` decides; where that ties too the
     # plans are genuinely indistinguishable on everything this kernel measures,
     # and `decided_by` says so rather than reaching for the stopwatch (F7).
+    # The score to rank on, not always the score recorded: a cap the kernel itself
+    # calls "uncertified, not suspect" does not outrank a resolved accuracy gap.
+    # See :func:`ranked_score`; where its guard does not fire this is the recorded
+    # score and the key is byte-identical to what it has always been.
+    score, _softened = ranked_score(entry, tol, pool)
     return (
         0,
-        -(_num(m.get("score")) or 0.0),            # score descending
+        -score,                                    # score descending
         provenance_rank(m.get("provenance")),      # provenance order
         -(index if index is not None else -1.0),   # quality descending; unscored last
         _num(entry.get("iter")) or 0.0,            # fewest iterations

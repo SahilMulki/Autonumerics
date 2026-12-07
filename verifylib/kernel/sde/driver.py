@@ -354,6 +354,40 @@ def evaluate_sde(spec, plan_dir, agent):
         m["summary"]["accuracy_seeds"] = study["k"]
         m["summary"]["accuracy_seed_median_rel_error"] = study["median_rel_error"]
         m["summary"]["accuracy_seed_median_se_rel"] = study["median_se_rel"]
+
+    # The same condition, the other resolution: a larger sample rather than more
+    # seeds. The seed study answers "is this plan at its floor" and this answers "is
+    # this plan more accurate than that one", which is the question the ranker asks
+    # and the one nothing here answered -- see `_accuracy_refine`. Reporting only:
+    # `ranking.accuracy_is_resolved` reads it, no gate and no rubric row does, and
+    # the graded run stays the thing that was graded.
+    def _regrade_at(n):
+        got_n = solve({"num_paths": int(n), "dt": dt, "T": T, "seed": seed})
+        if got_n["status"] != "ok":
+            return None
+        Xn = np.asarray(got_n["result"]["terminal_paths"], dtype=float)
+        stats_n = [C.moment_stats(col) for col in Xn.reshape(len(Xn), -1).T]
+        _, det_n = _compare(reference, stats_n, mean_tol, var_tol, near_zero,
+                            ci_mult, components=ref_detail.get("components"))
+        # The bar at the refined sample, by the same formula line 256 uses on the
+        # graded one -- `_compare` does not carry it, and reusing the graded bar
+        # here would report the refinement as free, which is the whole point of
+        # the measurement reversed.
+        se_n = max(st["se_variance"] / (abs(st["variance"]) + 1e-14)
+                   for st in stats_n) * ci_mult
+        return det_n.get("worst_rel_error"), se_n
+
+    refine = _accuracy_refine(
+        _regrade_at, num_paths=num_paths, e_fine=e_fine, bar=bar,
+        max_factor=int(cfg.pick("accuracy_refine", agent,
+                                thresholds.get("accuracy_refine"),
+                                _accuracy_refine_default())),
+        memory_factor=_refine_memory_factor(got))
+    m["summary"]["accuracy_refine"] = refine
+    if refine.get("ran"):
+        m["summary"]["accuracy_refined_num_paths"] = refine["num_paths"]
+        m["summary"]["accuracy_refined_rel_error"] = refine["rel_error"]
+        m["summary"]["accuracy_refined_se_rel"] = refine["mc_se_rel"]
     for name in ("mean", "variance"):
         if moment_detail.get(f"{name}_rel_err") is not None:
             m["summary"][f"{name}_rel_err"] = moment_detail[f"{name}_rel_err"]
@@ -1995,6 +2029,147 @@ def _accuracy_seeds_default():
         return max(0, int(raw))
     except ValueError:
         return 0
+
+
+#: The largest factor :func:`_accuracy_refine` will multiply ``num_paths`` by. The
+#: cost is linear in it and the bar only falls as its square root, so the factor
+#: that would resolve a 339x-inside-its-bar estimate against *itself* does not exist
+#: at any budget -- on the wc3 G03 plan 2 it is about 10^11. What this has to buy is
+#: something else and much cheaper: the **gap between two plans**, i.e. a bar below
+#: the *other* plan's estimate, which on that pool is a factor of about 70. 256
+#: clears it with a margin, costs a solver that runs in 0.2-0.8 s a few minutes, and
+#: is bounded a second time by the measured memory headroom
+#: (``mem_mb_limit / peak_mem_mb``) so it cannot turn a comfortable graded call into
+#: an allocation failure. Where neither bound is enough the record says so and
+#: :func:`verifylib.ranking.accuracy_is_resolved` keeps reading the estimate as
+#: unmeasured -- which is the outcome that leaves a cap in charge, deliberately.
+ACCURACY_REFINE_MAX_FACTOR = 256
+
+#: The seed the refined re-estimate runs at. The graded seed, deliberately: this is
+#: the same measurement at a larger sample, not a different draw, so the only thing
+#: that moves between the graded number and this one is the path count.
+ACCURACY_REFINE_SEED = None
+
+
+def _accuracy_refine_default():
+    """The kernel default for ``accuracy_refine``: on, bounded by the cap above.
+
+    The opposite default to :func:`_accuracy_seeds_default`, and for a stated
+    reason. The seed study is a *new* statistic -- a median over k draws, which
+    changes what ``accuracy`` means -- so it waits to be commissioned. This is the
+    same statistic the kernel already reports, at a sample size where it means
+    something, and an estimate inside its own standard error is not a cheaper
+    measurement than a refined one but no measurement at all. ``cli.py rank``
+    already prints a warning when it sees one; a warning nobody can act on inside
+    the run is the defect, not the remedy.
+
+    Set ``AUTONUMERICS_ACCURACY_REFINE=0`` to switch it off, or to an integer to
+    cap the factor below :data:`ACCURACY_REFINE_MAX_FACTOR`.
+    """
+    raw = os.environ.get("AUTONUMERICS_ACCURACY_REFINE", "").strip()
+    if not raw:
+        return ACCURACY_REFINE_MAX_FACTOR
+    try:
+        return max(0, min(int(raw), ACCURACY_REFINE_MAX_FACTOR))
+    except ValueError:
+        return ACCURACY_REFINE_MAX_FACTOR
+
+
+def _refine_memory_factor(got, *, margin=0.5):
+    """How many times the graded sample the measured memory headroom admits, or None.
+
+    ``peak_mem_mb / mem_mb_limit`` is already recorded for the graded call and the
+    projection at line 786 already scales it in proportion, so this is that
+    arithmetic turned around: the largest factor whose projected peak stays inside
+    ``margin`` of the ceiling the solver is graded under. Half, because the
+    projection scales the whole peak -- interpreter and numpy overhead included --
+    and so under-estimates the *factor* a solver can take; a diagnostic that turns a
+    comfortable graded call into an allocation failure has cost the run the
+    measurement it was spending the paths on.
+
+    None where the harness reported no peak or no limit, which leaves
+    :func:`_accuracy_refine` on its own cap alone.
+    """
+    peak, limit = got.get("peak_mem_mb"), got.get("mem_mb_limit")
+    if not isinstance(peak, (int, float)) or not isinstance(limit, (int, float)):
+        return None
+    if peak <= 0.0 or limit <= 0.0:
+        return None
+    return max(1.0, (float(limit) * margin) / float(peak))
+
+
+def _accuracy_refine(regrade_at, *, num_paths, e_fine, bar, max_factor,
+                     memory_factor=None):
+    """Re-measure the graded error at more paths, where the graded one measures
+    nothing.
+
+    ``regrade_at(n)`` returns ``(worst_rel_error, mc_se_rel)`` at ``n`` paths, or
+    ``None``. Returns the record written to ``summary["accuracy_refine"]``.
+
+    **Why this is not the seed study.** Both fire on the same condition -- the
+    graded error sits inside its own sampling bar -- and they resolve different
+    things. ``k`` seeds shrink the bar on the *median* by ``sqrt(k)`` and leave each
+    draw where it was, which resolves "is this plan at its floor". A larger sample
+    shrinks the bar on *this* estimate, which is what resolves "is this plan more
+    accurate than that one". The second question is the one the ranker asks, and
+    until now nothing in the kernel answered it: measured on the wc3
+    `sde_localised_stiff_rational` pool (2026-12-06), the two best plans reported
+    5.54e-04 and 6.82e-06 against a common ``mc_se_rel`` of 0.00231 -- 4x and 339x
+    their own estimates -- the seed study resolved both medians to the component's
+    ceiling, and ``accuracy`` read 0.963 against 1.000 on numbers that measured
+    nothing. ``ranking.ranked_score`` will not overrule a cap on a reading like
+    that, by design, so this is the measurement that rule stands on.
+
+    **The factor targets the bar, not perfection.** ``(bar / e_fine)**2`` is the
+    sample size at which the bar first falls under the estimate, rounded up to a
+    power of two and capped. Where the cap binds, the record says so and
+    ``accuracy_refined_*`` is still written: a bar 8x smaller than the graded one is
+    a better comparison than the graded one even when it is not yet a resolution,
+    and ``ranking.accuracy_is_resolved`` applies the same test to it that it applies
+    to the graded pair.
+
+    This never touches the score. It writes reporting fields that
+    ``ranking.accuracy_is_resolved`` reads, and the gates, the rubric and
+    ``certified`` all keep reading the graded run -- raising the sample under a
+    solver after it has been graded would be grading a different call than the
+    problem specifies.
+    """
+    if not max_factor or e_fine is None or bar is None:
+        return {"ran": False, "reason": "not requested (accuracy_refine is 0)"
+                if not max_factor else "no graded error and bar to refine"}
+    if e_fine <= 0.0:
+        return {"ran": False, "reason": "the graded error is zero -- a larger sample "
+                                        "cannot make an unmeasured quantity measured"}
+    if e_fine >= bar:
+        return {"ran": False, "reason": "the graded error is already resolved against "
+                                        f"its own bar ({e_fine:.4g} >= {bar:.4g})"}
+    want = (bar / e_fine) ** 2
+    factor = 1
+    while factor < want and factor < max_factor:
+        factor *= 2
+    if factor <= 1:
+        return {"ran": False, "reason": f"a factor of {want:.3g} rounds to 1"}
+    if memory_factor is not None and factor > memory_factor:
+        factor = int(memory_factor)
+        if factor <= 1:
+            return {"ran": False, "reason": "the memory budget admits no larger sample"}
+    got = regrade_at(int(num_paths) * factor)
+    if got is None:
+        return {"ran": False, "factor": factor,
+                "reason": f"the solver did not return at {int(num_paths) * factor} paths"}
+    refined, refined_se = got
+    if refined is None or refined_se is None:
+        return {"ran": False, "factor": factor,
+                "reason": "the re-graded run produced no error estimate"}
+    return {"ran": True, "factor": factor, "num_paths": int(num_paths) * factor,
+            "rel_error": float(refined), "mc_se_rel": float(refined_se),
+            "graded_rel_error": float(e_fine), "graded_mc_se_rel": float(bar),
+            "wanted_factor": float(want),
+            "capped": bool(want > max_factor),
+            "resolved": bool(refined > 0.0 and refined_se <= refined),
+            "reason": (f"re-measured at {factor}x the graded paths: "
+                       f"{refined:.4g} +/- {refined_se:.4g}, against the graded "
+                       f"{e_fine:.4g} +/- {bar:.4g}")}
 
 
 def _accuracy_seed_study(recompute, *, k=ACCURACY_SEEDS, base=ACCURACY_SEED_BASE):

@@ -321,6 +321,16 @@ BLOCK_KEYS = (
     # returning None on a pool whose single-seed errors all sat inside their own
     # noise, so it moves the *ranking* (never a gate, and never `certified`).
     "accuracy_seeds", "accuracy_seed_median_rel_error", "accuracy_seed_median_se_rel",
+    # The accuracy refinement (`sde/driver._accuracy_refine`): the same graded error
+    # re-measured at more paths, where the graded one sat inside its own sampling
+    # bar. On the block for the reason the three fields above are -- a field the
+    # block does not carry makes the rule that reads it inert -- and the rule here
+    # is `ranking.accuracy_is_resolved`, which `ranking.ranked_score` consults
+    # before it lets a resolved accuracy gap overrule an unrunnable-check cap. Like
+    # the seed study it moves the *ranking* only: no gate, no rubric row and never
+    # `certified` reads it, and the graded run stays what was graded.
+    "accuracy_refined_num_paths", "accuracy_refined_rel_error",
+    "accuracy_refined_se_rel",
     # Roache's factor of safety on the reported error: 1.25 for a measured order,
     # 3.0 for one imported from an MMS probe (§7a). It sets the *pass* bar, not the
     # solver's quality, so the band placement divides it back out.

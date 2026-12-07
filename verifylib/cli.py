@@ -704,9 +704,31 @@ def _rank(workspace, *, as_json=False) -> int:
                     evaluation = json.load(fh) or {}
             except (OSError, ValueError):
                 evaluation = {}
+        # The accuracy-resolution fields come from the *kernel*, not the agent: the
+        # seed study and the refinement both run inside `sde/driver` and are written
+        # to `evaluation.json`, while the `<metrics>` block is transcribed by the
+        # agent and carries whatever it carried when the plan was written. Overlaid
+        # here for the `unbroken_disagreement` reason -- a quantity computed in one
+        # artifact and read by a consumer from a different artifact that does not
+        # carry it is not a signal, however carefully it was computed.
+        #
+        # Measured on `sde_localised_stiff_rational` (2026-12-06): with the study on,
+        # the kernel resolved plan 1 at 2.60e-03 +/- 4.5e-04 and plan 2 at 9.63e-06
+        # +/- 2.8e-06 -- a **270x** accuracy gap at 5.7 and 3.4 standard errors --
+        # and the ranker read neither, because the blocks predate the study and said
+        # nothing. It then shipped plan 1 on `score`. Only these fields are overlaid,
+        # and only where the kernel has them: the block stays the authority on
+        # everything the agent is supposed to declare.
+        kernel_summary = (evaluation.get("summary") or {})
+        summary = dict(block)
+        for field in ("accuracy_seeds", "accuracy_seed_median_rel_error",
+                      "accuracy_seed_median_se_rel", "accuracy_refined_num_paths",
+                      "accuracy_refined_rel_error", "accuracy_refined_se_rel"):
+            if kernel_summary.get(field) is not None:
+                summary[field] = kernel_summary[field]
         entries.append({"plan": name, "evaluation": evaluation, "kernel": {
             "score": block.get("score"), "provenance": block.get("provenance"),
-            "certified": block.get("certified"), "summary": block},
+            "certified": block.get("certified"), "summary": summary},
             "kernel_score": evaluation.get("score"),
             "certified": evaluation.get("certified")})
     if not entries:
@@ -753,6 +775,20 @@ def _rank(workspace, *, as_json=False) -> int:
               + "".join(cell(c[n]) for n in ("accuracy", "order", "structure",
                                              "consistency", "cost"))
               + cell(s.get("solve_time_s")))
+    # A softened score changes the order silently otherwise: the `score` column
+    # prints what the kernel recorded, and `ranked_score` may have ranked on a
+    # different number. Say which plans and why -- a rule that moves a winner and
+    # leaves no trace is the defect `decided_by` exists to prevent.
+    for entry in entries:
+        lifted, softened = ranking.ranked_score(entry, tol, pool)
+        if softened is not None:
+            print(f"note: {entry['plan']} is ranked at "
+                  f"{lifted:.0f}, not the {softened:.0f} it "
+                  f"scored: the only cap binding it is one the kernel recorded as "
+                  f"{ranking.UNRUNNABLE_CAP_MARKER!r} -- a check that could not run "
+                  f"on this plan -- and its accuracy is resolved, so the cap does "
+                  f"not outrank the index (ranking.ranked_score). The recorded score "
+                  f"and `certified` are unchanged.")
     best = entries[0]
     # F7. An exhausted ranking key is not a ranking. Where the key that separated
     # the winner from the runner-up is `solve_time_s`, the ranker reported that the
@@ -808,6 +844,13 @@ def _rank(workspace, *, as_json=False) -> int:
         summary = entry["kernel"]["summary"]
         est, se = summary.get("estimated_rel_error"), summary.get("mc_se_rel")
         if not isinstance(est, (int, float)) or not isinstance(se, (int, float)):
+            continue
+        # ...unless something since resolved it. The seed study and the refinement
+        # both exist to answer exactly this complaint, and a warning that keeps
+        # firing after the measurement it asks for has been made teaches the reader
+        # to ignore it. `accuracy_is_resolved` is the same predicate the key uses, so
+        # the table and the ranking cannot disagree about one pool.
+        if ranking.accuracy_is_resolved(summary):
             continue
         if est > 0.0 and se > 2.0 * est:
             print(f"warning: {entry['plan']} reports estimated_rel_error "

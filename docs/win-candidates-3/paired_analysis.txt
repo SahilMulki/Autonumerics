@@ -1,0 +1,48 @@
+PAIRED RATIOS  (baseline / pipeline-shipped; >1 = pipeline more accurate)
+
+entry reduction     geomean    seeds       p
+--------------------------------------------
+G01   opus med3      0.752x    7/16    0.804
+G01   opus best3     0.347x    2/16    0.004
+G01   sonnet med3    1.442x   12/16    0.077
+G01   sonnet best3   0.418x    3/16    0.021
+
+G02   opus med3      0.318x    1/16    0.001
+G02   opus best3     0.318x    1/16    0.001
+G02   sonnet med3    1.624x   15/16    0.001
+G02   sonnet best3   0.370x    2/16    0.004
+
+G03   opus med3      0.681x    6/16    0.454
+G03   opus best3     0.387x    3/16    0.021
+G03   sonnet med3    1.518x   10/16    0.454
+G03   sonnet best3   0.708x    5/16    0.210
+
+pooled over the three entries (approximate: the entries share seeds)
+      opus med3      0.546x   14/48    0.006
+      opus best3     0.350x    6/48    0.000
+      sonnet med3    1.526x   37/48    0.000
+      sonnet best3   0.478x   10/48    0.000
+
+RANKER: paired regret = shipped / best plan in the same pool, per seed
+G01   regret     1.00x    0/16 seeds p=0.000  median shipped 0.08639 vs best 0.08639
+G02   regret     1.31x    4/16 seeds p=0.077  median shipped 0.13455 vs best 0.13455
+G03   regret   185.25x   16/16 seeds p=0.000  median shipped 0.08673 vs best 0.00033
+
+PIPELINE ORACLE vs baseline med3 (what a perfect ranker would have scored)
+G01   opus        0.75x   7/16 p=0.804
+G01   sonnet      1.44x  12/16 p=0.077
+G02   opus        0.42x   2/16 p=0.004
+G02   sonnet      2.12x  15/16 p=0.001
+G03   opus      126.14x  16/16 p=0.000
+G03   sonnet    281.28x  16/16 p=0.000
+
+CERTIFIED pick vs baseline med3 (the verification thesis's own column)
+G01   certified=1-strang-bridge-substep        median 0.08639 (shipped 0.08639)
+        vs opus   med3   0.752x   7/16 p=0.804
+        vs sonnet med3   1.442x  12/16 p=0.077
+G02   certified=3-strang-split-exact-ou        median 0.88434 (shipped 0.13455)
+        vs opus   med3   0.057x   0/16 p=0.000
+        vs sonnet med3   0.290x   0/16 p=0.000
+G03   certified=1-stochastic-trapezoidal       median 0.08673 (shipped 0.08673)
+        vs opus   med3   0.681x   6/16 p=0.454
+        vs sonnet med3   1.518x  10/16 p=0.454

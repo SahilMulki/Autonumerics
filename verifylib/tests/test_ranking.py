@@ -719,3 +719,125 @@ def test_guard_zero_leaves_the_two_pools_the_rule_was_shipped_for_alone():
     additive = [_sde_plan(1.000709, 3.4977e-08), _sde_plan(2.0003835, 7.2051e-08),
                 _sde_plan(1.9999994, 9.7584e-08)]
     assert [RK.order(s, additive) for s in additive] == [0.0, 1.0, 0.0]
+
+
+# --- a cap that is not a finding about the solver ------------------------------
+#
+# `rank_key`'s score-first rule is right wherever the cap is a finding and wrong
+# where the cap records a check that *could not run*: there the score reports an
+# absence of evidence, and letting an absence outrank a resolved measurement of
+# accuracy is how `sde_localised_stiff_rational` shipped a plan carrying 185x the
+# error of one the pool already held (wc3, 2026-12-06, 16/16 seeds, p < 0.001).
+# These tests pin both halves: that the softening fires on an unrunnable cap, and
+# that it refuses to fire on anything less than a resolved accuracy gap.
+
+UNRUNNABLE = ("every checked moment is within tolerance and the Monte Carlo is "
+              "resolved, but the generator check could not run -- uncertified, "
+              "not suspect")
+A_FINDING = ("the declared invariant drifted past its gate, so the plan is "
+             "suspect on a check that ran")
+
+# Resolved accuracy: the estimate is ten times its own standard error, so the
+# number locates the error rather than bounding it.
+RESOLVED = {**FULL, "estimated_rel_error": 1e-3, "mc_se_rel": 1e-4}
+# The wc3 G03 configuration: the estimate sits 339x inside its own bar.
+UNRESOLVED = {**FULL, "estimated_rel_error": 6.82e-06, "mc_se_rel": 2.31e-03}
+
+
+def _cap_entry(score, summary, caps):
+    return {"kernel": {"score": score, "provenance": "manufactured",
+                       "summary": summary},
+            "evaluation": {"certification": {"caps": caps}}}
+
+
+def _capped(score, reason, summary):
+    return _cap_entry(score, summary,
+                      [{"source": "rubric", "score": score, "reason": reason},
+                       {"source": "certification", "score": 10,
+                        "reason": "a surrogate passed its trust guard"}])
+
+
+def test_an_unrunnable_cap_does_not_outrank_a_resolved_accuracy_gap():
+    capped = _capped(9, UNRUNNABLE, RESOLVED)
+    assert RK.ranked_score(capped) == (10.0, 9.0)
+    # ...and the rank is then decided on quality, not on the 10-vs-9.
+    better = _capped(9, UNRUNNABLE, {**RESOLVED, "estimated_rel_error": 1e-8,
+                                     "mc_se_rel": 1e-10})
+    assert RK.decided_by(better, capped) == "sqi"
+
+
+def test_a_cap_that_is_a_finding_still_outranks_the_index():
+    """The half of score-first that must not move. A check that *ran* and failed is
+    evidence about the solver, and `rank_key`'s docstring is right about it: a
+    weighted mean must never trade that away."""
+    found = _capped(9, A_FINDING, RESOLVED)
+    assert RK.ranked_score(found) == (9.0, None)
+    assert RK.rank_key(_capped(10, A_FINDING, FULL)) < RK.rank_key(found)
+
+
+def test_an_unresolved_accuracy_gap_leaves_the_cap_in_charge():
+    """The guard, and the reason change 3 needed change 4. On the wc3 G03 pool as
+    recorded, both plans' errors sit 4x and 339x inside their own sampling bars, so
+    there is no measured gap for the index to overrule a cap with -- and the rule
+    correctly declines to flip it."""
+    assert RK.ranked_score(_capped(9, UNRUNNABLE, UNRESOLVED)) == (9.0, None)
+    assert not RK.accuracy_is_resolved(UNRESOLVED)
+    assert RK.accuracy_is_resolved(RESOLVED)
+
+
+def test_a_refined_estimate_is_what_the_resolution_test_reads():
+    """`sde/driver._accuracy_refine` re-measures the same error at more paths. Where
+    it did, that pair is the one the gap is judged on -- otherwise the refinement
+    buys nothing it was spent on."""
+    refined = {**UNRESOLVED, "accuracy_refined_rel_error": 1e-3,
+               "accuracy_refined_se_rel": 1e-4,
+               "accuracy_refined_num_paths": 102_400_000}
+    assert RK.accuracy_is_resolved(refined)
+    assert RK.ranked_score(_capped(9, UNRUNNABLE, refined)) == (10.0, 9.0)
+
+
+def test_a_seed_resolved_plan_at_the_floor_counts_as_resolved():
+    """`accuracy`'s own argument, applied here: over k seeds the sampling term is
+    divided by sqrt(k) and the bias is not, so an error inside its bar stops being
+    ignorance and becomes "this plan is at the floor its path count allows". A
+    single run's `mc_se_rel` must not veto that."""
+    seeded = {**UNRESOLVED, "accuracy_seeds": 16,
+              "accuracy_seed_median_rel_error": 3.3e-04,
+              "accuracy_seed_median_se_rel": 1.2e-04}
+    assert RK.accuracy_is_resolved(seeded)
+
+
+def test_a_pool_read_on_bounds_is_not_a_resolved_gap():
+    """Two upper bounds do not establish which error is smaller, however far apart
+    they are -- which is why `accuracy_on_bounds` exists. A cap keeps its authority
+    over a pool the kernel could only bound."""
+    pool = [UNRESOLVED, RESOLVED]            # one bounded, one located
+    assert RK.accuracy_on_bounds(pool, TOL)
+    assert RK.accuracy_is_resolved(RESOLVED)                 # on its own, resolved
+    assert not RK.accuracy_is_resolved(RESOLVED, TOL, pool)  # in this pool, bounded
+    assert RK.ranked_score(_capped(9, UNRUNNABLE, RESOLVED), TOL, pool) == (9.0, None)
+
+
+def test_the_next_cap_up_binds_not_ten():
+    """A second, genuine cap below the unrunnable one still holds the plan down."""
+    both = _cap_entry(8, RESOLVED, [
+        {"source": "rubric", "score": 8, "reason": UNRUNNABLE},
+        {"source": "memory", "score": 9, "reason": "peak memory was 2.1x the ceiling"},
+        {"source": "certification", "score": 10, "reason": "trust guard passed"}])
+    assert RK.ranked_score(both) == (9.0, 8.0)
+
+
+def test_softening_never_touches_the_recorded_score_or_certified():
+    capped = _capped(9, UNRUNNABLE, RESOLVED)
+    RK.rank_key(capped)
+    assert capped["kernel"]["score"] == 9
+    assert "certified" not in capped["kernel"] or not capped["kernel"]["certified"]
+
+
+def test_an_entry_with_no_caps_recorded_ranks_on_its_score():
+    """Every caller that predates `evaluation.json` -- and `benchmark/rank_study.py`,
+    which builds entries from a results file -- reaches `rank_key` with no caps. The
+    key must be byte-identical for them."""
+    bare = {"kernel": {"score": 9, "provenance": "manufactured", "summary": RESOLVED}}
+    assert RK.ranked_score(bare) == (9.0, None)
+    assert RK.rank_key(bare)[1] == -9.0

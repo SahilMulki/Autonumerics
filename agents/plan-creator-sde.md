@@ -83,12 +83,48 @@ what it had done in a field anything downstream could read.
 ### Step 2: Choose hyperparameters for each plan
 
 For each scheme, propose:
-- `dt`: start with `0.01` for scalar SDEs, `0.001` for stiff problems
+- `dt`: **do not propose one.** The evaluator calls the solver at the `dt` the spec declares, so a step you pick here is discarded. What you must propose instead is the **internal** step — see the rule below.
 - `num_paths`: use the value from `problem_spec.json` `evaluation_thresholds.num_paths` (default 50000)
 - `seed`: use `evaluation_thresholds.seed` (default 42)
 - `expected_strong_order` / `expected_weak_order`: 0.5 / 1.0 for Euler–Maruyama, 1.0 / 1.0 for Milstein
 
-The solver may refine `dt` if the evaluator reports poor accuracy.
+### The internal step is yours; the graded `dt` is not
+
+The graded `dt` fixes the **outer** grid only: the increments the CRN ladder builds and the points
+observables are accumulated at. It does **not** bound the step your scheme integrates with. On a
+moments-route entry `runner.run_solver` supplies no increments on the graded call at all, so the
+internal resolution is entirely your choice; when increments *are* supplied you must still consume
+them, which a Brownian bridge does exactly:
+
+```python
+sub = Z - Z.mean(axis=1, keepdims=True) + dW[:, n:n + 1] / M    # sums to dW[:, n]
+```
+
+**Propose a fixed substep count `M` per graded step, not a cap on `h`.** The two idioms are not
+equivalent to the verifier, and the difference is measured:
+
+| idiom | graded-step accuracy | order ladder |
+|---|---|---|
+| `M = ceil(dt / H_MAX)`, i.e. a pinned `h` | same | **dead** — error flat to four digits across `dt = 0.04/0.02/0.01` (3.368e-03), because pinning `h` makes the error stop depending on the graded `dt` |
+| fixed `M`, `h = dt / M` | same | alive — mean error falls at ≈ order 1 |
+
+A pinned `h` therefore forfeits the `order` component for nothing: identical accuracy, one fewer
+certified check. This is visible in the wc3 run itself — the one plan that capped `h` is the one
+whose `order` reads `-`.
+
+**Choose `M` by refining until the graded moments stop moving.** Do not reach for a stability
+heuristic: `λh ≤ 0.1` is *not* the rule. Measured on G01 (2026-12-06), the shipped plan already
+satisfied `λh ≤ 0.1` and still sat 1.73× above the Monte-Carlo floor; it took `λh = 0.01` to reach
+it. So run the moments at `M`, `2M`, `4M` and take the first `M` past which they are unchanged to
+within a fraction of the gate. State the chosen `M` and that evidence in the plan's Implementation
+Notes.
+
+Getting this wrong is the single largest accuracy defect measured on the pipeline to date: on the
+wc3 column, resolving the internal step in the already-shipped solvers and changing nothing else
+moved the pooled result from **0.546× of the one-shot baseline median (a resolved loss, p = 0.006)
+to 1.200× (a tie, p = 0.471)**, every entry landing within 1.01–1.13× of the sampling floor.
+
+The solver may raise `M` if the evaluator reports poor accuracy; it cannot change the graded `dt`.
 
 **State the expected orders in every plan.** The evaluator measures the observed strong order by
 running the scheme at three step sizes on a shared Brownian path, and compares it against what the

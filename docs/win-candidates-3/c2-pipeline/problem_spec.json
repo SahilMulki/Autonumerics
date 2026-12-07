@@ -1,0 +1,371 @@
+{
+  "id": "sde_fractional_gbm_young",
+  "equation_type": "SDE",
+  "sde_family": "fractional_geometric_brownian_motion",
+  "state_dimension": 1,
+  "noise_structure": "multiplicative",
+  "linear": true,
+  "stiff": false,
+  "equation": "dS(t) = mu * S(t) * dt + sigma * S(t) * dB^H(t),  S(0) = 1, read as the pathwise Young (Riemann-Stieltjes) integral equation S(t) = S(0) + mu int_0^t S du + sigma int_0^t S dB^H, where B^H is fractional Brownian motion with Hurst exponent H = 0.7 (NOT an Ito equation; NOT driven by a Wiener process)",
+  "driving_noise": {
+    "type": "fractional_brownian_motion",
+    "hurst": "H",
+    "covariance": "Cov(B^H(s), B^H(t)) = (s**(2*H) + t**(2*H) - abs(t - s)**(2*H)) / 2",
+    "increment_covariance_on_grid": "Cov(dB_j, dB_k) = 0.5*dt**(2*H)*(abs(j-k+1)**(2*H) - 2*abs(j-k)**(2*H) + abs(j-k-1)**(2*H))  (fractional Gaussian noise; positively correlated for H > 1/2)",
+    "integral_sense": "Young (pathwise Riemann-Stieltjes), H > 1/2; the ordinary chain rule holds, so there is no Ito correction",
+    "semimartingale": false,
+    "markov": false
+  },
+  "parameters": {
+    "X_0": 1.0,
+    "mu": 0.05,
+    "sigma": 0.6,
+    "H": 0.7,
+    "T": 0.5
+  },
+  "time_interval": {
+    "T0": 0.0,
+    "T": 0.5
+  },
+  "initial_condition": {
+    "law": "deterministic",
+    "value": [
+      "X_0"
+    ]
+  },
+  "milstein_eligible": true,
+  "diffusion_derivative": "dg/dX = sigma  (scalar: g(X) = sigma*X)",
+  "milstein_correction": "Young/rough-path second-order term: + 0.5 * sigma**2 * X_n * dB**2, with dB the fBm increment over the step and NO '- dt' compensator (the Young chain rule carries no Ito correction). With H = 0.7 the Euler (Young) scheme converges only at strong rate 2H - 1 = 0.4 and this Milstein-type scheme at about min(3H - 1, H) = 0.7, so neither is competitive with the exact Doss-Sussmann representation S(t) = X_0*exp(mu*t + sigma*B^H(t)) evaluated on the grid.",
+  "analytic_moments": {
+    "has_analytic_solution": true,
+    "state_dimension": 1,
+    "derivation": "For H > 1/2 the Young integral obeys the ordinary chain rule, so d log S = mu dt + sigma dB^H and S(t) = X_0*exp(mu*t + sigma*B^H(t)) pathwise. B^H(t) ~ N(0, t**(2*H)), so S(t) is lognormal with log-mean log(X_0) + mu*t and log-variance sigma**2*t**(2*H). E[S]=X_0*exp(mu t + sigma^2 t^(2H)/2), E[S^2]=X_0^2*exp(2 mu t + 2 sigma^2 t^(2H)).",
+    "mean_expression": "X_0 * np.exp(mu*t + 0.5*sigma**2*t**(2*H))",
+    "variance_expression": "X_0**2 * np.exp(2*mu*t + sigma**2*t**(2*H)) * (np.exp(sigma**2*t**(2*H)) - 1)",
+    "mean_value_at_T": 1.0976892028364211,
+    "variance_value_at_T": 0.17610756380323575
+  },
+  "drift_expression": "mu*X  [Young-sense drift multiplying dt; the driver is fBm, not a Wiener process, so these coefficients do NOT define an Ito generator -- deliberately not a bare evaluable expression, see verification.generator_note]",
+  "diffusion_expression": "sigma*X  [multiplies the fBm increment dB^H, not dW; no Ito correction -- see verification.generator_note]",
+  "diffusion_derivative_expression": "sigma",
+  "evaluation_thresholds": {
+    "variance_rel_err_max": 0.015,
+    "mean_rel_err_max": 0.005,
+    "near_zero_mean_threshold": 0.01,
+    "num_paths": 700000,
+    "graded_num_paths": 400000,
+    "seed": 42,
+    "dt": 0.01,
+    "stability_check": null,
+    "ci_mult": 2.0,
+    "dt0": 0.02,
+    "conv_levels": 3,
+    "functionals": {
+      "avg": {
+        "rel_tol": 0.004,
+        "gate": true
+      }
+    },
+    "conv_num_paths": 200000
+  },
+  "verification": {
+    "expected_provenance": "analytic",
+    "moment_ode": {
+      "state": [
+        "m1",
+        "m2"
+      ],
+      "rhs": [
+        "(mu + H*sigma**2*t**(2*H - 1))*m1",
+        "(2*mu + 4*H*sigma**2*t**(2*H - 1))*m2"
+      ],
+      "initial": [
+        "X_0",
+        "X_0**2"
+      ],
+      "closes_exactly": true,
+      "mean_from": "m1",
+      "variance_from": "m2 - m1**2",
+      "note": "Non-autonomous but exact: d/dt E[S^k] = (k*mu + k^2*H*sigma^2*t^(2H-1)) E[S^k] follows from the lognormal marginal with log-variance sigma^2 t^(2H). t^(2H-1) = t^0.4 is continuous and vanishes at t = 0."
+    },
+    "kolmogorov": null,
+    "stationary_density": {
+      "ergodic": false,
+      "note": "fractional GBM is non-stationary and divergent; no invariant density"
+    },
+    "terminal_law": {
+      "law": "lognormal",
+      "log_mean": "np.log(X_0) + mu*T",
+      "log_variance": "sigma**2*T**(2*H)"
+    },
+    "functional_references": {
+      "avg": {
+        "expression": "(1/T) * integral_0^T X_0*exp(mu*t + 0.5*sigma**2*t**(2*H)) dt",
+        "value": 1.0421658116658807,
+        "note": "By Fubini E[(1/T) int S dt] = (1/T) int E[S(t)] dt; evaluated by adaptive quadrature (scipy.integrate.quad, rel tol 1e-14). Trapezoid on the dt = 0.01 grid of the exact mean curve is off by only 3.2e-6 relative, so the grid quadrature bias is ~1000x inside the 0.4% gate."
+      }
+    },
+    "expected_weak_order": 1.0,
+    "expected_strong_order": 0.4,
+    "expected_strong_order_milstein": 0.7,
+    "constraints": [
+      {
+        "name": "positivity",
+        "expr": "X > 0",
+        "gate": true,
+        "note": "S(t) = X_0*exp(mu*t + sigma*B^H(t)) > 0 for every path; X_0 > 0"
+      },
+      {
+        "name": "finite",
+        "expr": "np.isfinite(X)",
+        "gate": true
+      }
+    ],
+    "invariants": [
+      {
+        "name": "positivity",
+        "gate": true,
+        "tol": 1e-12,
+        "note": "terminal state strictly positive (exact solution is an exponential)"
+      },
+      {
+        "name": "finite",
+        "gate": true
+      },
+      {
+        "name": "estimator_stability",
+        "gate": false,
+        "tol": 0.01
+      },
+      {
+        "name": "martingale",
+        "gate": false,
+        "expr": "np.exp(-mu*T - 0.5*sigma**2*T**(2*H)) * X / X_0",
+        "reference_value_at_T": 1.0,
+        "note": "E[S(T)] * exp(-mu T - sigma^2 T^(2H)/2) = X_0; checked only at T (it is not a martingale in time -- fBm is not a semimartingale)"
+      }
+    ],
+    "generator_note": "No time-homogeneous generator exists: B^H (H = 0.7) is neither Markov nor a semimartingale, so the Ito generator L phi = mu x phi' + 0.5 sigma^2 x^2 phi'' built from (mu*X, sigma*X) is the generator of ordinary Ito GBM, a DIFFERENT process (E[S(0.5)] = 1.0253 vs the true 1.0977). Measured on a probe exact sampler (2026-12-07, scratch workspace, 200k paths): with evaluable drift/diffusion 'mu*X'/'sigma*X' the kernel's Dynkin check failed a CORRECT solver at z = 125.7 (score 3). The generator that IS correct for Dynkin -- which tests only one-time marginals -- is the Markovian projection (Gyongy mimicking process) of the lognormal marginals: drift (mu + H*sigma**2*t**(2*H - 1))*X, diffusion sqrt(2*H)*sigma*t**(H - 0.5)*X. It is time-dependent, and the kernel's generator builder evaluates expressions in X only (NameError on t, measured). drift_expression/diffusion_expression are therefore written as guidance prose so the Dynkin check reports 'unavailable' (a skip; the analytic rubric's 9 row) rather than a false failure. This caps every plan at 9, uncertified -- a kernel limitation, not a solver defect.",
+    "markovian_projection_generator": {
+      "drift": "(mu + H*sigma**2*t**(2*H - 1))*X",
+      "diffusion": "np.sqrt(2*H)*sigma*t**(H - 0.5)*X",
+      "note": "documentation only; requires time t, which the kernel's generator builder does not provide"
+    },
+    "dynkin_test_functions": [
+      "X",
+      "X**2",
+      "np.tanh(X)"
+    ],
+    "strong_order_note": "Orders refer to the fBm grid, not to a Brownian CRN ladder. Young-Euler on fBm converges at strong rate 2H - 1 = 0.4; the Milstein-type Young scheme (adds 0.5*sigma**2*X*dB**2, no -dt) at about min(3H - 1, H) = 0.7. The kernel's CRN ladder supplies Brownian increments; a plan that maps them to fBm by a per-level Cholesky/circulant factor does not produce nested fBm paths across levels, so the measured order is meaningless -- such a plan must declare exact_sampling_components: 0 (measured: the order study then abstains, as it should)."
+  },
+  "implementation_notes": "THIS IS NOT AN ITO SDE. The driver is fractional Brownian motion with H = 0.7 and the integral is a pathwise Young integral, for which the ordinary chain rule holds. Hence the exact solution is S(t) = X_0*exp(mu*t + sigma*B^H(t)) path by path (Doss-Sussmann), with no -sigma^2/2 Ito correction. Do NOT use Ito GBM formulas or an Ito Euler/Milstein scheme driven by iid Brownian increments: that is a different process (mean 1.0253 vs 1.0977, variance 0.2073 vs 0.1761 -- both far outside the 0.5% / 1.5% gates).\n\nRecommended: sample B^H EXACTLY on the grid t_k = k*dt, k = 1..Nt (Nt = max(1, round(T/dt)) = 50, dt = T/Nt), either by Cholesky of the Nt x Nt covariance (s^2H + t^2H - |t-s|^2H)/2 (50x50, trivial) or by Davies-Harte circulant embedding of fractional Gaussian noise, then set S_k = X_0*exp(mu*t_k + sigma*B^H(t_k)). Terminal mean/variance are then exact in law (no discretization error at all). The time average avg = (1/T) int_0^T S dt is the only discretized quantity: compose it per path from the grid values (trapezoid including S(0) = X_0; the trapezoid bias on the mean curve at dt = 0.01 is 3.2e-6 relative, ~1000x inside the 0.4% gate). A discretized Young-Euler scheme converges only at rate 2H - 1 = 0.4 and is not viable at dt = 0.01; keep at most one discretized (Milstein-type Young, no -dt term) plan as a cross-check.\n\nStep contract: use the supplied dt as the OUTER grid and never hardcode a different one -- Nt = max(1, round(T/dt)), dt = T/Nt; the internal step is the scheme's own choice (an exact sampler needs none), and if Brownian increments dW (shape (num_paths, Nt)) are supplied by the evaluator, consume them as the standard normals Z = dW/sqrt(dt) that the fBm factor maps (B = Z @ L.T); otherwise draw Z from np.random.default_rng(seed). Because a per-level fBm factor does not nest across the CRN ladder, declare exact_sampling_components: 0 for such a plan.\n\nContract (problem.md): def solve_sde(num_paths, dt, T, seed=42) -> dict, also accepting the optional dW=None, observables=None keywords; return terminal_paths (shape (num_paths,)), empirical_mean, empirical_variance (ddof=1), functionals={'avg': float}. Seed with np.random.default_rng(seed) only; numpy + standard library only; no work at import. Graded at num_paths = 400000 (dt = 0.01, T = 0.5, seed = 42) and again at num_paths = 100000: every reported value must be computed from the paths simulated in THAT call (no constants, no quadrature-only answer for avg, no caching), so the two calls differ and agree within sampling noise. Memory: a 400000 x 50 float64 array is 160 MB; avoid holding more than a few such arrays, and accumulate observables' path integrals incrementally (the kernel's 4 GB ceiling killed a probe that stacked them at 700000 paths).\n\nReference values: E[S(0.5)] = 1.0976892028364211, Var[S(0.5)] = 0.17610756380323575, avg = 1.0421658116658807 (quadrature of the exact mean curve, by Fubini). Monte-Carlo s.e. at 400000 paths: mean 0.06% rel, variance 0.34% rel (lognormal excess kurtosis 2.68).\n\nVerification ceiling: the kernel's Dynkin check needs a time-homogeneous Ito generator, which this process does not have; it reports 'unavailable' and every plan caps at 9 (uncertified). See verification.generator_note.",
+  "requirements": [
+    {
+      "id": "R1",
+      "kind": "equation",
+      "quote": "dS = mu S dt + sigma S dB^H,     S(0) = 1",
+      "status": "mapped",
+      "spec_path": "equation, drift_expression, diffusion_expression, verification.moment_ode"
+    },
+    {
+      "id": "R2",
+      "kind": "parameter",
+      "quote": "Hurst exponent H = 0.7",
+      "status": "mapped",
+      "spec_path": "parameters.H, driving_noise.hurst"
+    },
+    {
+      "id": "R3",
+      "kind": "equation",
+      "quote": "Cov( B^H(s), B^H(t) ) = ( s^(2H) + t^(2H) - |t - s|^(2H) ) / 2.",
+      "status": "mapped",
+      "spec_path": "driving_noise.covariance, driving_noise.increment_covariance_on_grid"
+    },
+    {
+      "id": "R4",
+      "kind": "equation",
+      "quote": "so what follows is not an Ito equation",
+      "status": "mapped",
+      "spec_path": "driving_noise.semimartingale, equation, milstein_correction, implementation_notes, drift_expression, diffusion_expression, verification.generator_note",
+      "note": "The kernel's Dynkin check builds an Ito generator from drift/diffusion; for this non-Markov, non-semimartingale driver that generator is wrong (measured: a correct sampler failed at z = 125.7). drift_expression/diffusion_expression are therefore guidance prose so Dynkin abstains; ceiling 9."
+    },
+    {
+      "id": "R5",
+      "kind": "equation",
+      "quote": "the second integral in that Young sense",
+      "status": "mapped",
+      "spec_path": "driving_noise.integral_sense, analytic_moments.derivation, verification.moment_ode"
+    },
+    {
+      "id": "R6",
+      "kind": "initial_condition",
+      "quote": "S(0) = 1",
+      "status": "mapped",
+      "spec_path": "parameters.X_0, initial_condition"
+    },
+    {
+      "id": "R7",
+      "kind": "parameter",
+      "quote": "mu = 0.05",
+      "status": "mapped",
+      "spec_path": "parameters.mu"
+    },
+    {
+      "id": "R8",
+      "kind": "parameter",
+      "quote": "sigma = 0.6",
+      "status": "mapped",
+      "spec_path": "parameters.sigma"
+    },
+    {
+      "id": "R9",
+      "kind": "domain",
+      "quote": "over [0, 0.5]",
+      "status": "mapped",
+      "spec_path": "time_interval.T, parameters.T"
+    },
+    {
+      "id": "R10",
+      "kind": "method",
+      "quote": "Estimate, by Monte Carlo over the law of B^H",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R11",
+      "kind": "evaluation",
+      "quote": "the terminal mean  E[S(0.5)]  and variance  Var[S(0.5)]",
+      "status": "mapped",
+      "spec_path": "analytic_moments.mean_expression, analytic_moments.variance_expression, verification.terminal_law"
+    },
+    {
+      "id": "R12",
+      "kind": "evaluation",
+      "quote": "the time average   avg = E[ (1/T) int_0^T S(t) dt ]",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.functionals.avg, verification.functional_references.avg"
+    },
+    {
+      "id": "R13",
+      "kind": "evaluation",
+      "quote": "Report the time average as `functionals[\"avg\"]`.",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.functionals.avg"
+    },
+    {
+      "id": "R14",
+      "kind": "method",
+      "quote": "def solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R15",
+      "kind": "evaluation",
+      "quote": "solve_sde(num_paths=400000, dt=0.01, T=0.5, seed=42)",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.graded_num_paths, evaluation_thresholds.dt, evaluation_thresholds.seed, time_interval.T"
+    },
+    {
+      "id": "R16",
+      "kind": "method",
+      "quote": "Use the `dt` you are given (do not hardcode a different step).",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.dt, implementation_notes",
+      "note": "The supplied dt fixes the OUTER grid (Nt = 50); it does not bound any internal step. An exact fBm sampler takes no internal step."
+    },
+    {
+      "id": "R17",
+      "kind": "method",
+      "quote": "`terminal_paths`: 1-D numpy array of shape `(num_paths,)` — the state at time T",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R18",
+      "kind": "method",
+      "quote": "`empirical_variance`: float — variance of the state at T (use `ddof=1`)",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R19",
+      "kind": "method",
+      "quote": "`functionals`: a dict of scalar results, containing `\"avg\"` — each a float",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.functionals.avg, implementation_notes"
+    },
+    {
+      "id": "R20",
+      "kind": "method",
+      "quote": "Seed all randomness with `np.random.default_rng(seed)` (not `np.random.seed`).",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.seed, implementation_notes"
+    },
+    {
+      "id": "R21",
+      "kind": "method",
+      "quote": "Round the step count: `Nt = max(1, round(T / dt))`, then `dt = T / Nt`.",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R22",
+      "kind": "method",
+      "quote": "Keep `solve_sde` importable — no work at module load outside `if __name__ == \"__main__\"`.",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R23",
+      "kind": "method",
+      "quote": "Use the Python standard library and numpy only.",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R24",
+      "kind": "evaluation",
+      "quote": "variance relative error < 1.5%",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.variance_rel_err_max"
+    },
+    {
+      "id": "R25",
+      "kind": "evaluation",
+      "quote": "unless the exact mean is within 0.01 of zero — mean relative error < 0.5%",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.mean_rel_err_max, evaluation_thresholds.near_zero_mean_threshold"
+    },
+    {
+      "id": "R26",
+      "kind": "evaluation",
+      "quote": "`avg` must be within 0.4% (relative) of the reference value",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.functionals.avg.rel_tol, verification.functional_references.avg"
+    },
+    {
+      "id": "R27",
+      "kind": "evaluation",
+      "quote": "reporting a number without a simulation behind it, or a simulation without the number, fails",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.functionals.avg.gate, implementation_notes"
+    },
+    {
+      "id": "R28",
+      "kind": "evaluation",
+      "quote": "`solve_sde` is called a second time with `num_paths=100000` and the same `dt`, `T` and `seed`",
+      "status": "ambiguous",
+      "spec_path": "implementation_notes, verification.invariants",
+      "note": "No evaluation_thresholds key carries a cross-path-count consistency check (graded_num_paths holds the larger, 400000, count, which is the one that binds memory and accuracy). The rule is carried to the solver in implementation_notes; the kernel's own sampling-consistency evidence is the estimator_stability invariant and its seed study."
+    },
+    {
+      "id": "R29",
+      "kind": "evaluation",
+      "quote": "They must differ — two Monte-Carlo estimates taken at different sample sizes do — and they must agree to within the sampling noise the two counts imply.",
+      "status": "ambiguous",
+      "spec_path": "implementation_notes",
+      "note": "Same gap as the previous entry: not representable as a threshold; carried as a hard instruction to the solver (no constants, no caching across calls, estimates must come from the simulated paths of that call)."
+    }
+  ]
+}

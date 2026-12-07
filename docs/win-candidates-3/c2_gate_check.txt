@@ -1,0 +1,5 @@
+=== C2-VR-stratified
+passed: True status: ok
+  comp {'name': None, 'mean_rel_err': 4.276970694525354e-07, 'mean_tol': 0.005, 'variance_rel_err': 2.4595264764995404e-05, 'variance_tol': 0.015}
+  functionals: null
+  functional_errs: {"avg": 8.467714541494757e-05}
