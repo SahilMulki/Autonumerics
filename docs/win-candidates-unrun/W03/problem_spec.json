@@ -1,0 +1,137 @@
+{
+  "id": "sde_verhulst_logistic",
+  "equation_type": "SDE",
+  "sde_family": "stochastic_verhulst_logistic",
+  "state_dimension": 1,
+  "noise_structure": "multiplicative",
+  "linear": false,
+  "stiff": false,
+  "equation": "dX(t) = (a*X(t) - b*X(t)**2) dt + sigma*X(t) dW(t),  X(0) = X_0",
+  "parameters": {
+    "X_0": 0.1,
+    "a": 2.0,
+    "b": 1.0,
+    "sigma": 1.5
+  },
+  "time_interval": {
+    "T0": 0.0,
+    "T": 1.0
+  },
+  "initial_condition": {"law": "deterministic", "value": ["X_0"]},
+  "milstein_eligible": true,
+  "diffusion_derivative": "dg/dX = sigma  (scalar 1D: g(X) = sigma*X)",
+  "milstein_correction": "0.5 * sigma * X_n * sigma * (dW**2 - dt)  =  0.5 * sigma**2 * X_n * (dW**2 - dt)",
+  "analytic_moments": {
+    "has_analytic_solution": false,
+    "state_dimension": 1,
+    "mean_expression": null,
+    "variance_expression": null,
+    "note": "No closed-form moments: the drift is quadratic, so dE[X^k]/dt involves E[X^(k+1)] and the moment hierarchy never closes. The reciprocal Z = 1/X solves the LINEAR SDE dZ = (b - (a - sigma**2) Z) dt - sigma Z dW, whose moments close, but E[1/Z] is not a function of finitely many moments of Z. The reference is the backward-Kolmogorov surrogate (verification.kolmogorov). Formulator cross-check (2026-12-10): Kolmogorov CN on [0, 18] / [0, 27] gives E[X_1] = 0.40403 / 0.40402, Var[X_1] = 0.32702 / 0.32693; an independent 100000-path Monte Carlo of the exact pathwise solution at 4000 steps gives 0.4053 +/- 0.0018 and 0.3274. Terminal law is heavy-tailed: excess kurtosis ~20."
+  },
+  "pathwise_solution": {
+    "expression": "X_t = X_0*exp((a - sigma**2/2)*t + sigma*W_t) / (1 + b*X_0*Integral_0^t exp((a - sigma**2/2)*s + sigma*W_s) ds)",
+    "note": "Exact strong solution of the stochastic Verhulst equation (Kloeden & Platen 1992, eq. 4.4.48 family): Y_t = exp((a - sigma^2/2) t + sigma W_t) is the GBM factor and X_t = X_0 Y_t / (1 + b X_0 int_0^t Y_s ds). It is a functional of the WHOLE Brownian path, not of W at the grid points, so it is NOT a closed form the solver can evaluate from the supplied increments: the time integral must still be approximated between grid points, which is a dt-dependent discretisation. The exponential factor is exact at every grid point given the increments; only the integral carries step error. Documentation for the plan creator, not a reference the evaluator reads."
+  },
+  "drift_expression": "a*X - b*X**2",
+  "diffusion_expression": "sigma*X",
+  "diffusion_derivative_expression": "sigma*np.ones_like(X)",
+  "evaluation_thresholds": {
+    "strong_rel_err_max": 0.03,
+    "dt": 0.04,
+    "graded_num_paths": 20000,
+    "num_paths": 100000,
+    "conv_num_paths": 20000,
+    "seed": 42,
+    "variance_rel_err_max": 0.10,
+    "mean_rel_err_max": 0.05,
+    "near_zero_mean_threshold": 0.01,
+    "stability_check": null,
+    "ci_mult": 2.0,
+    "dt0": 0.04,
+    "conv_levels": 3
+  },
+  "verification": {
+    "expected_provenance": "surrogate",
+    "theoretical_order": 1.0,
+    "moment_ode": {
+      "closes_exactly": false,
+      "note": "Not usable: the quadratic drift makes dE[X^k]/dt depend on E[X^(k+1)], so the hierarchy does not close. Any truncation would be a closure approximation, not ground truth, so none is declared. The Kolmogorov route below is the reference."
+    },
+    "kolmogorov": {
+      "bounds": [0.0, 20.0],
+      "payoffs": ["x", "x**2"],
+      "Nx": 4001,
+      "Nt": 4000,
+      "note": "x = 0 is an exact separatrix (f(0) = g(0) = 0) so the lower edge is natural, not truncated. The upper edge was checked by the formulator: widening [0,18] -> [0,27] moves E[X_1] by 2.5e-5 relative and E[X_1^2] by 2.0e-4 relative, far inside 0.1 * the 10% variance tolerance. Expected values: E[X_1] ~ 0.4040, E[X_1^2] ~ 0.4902, Var ~ 0.3269."
+    },
+    "stationary_density": {
+      "ergodic": true,
+      "support": [1e-6, 20.0],
+      "T_stat": 20.0,
+      "burn_in": 10.0,
+      "note": "a - sigma^2/2 = 0.875 > 0, so the process is ergodic on (0, inf) with Gamma invariant law p_s(x) ~ x^(2a/sigma^2 - 2) exp(-2 b x / sigma^2): shape 2a/sigma^2 - 1 = 0.7778, rate 2b/sigma^2 = 0.8889, mean (a - sigma^2/2)/b = 0.875. Integrable singularity at 0. A secondary check on the scheme's long-time behaviour only; the graded horizon T = 1 is far from stationarity."
+    },
+    "expected_weak_order": 1.0,
+    "expected_strong_order": 0.5,
+    "expected_strong_order_milstein": 1.0,
+    "dynkin_test_functions": ["X", "X**2", "np.tanh(X)"],
+    "terminal_law": null,
+    "terminal_law_note": "No closed-form terminal law at T = 1 (the invariant Gamma law is reached only as T -> inf).",
+    "constraints": [
+      {"name": "finite", "expr": "np.isfinite(X)", "gate": true,
+       "note": "every terminal state must be finite"},
+      {"name": "positivity", "expr": "X > 0", "gate": true,
+       "note": "X_0 > 0 and both coefficients vanish at X = 0, so the exact solution X_t = X_0 Y_t / (1 + b X_0 int Y) is strictly positive for all t. A non-positive terminal value is a scheme defect (explicit Euler-Maruyama at sigma*sqrt(dt) = 0.3 crosses zero with non-negligible probability), never a property of the process."}
+    ],
+    "invariants": [
+      {"name": "finite", "gate": true, "note": "no NaN/Inf in terminal_paths"},
+      {"name": "positivity", "gate": true, "tol": 0.0,
+       "note": "the exact solution is strictly positive; see constraints"},
+      {"name": "estimator_stability", "gate": false, "tol": 0.01, "n_batches": 20,
+       "note": "batch-means scatter of the terminal mean; heavy-tailed terminal law (excess kurtosis ~20)"}
+    ],
+    "structural_facts": {},
+    "pathwise_note": "Graded route is PATHWISE: the harness compares terminal values to a fine-grid reference driven by the same Brownian path and gates sqrt(mean((X_num - X_exact)^2)) / sqrt(mean(X_exact^2)) < 3% (evaluation_thresholds.strong_rel_err_max). The CRN ladder's strong error at the graded dt is the quantity of interest; the moment comparison against the Kolmogorov surrogate is a supporting distributional check. A draw from any terminal law, or any step drawing its own randomness, cannot be graded on this route."
+  },
+  "implementation_notes": "Scalar Ito SDE, multiplicative noise, quadratic (logistic) drift; positive on (0, inf); Milstein eligible (g' = sigma, correction 0.5*sigma**2*X*(dW**2 - dt)). STEP CONTRACT: problem.md fixes the step and the increments: dW of shape (20000, 25) is always supplied, already scaled by sqrt(dt); take Nt = dW.shape[1], dt = T/Nt (and Nt = max(1, round(T/dt)), dt = T/Nt when dW is None, seeding with np.random.default_rng(seed)). Use the supplied dt as the OUTER grid and never hardcode a different one; the internal step is the scheme's own choice, and a plan may substep inside each increment provided it consumes the supplied increments. On THIS problem, because grading is path by path against the true fine path, any sub-increments drawn by Brownian bridge are fresh randomness independent of the reference's fine path and ADD pathwise error rather than removing it; deterministic refinements (exact sub-flows of the drift, the conditional expectation of the path between grid points) are the ones that can help. No finer path information is supplied (no dW_sub). STRUCTURE WORTH EXPLOITING: (i) the GBM factor Y_t = exp((a - sigma^2/2) t + sigma W_t) is exact at every grid point from the cumulative increments, and X_t = X_0 Y_t / (1 + b X_0 int_0^t Y_s ds), so the only step error is the quadrature of int Y between grid points (trapezoid, or the Brownian-bridge conditional mean of exp(sigma W_s), which is the L2-optimal estimate given the endpoints); (ii) equivalently Z = 1/X solves the linear SDE dZ = (b - (a - sigma^2) Z) dt - sigma Z dW. Plain explicit Euler-Maruyama at sigma*sqrt(dt) = 0.3 is order 1/2 strong, can produce non-positive states (a gated constraint), and is not expected to clear the 3% pathwise gate. Return terminal_paths (shape (num_paths,)), empirical_mean, empirical_variance (ddof=1). numpy + stdlib only; no work at import time. The scheme must carry a dt-dependent error: a run returning identical terminal states at dt, dt/2, dt/4 is excluded by the harness as having bypassed the step.",
+  "requirements": [
+    {"id": "R1", "kind": "equation", "quote": "dX = (a X - b X^2) dt + sigma X dW",
+     "status": "mapped", "spec_path": "equation, drift_expression, diffusion_expression"},
+    {"id": "R2", "kind": "initial_condition", "quote": "X(0) = 0.1",
+     "status": "mapped", "spec_path": "parameters.X_0, initial_condition"},
+    {"id": "R3", "kind": "parameter", "quote": "a = 2, b = 1, sigma = 1.5",
+     "status": "mapped", "spec_path": "parameters.a, parameters.b, parameters.sigma"},
+    {"id": "R4", "kind": "domain", "quote": "over the time interval [0, 1]",
+     "status": "mapped", "spec_path": "time_interval"},
+    {"id": "R5", "kind": "evaluation", "quote": "This problem is graded **path by path**, not in distribution: the harness compares your terminal values to a reference solution driven by the very same Brownian path, computed on a grid far finer than the one you step on.",
+     "status": "mapped", "spec_path": "evaluation_thresholds.strong_rel_err_max, verification.pathwise_note"},
+    {"id": "R6", "kind": "method", "quote": "Advance the state step by step at the `dt` you are given.",
+     "status": "mapped", "spec_path": "evaluation_thresholds.dt, implementation_notes"},
+    {"id": "R7", "kind": "evaluation", "quote": "solve_sde(num_paths=20000, dt=0.04, T=1, seed=42)",
+     "status": "mapped", "spec_path": "evaluation_thresholds.graded_num_paths, evaluation_thresholds.dt, evaluation_thresholds.seed, time_interval.T"},
+    {"id": "R8", "kind": "method", "quote": "Use the `dt` you are given (do not hardcode a different step).",
+     "status": "mapped", "spec_path": "evaluation_thresholds.dt, implementation_notes"},
+    {"id": "R9", "kind": "evaluation", "quote": "`dW` is always supplied: a numpy array of shape `(20000, 25)` holding the Brownian increments, **already scaled by sqrt(dt)**. Use exactly these — take `Nt = dW.shape[1]` and `dt = T / Nt` — and do not draw your own randomness for the Brownian path.",
+     "status": "mapped", "spec_path": "evaluation_thresholds.graded_num_paths, evaluation_thresholds.dt, implementation_notes"},
+    {"id": "R10", "kind": "other", "quote": "`terminal_paths`: 1-D numpy array of shape `(num_paths,)` — the state at time T",
+     "status": "mapped", "spec_path": "implementation_notes"},
+    {"id": "R11", "kind": "other", "quote": "`empirical_variance`: float — variance of the state at T (use `ddof=1`)",
+     "status": "mapped", "spec_path": "implementation_notes"},
+    {"id": "R12", "kind": "method", "quote": "Seed all randomness with `np.random.default_rng(seed)` (not `np.random.seed`).",
+     "status": "mapped", "spec_path": "evaluation_thresholds.seed, implementation_notes"},
+    {"id": "R13", "kind": "method", "quote": "Round the step count: `Nt = max(1, round(T / dt))`, then `dt = T / Nt`.",
+     "status": "mapped", "spec_path": "evaluation_thresholds.dt, implementation_notes"},
+    {"id": "R14", "kind": "other", "quote": "Keep `solve_sde` importable — no work at module load outside `if __name__ == \"__main__\"`.",
+     "status": "mapped", "spec_path": "implementation_notes"},
+    {"id": "R15", "kind": "other", "quote": "Use the Python standard library and numpy only.",
+     "status": "mapped", "spec_path": "implementation_notes"},
+    {"id": "R16", "kind": "evaluation", "quote": "the harness gates the relative strong error `sqrt(mean((X_num - X_exact)^2)) / sqrt(mean(X_exact^2))` over paths at < 3%",
+     "status": "mapped", "spec_path": "evaluation_thresholds.strong_rel_err_max"},
+    {"id": "R17", "kind": "evaluation", "quote": "the reference's own error, measured, is 0.02% relative, far below the gate",
+     "status": "mapped", "spec_path": "evaluation_thresholds.strong_rel_err_max, verification.pathwise_note"},
+    {"id": "R18", "kind": "method", "quote": "**A discretised scheme at the step `dt` is required.**",
+     "status": "mapped", "spec_path": "verification.expected_strong_order, verification.expected_strong_order_milstein, evaluation_thresholds.conv_levels, implementation_notes"},
+    {"id": "R19", "kind": "method", "quote": "Advance the state step by step from the increments you are given; they are at the step `dt`, and no finer path information is available to you.",
+     "status": "mapped", "spec_path": "implementation_notes"}
+  ]
+}

@@ -1607,9 +1607,11 @@ def main(argv=None):
     ap.add_argument("--results-json", default=None,
                     help="path to the results.json to read/write (default: benchmark/results/results.json). "
                          "Use a separate file to keep runs apart -- e.g. a C2b Sonnet sweep vs the C2a run. "
-                         "The REPORT.md and per-problem logs are written alongside it unless --report is given.")
+                         "The report is written alongside it as <stem>.REPORT.md unless --report is "
+                         "given; per-problem logs go to logs/ in the same directory.")
     ap.add_argument("--report", default=None,
-                    help="path for the rendered REPORT.md (default: REPORT.md next to the results JSON)")
+                    help="path for the rendered report (default: <results-json stem>.REPORT.md "
+                         "next to the results JSON)")
     ap.add_argument("--list", action="store_true", help="print the selection and exit")
     args = ap.parse_args(argv)
 
@@ -1627,7 +1629,13 @@ def main(argv=None):
     if args.report:
         REPORT_MD = os.path.abspath(args.report)
     elif args.results_json:
-        REPORT_MD = os.path.join(RESULTS_DIR, "REPORT.md")
+        # Name the report after the results JSON's STEM, not just its directory. A
+        # custom --results-json dropped in the default results dir -- the natural
+        # place to put it -- otherwise writes the shared, tracked REPORT.md, which
+        # is how a C2 run silently overwrote a multi-problem report (2026-12-07).
+        stem = os.path.splitext(os.path.basename(RESULTS_JSON))[0]
+        REPORT_MD = os.path.join(
+            RESULTS_DIR, "REPORT.md" if stem == "results" else f"{stem}.REPORT.md")
 
     chosen = S.select(args.only)
     chosen = S.apply_suite_filter(chosen, args.only, args.no_closed_form,

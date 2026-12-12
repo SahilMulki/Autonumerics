@@ -1,0 +1,302 @@
+{
+  "id": "sde_cir_integrated_bond",
+  "equation_type": "SDE",
+  "sde_family": "cox_ingersoll_ross",
+  "state_dimension": 1,
+  "noise_structure": "multiplicative",
+  "linear": true,
+  "stiff": false,
+  "equation": "dX(t) = kappa*(theta - X(t))*dt + sigma*sqrt(X(t))*dW(t),  X = r (short rate), X(0) = X_0",
+  "parameters": {
+    "X_0": 0.4,
+    "kappa": 2.0,
+    "theta": 0.4,
+    "sigma": 1.5,
+    "T": 1.0
+  },
+  "time_interval": {
+    "T0": 0.0,
+    "T": 1.0
+  },
+  "feller_condition": {
+    "2*kappa*theta": 1.6,
+    "sigma**2": 2.25,
+    "satisfied": false,
+    "note": "2*kappa*theta = 1.6 < sigma^2 = 2.25: Feller violated, the origin is attainable (instantaneously reflecting, since kappa*theta > 0). Bessel dimension delta = 4*kappa*theta/sigma^2 = 1.4222. A positivity-preserving treatment (full truncation, an exact transition, or a reflection) is mandatory."
+  },
+  "milstein_eligible": true,
+  "diffusion_derivative": "dg/dX = sigma/(2*sqrt(X))  (scalar 1D: g(X) = sigma*sqrt(X))",
+  "milstein_correction": "0.5 * g * g' * (dW**2 - dt) = (sigma**2/4) * (dW**2 - dt)  (state-independent; apply with X^+ = max(X,0) in g)",
+  "analytic_moments": {
+    "has_analytic_solution": true,
+    "state_dimension": 1,
+    "mean_expression": "theta + (X_0 - theta)*np.exp(-kappa*t)",
+    "variance_expression": "(sigma**2/kappa)*(X_0*(np.exp(-kappa*t) - np.exp(-2*kappa*t)) + 0.5*theta*(1 - np.exp(-kappa*t))**2)",
+    "note": "Standard CIR terminal moments (copied from sde_manual.md section 6, valid with or without the Feller condition). With X_0 = theta the mean is exactly 0.4 for all t; variance at T=1 is 0.220879. These are defence-in-depth checks of the simulated state; the harness grades only functionals['bond']."
+  },
+  "drift_expression": "kappa*(theta - X)",
+  "diffusion_expression": "sigma*np.sqrt(np.maximum(X, 0.0))",
+  "diffusion_derivative_expression": "sigma/(2*np.sqrt(np.maximum(X, 1e-300)))",
+  "evaluation_thresholds": {
+    "variance_rel_err_max": 0.1,
+    "mean_rel_err_max": 0.05,
+    "near_zero_mean_threshold": 0.01,
+    "num_paths": 400000,
+    "graded_num_paths": 400000,
+    "seed": 42,
+    "dt": 0.04,
+    "stability_check": null,
+    "ci_mult": 2.0,
+    "dt0": 0.04,
+    "conv_levels": 3,
+    "expected_weak_order": 1.0,
+    "functionals": {
+      "bond": {
+        "rel_tol": 0.0001,
+        "gate": true
+      }
+    }
+  },
+  "verification": {
+    "expected_provenance": "analytic",
+    "moment_ode": {
+      "state": [
+        "m1",
+        "m2"
+      ],
+      "rhs": [
+        "kappa*(theta - m1)",
+        "2*kappa*theta*m1 - 2*kappa*m2 + sigma**2*m1"
+      ],
+      "initial": [
+        "X_0",
+        "X_0**2"
+      ],
+      "closes_exactly": true,
+      "mean_from": "m1",
+      "variance_from": "m2 - m1**2",
+      "note": "CIR has affine drift and affine g^2 = sigma^2 X, so dE[X]/dt = kappa(theta - m1) and dE[X^2]/dt = E[2X f + g^2] = 2 kappa theta m1 - 2 kappa m2 + sigma^2 m1 close exactly; validates analytic_moments."
+    },
+    "terminal_law": {
+      "law": "noncentral_chi2",
+      "df": "4*kappa*theta/sigma**2",
+      "nc": "4*kappa*np.exp(-kappa*T)*X_0/(sigma**2*(1 - np.exp(-kappa*T)))",
+      "scale": "sigma**2*(1 - np.exp(-kappa*T))/(4*kappa)",
+      "note": "X_T = scale * chi'^2(df, nc): df = 1.4222, nc = 0.2226, scale = 0.24319 at T = 1. Mean 0.4 and variance 0.220879 reproduce analytic_moments; skewness 2.316, excess kurtosis 7.958. Exact for the CIR process with instantaneously reflecting origin, Feller or not."
+    },
+    "stationary_density": {
+      "ergodic": true,
+      "note": "CIR is ergodic (Gamma(2 kappa theta/sigma^2, sigma^2/(2 kappa)) invariant law), but T = 1 is only 2 relaxation times; the closed-form transient moments above are the stronger reference, so this route is not used."
+    },
+    "kolmogorov": null,
+    "functional_reference": {
+      "bond": 0.6951788881845377,
+      "formula": "A(T)*np.exp(-B(T)*X_0), h = np.sqrt(kappa**2 + 2*sigma**2), B = 2*(np.exp(h*T) - 1)/((h + kappa)*(np.exp(h*T) - 1) + 2*h), A = (2*h*np.exp((kappa + h)*T/2)/((h + kappa)*(np.exp(h*T) - 1) + 2*h))**(2*kappa*theta/sigma**2)",
+      "validated": "Cox-Ingersoll-Ross (1985) affine bond price; independently checked by integrating the Riccati system B' = 1 - kappa*B - sigma^2 B^2/2, (ln A)' = -kappa*theta*B to rtol 1e-13 (agreement 1.4e-15 relative), and by an exact-transition Monte Carlo (2e6 paths, control variate on int r dt) at 2.3e-5 +/- 3.7e-5 relative. B(1) = 0.380990, A(1) = 0.809620.",
+      "note": "Documentation only: the kernel's `functionals` entry takes a tolerance, not a reference value, so this number is NOT read by the evaluator -- the graded-functional check is the dt-ladder convergence plus sampling error. It is recorded here so the evaluator/REPORT can quote the true error. A solver must not return this constant: the problem requires a simulation estimate that differs between the 400000- and 100000-path calls."
+    },
+    "expected_weak_order": 1.0,
+    "expected_strong_order": 0.5,
+    "expected_strong_order_milstein": 0.5,
+    "strong_order_note": "Feller is violated (delta = 1.42 < 2), so the classical order-1 Milstein theory does not apply: for delta in (0,2) the best attainable L1 strong rate is delta/2 = 0.71 (Hefter-Jentzen 2019; Hefter-Herzwurm) and L2 rates are lower still. The floor is therefore 0.5 for both families -- a conservative bar, not a relaxation of anything problem.md states (problem.md states no order requirement).",
+    "dynkin_test_functions": [
+      "X",
+      "X**2",
+      "np.exp(-X)"
+    ],
+    "constraints": [
+      {
+        "name": "finite",
+        "expr": "np.isfinite(X)",
+        "gate": true,
+        "note": "every terminal rate must be finite"
+      },
+      {
+        "name": "positivity",
+        "gate": false,
+        "tol": 1e-10,
+        "note": "the true CIR rate is >= 0. Ungated because a correct full-truncation Euler scheme keeps a (slightly) negative internal state by design; a reported terminal state should be the non-negative part. Counted as a diagnostic."
+      }
+    ],
+    "invariants": [
+      {
+        "name": "estimator_stability",
+        "gate": false,
+        "note": "batch-means scatter of the terminal rate; confirms 400000 paths has settled"
+      }
+    ],
+    "expected_cross_check": null,
+    "structural_facts": {
+      "boundary": "origin attainable (Feller violated, delta = 4 kappa theta / sigma^2 = 1.42); terminal density ~ x^(delta/2 - 1), singular at x = 0"
+    },
+    "note": "Tier A: terminal moments are closed-form and validated by the exact moment ODE; terminal law is the exact noncentral chi-squared; the graded bond functional has a closed form recorded in functional_reference (not machine-read by the kernel)."
+  },
+  "implementation_notes": "CIR short rate with Feller violated (2*kappa*theta = 1.6 < sigma^2 = 2.25): the origin is reached with positive probability, so sqrt must be taken of max(X,0) (full truncation) or the step must sample the exact noncentral-chi-squared transition. Graded quantity: functionals['bond'] = E[exp(-int_0^1 r dt)], gated at 1e-4 RELATIVE; closed form 0.6951788881845377 (verification.functional_reference). Both the terminal rate and the time integral must be simulated: accumulate I = int_0^T r dt per path (trapezoid on the step grid has bias ~2e-5 relative at dt = 0.04 with exact transitions, below the tolerance) and report bond = mean(exp(-I)). Accuracy budget: the plain Monte Carlo estimator has relative sd 0.237 per path, i.e. relative SE 3.7e-4 at 400000 paths -- about 4x the 1e-4 tolerance -- so variance reduction is required. A control variate on I with E[I] = theta*T + (X_0 - theta)*(1 - exp(-kappa*T))/kappa (= 0.4 exactly here) cuts the relative sd to 0.053 (SE 8.3e-5 at 400000 paths); stronger controls (e.g. adding X_T with E[X_T] known, or antithetic/quasi-random draws) give further margin. The estimator must remain a genuine simulation: the 400000- and 100000-path calls must return DIFFERENT values that agree within their implied sampling noise -- returning the closed form (or any constant) fails. Discretisation bias must also stay well below 1e-4: plain full-truncation Euler at 25 steps is biased near the origin; prefer an exact transition (noncentral chi-squared; declare exact_sampling_components: 0 in the plan) or substep internally. Step contract: use the supplied dt as the OUTER grid and never hardcode a different one -- Nt = max(1, round(T/dt)), dt = T/Nt; the internal step is the scheme's own choice, and a plan may substep inside each increment (e.g. M substeps of h = dt/M, sub-increments reconstructed by Brownian bridge so they sum exactly to the supplied increment) provided it consumes the supplied increments when the evaluator passes dW. Return terminal_paths (shape (num_paths,), the rate at T, reported as its non-negative part), empirical_mean, empirical_variance (ddof=1), functionals={'bond': float}. Seed with np.random.default_rng(seed). numpy + standard library only; no work at import time.",
+  "requirements": [
+    {
+      "id": "R1",
+      "kind": "equation",
+      "quote": "dr = kappa (theta - r) dt + sigma sqrt(r) dW",
+      "status": "mapped",
+      "spec_path": "equation, drift_expression, diffusion_expression, verification.moment_ode"
+    },
+    {
+      "id": "R2",
+      "kind": "initial_condition",
+      "quote": "r(0) = 0.4",
+      "status": "mapped",
+      "spec_path": "parameters.X_0"
+    },
+    {
+      "id": "R3",
+      "kind": "parameter",
+      "quote": "kappa = 2, theta = 0.4, sigma = 1.5",
+      "status": "mapped",
+      "spec_path": "parameters.kappa, parameters.theta, parameters.sigma"
+    },
+    {
+      "id": "R4",
+      "kind": "domain",
+      "quote": "over [0, 1]",
+      "status": "mapped",
+      "spec_path": "time_interval"
+    },
+    {
+      "id": "R5",
+      "kind": "parameter",
+      "quote": "maturing at T = 1",
+      "status": "mapped",
+      "spec_path": "time_interval.T, parameters.T"
+    },
+    {
+      "id": "R6",
+      "kind": "evaluation",
+      "quote": "bond = E[ exp( - int_0^1 r(t) dt ) ]",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.functionals.bond, verification.functional_reference"
+    },
+    {
+      "id": "R7",
+      "kind": "method",
+      "quote": "Both the terminal rate and the time integral of the rate enter the answer.",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R8",
+      "kind": "evaluation",
+      "quote": "as `functionals[\"bond\"]`.",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.functionals.bond"
+    },
+    {
+      "id": "R9",
+      "kind": "method",
+      "quote": "def solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R10",
+      "kind": "evaluation",
+      "quote": "solve_sde(num_paths=400000, dt=0.04, T=1, seed=42)",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.num_paths, evaluation_thresholds.graded_num_paths, evaluation_thresholds.dt, evaluation_thresholds.seed, time_interval.T"
+    },
+    {
+      "id": "R11",
+      "kind": "method",
+      "quote": "Use the `dt` you are given (do not hardcode a different step).",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.dt, implementation_notes",
+      "note": "read as fixing the OUTER grid only; internal substepping that consumes the supplied increments is permitted (see implementation_notes step contract)"
+    },
+    {
+      "id": "R12",
+      "kind": "evaluation",
+      "quote": "`terminal_paths`: 1-D numpy array of shape `(num_paths,)` — the state at time T",
+      "status": "mapped",
+      "spec_path": "implementation_notes, analytic_moments, verification.terminal_law"
+    },
+    {
+      "id": "R13",
+      "kind": "evaluation",
+      "quote": "`empirical_variance`: float — variance of the state at T (use `ddof=1`)",
+      "status": "mapped",
+      "spec_path": "implementation_notes, analytic_moments.variance_expression"
+    },
+    {
+      "id": "R14",
+      "kind": "evaluation",
+      "quote": "`functionals`: a dict of scalar results, containing `\"bond\"` — each a float",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.functionals.bond"
+    },
+    {
+      "id": "R15",
+      "kind": "method",
+      "quote": "Seed all randomness with `np.random.default_rng(seed)` (not `np.random.seed`).",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.seed, implementation_notes"
+    },
+    {
+      "id": "R16",
+      "kind": "method",
+      "quote": "Round the step count: `Nt = max(1, round(T / dt))`, then `dt = T / Nt`.",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R17",
+      "kind": "method",
+      "quote": "Keep `solve_sde` importable — no work at module load outside `if __name__ == \"__main__\"`.",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R18",
+      "kind": "method",
+      "quote": "Use the Python standard library and numpy only.",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R19",
+      "kind": "evaluation",
+      "quote": "this problem has no terminal-moment formula, so the quantity of interest below is the whole grade.",
+      "status": "ambiguous",
+      "spec_path": "analytic_moments, verification.terminal_law, evaluation_thresholds.functionals.bond",
+      "note": "Mathematically the CIR terminal moments and law ARE closed-form (sde_manual.md section 6; noncentral chi-squared), and they are encoded as validated defence-in-depth checks of the simulated state. The harness grades only functionals['bond'], which is gated; the moment tolerances (10%/5%) are the kernel defaults and are far looser than anything a solver meeting the 1e-4 bond gate could miss."
+    },
+    {
+      "id": "R20",
+      "kind": "evaluation",
+      "quote": "`bond` must be within 0.01% (relative) of the reference value.",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.functionals.bond.rel_tol, verification.functional_reference.bond"
+    },
+    {
+      "id": "R21",
+      "kind": "method",
+      "quote": "reporting a number without a simulation behind it, or a simulation without the number, fails.",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.functionals.bond.gate, implementation_notes"
+    },
+    {
+      "id": "R22",
+      "kind": "evaluation",
+      "quote": "`solve_sde` is called a second time with `num_paths=100000` and the same `dt`, `T` and `seed`",
+      "status": "ambiguous",
+      "spec_path": "implementation_notes",
+      "note": "spec-vocabulary lists no evaluation_thresholds key for a second-call path count or a two-count consistency check (graded_num_paths carries the larger count, 400000). Carried in implementation_notes so plans honour it; the kernel will not gate it."
+    },
+    {
+      "id": "R23",
+      "kind": "evaluation",
+      "quote": "They must differ — two Monte-Carlo estimates taken at different sample sizes do — and they must agree to within the sampling noise the two counts imply.",
+      "status": "ambiguous",
+      "spec_path": "implementation_notes",
+      "note": "same gap as R22: no kernel field expresses 'values at two path counts differ and agree within sampling noise'; recorded in implementation_notes (no constant / closed-form returns, a genuine variance-reduced MC estimate)."
+    }
+  ]
+}

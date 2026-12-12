@@ -1,0 +1,150 @@
+{
+  "id": "sde_double_barrier_monitoring",
+  "equation_type": "SDE",
+  "sde_family": "bm_with_drift",
+  "state_dimension": 1,
+  "noise_dimension": 1,
+  "noise_structure": "additive",
+  "linear": true,
+  "stiff": false,
+  "equation": "dX(t) = mu dt + sigma dW(t),  X(0) = X_0;  tau = inf{t : X(t) <= barrier_lo or X(t) >= barrier_hi};  survival = P(tau > T)",
+  "parameters": {
+    "X_0": 0.0,
+    "mu": 0.1,
+    "sigma": 0.3,
+    "barrier_lo": -0.25,
+    "barrier_hi": 0.25
+  },
+  "time_interval": {
+    "T0": 0.0,
+    "T": 1.0
+  },
+  "initial_condition": {"law": "deterministic", "value": ["X_0"]},
+  "milstein_eligible": false,
+  "milstein_ineligible_reason": "zero_diffusion_derivative",
+  "diffusion_derivative": "dg/dX = 0 (g(X) = sigma is constant; additive noise)",
+  "milstein_correction": "0 -- the Milstein correction vanishes identically, so a Milstein plan is bit-identical to Euler-Maruyama",
+  "analytic_moments": {
+    "has_analytic_solution": true,
+    "state_dimension": 1,
+    "mean_expression": "X_0 + mu*t",
+    "variance_expression": "sigma**2*t",
+    "note": "Moments of the UNKILLED state X(T) (Brownian motion with drift, copied from sde_manual.md family 2). They are verification evidence for the path generator only; the graded quantity is the path functional `survival`, see evaluation_thresholds.functionals."
+  },
+  "drift_expression": "mu + 0.0*X",
+  "diffusion_expression": "sigma + 0.0*X",
+  "diffusion_derivative_expression": "0.0*X",
+  "evaluation_thresholds": {
+    "variance_rel_err_max": 0.10,
+    "mean_rel_err_max": 0.05,
+    "near_zero_mean_threshold": 0.01,
+    "num_paths": 200000,
+    "graded_num_paths": 500000,
+    "seed": 42,
+    "dt": 0.04,
+    "stability_check": null,
+    "ci_mult": 2.0,
+    "dt0": 0.04,
+    "conv_levels": 3,
+    "expected_weak_order": 1.0,
+    "functionals": {
+      "survival": {"rel_tol": 0.02, "gate": true}
+    }
+  },
+  "verification": {
+    "expected_provenance": "analytic",
+    "moment_ode": {
+      "state": ["m1", "m2"],
+      "rhs": ["mu", "2*mu*m1 + sigma**2"],
+      "initial": ["X_0", "X_0**2"],
+      "closes_exactly": true,
+      "mean_from": "m1",
+      "variance_from": "m2 - m1**2",
+      "applies_to_component": 0,
+      "applies_to_name": "X",
+      "note": "Constant drift and constant g^2, so dE[X]/dt = mu and dE[X^2]/dt = 2 mu E[X] + sigma^2 close exactly; reproduces mean X_0 + mu t and variance sigma^2 t."
+    },
+    "kolmogorov": null,
+    "stationary_density": {"ergodic": false, "note": "Brownian motion with drift is not ergodic -- no invariant density."},
+    "terminal_law": {"law": "normal", "mean": "X_0 + mu*T", "variance": "sigma**2*T"},
+    "functional_references": {
+      "survival": {
+        "value": 0.2053131327,
+        "abs_uncertainty": 1e-7,
+        "method": "Eigenfunction expansion of the killed generator on (a,b), L = b - a, kappa = mu/sigma^2, y0 = X_0 - a: P(tau > T) = sum_n (2/L) * k_n (1 - (-1)^n e^{kappa L}) / (kappa^2 + k_n^2) * exp(-(sigma^2 k_n^2/2 + mu^2/(2 sigma^2)) T) * e^{-kappa y0} sin(k_n y0), k_n = n pi / L. Cross-checked by a Crank-Nicolson solve of u_tau = mu u_x + (sigma^2/2) u_xx with u = 0 at both barriers, u(x,0) = 1 (Nx = 1001/2001/4001: 0.20531337, 0.20531319, 0.20531315), and by a 200000-path, dt = 2.5e-4 Brownian-bridge Monte Carlo (0.204995 +/- 0.00090).",
+        "note": "Derived by the formulator, not quoted from problem.md. The 2% gate is +/- 0.0041 absolute. Plain discrete monitoring at dt = 0.04 (no crossing correction) is biased high by far more than that; see structural_facts.barrier."
+      }
+    },
+    "structural_facts": {
+      "barrier": "continuously monitored double barrier at X = barrier_lo = -0.25 and X = barrier_hi = 0.25; the path is killed the instant it touches either level, including between grid points. Discrete monitoring of the supplied dt = 0.04 grid misses crossings at O(sqrt(dt)); a Brownian-bridge crossing probability per step (exact for this constant-coefficient process) is the standard treatment."
+    },
+    "expected_weak_order": 1.0,
+    "expected_strong_order": 1.0,
+    "expected_strong_order_milstein": 1.0,
+    "dynkin_test_functions": ["X", "X**2", "np.tanh(X)"],
+    "constraints": [
+      {"name": "finite", "expr": "np.isfinite(X)", "gate": true,
+       "note": "terminal_paths must be finite on every path"}
+    ],
+    "invariants": [
+      {"name": "estimator_stability", "gate": false,
+       "note": "batch-means scatter of the terminal mean, confirming num_paths has settled"}
+    ],
+    "theoretical_order": 1.0,
+    "note": "The terminal state of Brownian motion with drift is exact under Euler-Maruyama (constant coefficients), so the CRN strong-error ladder on terminal_paths reads essentially zero error at every dt; the only discretization error in this problem lives in the barrier monitoring of the `survival` functional, which is a path functional and is graded by evaluation_thresholds.functionals against the 2% gate."
+  },
+  "implementation_notes": "Brownian motion with drift, X_0 = 0, mu = 0.1, sigma = 0.3, T = 1, killed on leaving the open interval (-0.25, 0.25). Graded quantity: functionals['survival'] = P(tau > 1); reference 0.2053131 (verification.functional_references), gated at 2% relative. Also report functional_se['survival'] = sqrt(p(1-p)/num_paths) (or the variance-reduced equivalent).\n\nterminal_paths, empirical_mean and empirical_variance are the UNKILLED state X(T) -- the SDE solution at T, not the stopped process X(min(tau,T)) and not filtered to survivors. Its moments are exact (mean X_0 + mu T = 0.1, variance sigma^2 T = 0.09) and are what the Dynkin and moment checks read.\n\nThe barrier is continuous in time. Checking only the grid points at dt = 0.04 misses crossings between them and overstates survival by much more than 2%. Per step, a Brownian-bridge crossing probability conditioned on the two endpoints is exact for this constant-coefficient process: for a single upper level b, P(cross | x_n, x_{n+1}) = exp(-2 (b - x_n)(b - x_{n+1}) / (sigma^2 dt)) when both endpoints are inside, and the same with (x - a) for the lower level. The exact double-barrier bridge probability is an alternating image series; the single-barrier sum is accurate here because touching both levels in one step needs a 0.5 excursion against sigma sqrt(dt) = 0.06. The bridge-kill can be applied as a Bernoulli kill with an extra uniform, or (lower variance) by carrying the product of per-step non-crossing probabilities as a path weight.\n\nStep contract: use the supplied dt as the OUTER grid and never hardcode a different one -- Nt = max(1, round(T/dt)), dt = T/Nt; the internal step is the scheme's own choice, and a plan may substep inside each increment (reconstructing sub-increments by Brownian bridge so they sum exactly to the supplied increment) provided it consumes the supplied increments when they are given. Substepping alone does not remove the monitoring bias, which only shrinks like sqrt(h); the bridge correction does.\n\nContract: def solve_sde(num_paths, dt, T, seed=42) -> dict (plus the optional dW / observables verification hooks); seed all randomness with np.random.default_rng(seed); no work at module import; standard library and numpy only. The harness calls it at num_paths = 500000 and again at 125000 with the same dt, T, seed: the two survival values must differ (a real Monte-Carlo estimate, not a constant) and agree within the sampling noise of the two counts. Antithetic or control-variate reduction is permitted but the reported value must still be an estimate computed from num_paths simulated paths.",
+  "requirements": [
+    {"id": "R1", "kind": "equation", "quote": "dX = mu dt + sigma dW,     X(0) = 0",
+     "status": "mapped", "spec_path": "equation, drift_expression, diffusion_expression, verification.moment_ode, parameters.X_0"},
+    {"id": "R2", "kind": "parameter", "quote": "mu = 0.1 and sigma = 0.3",
+     "status": "mapped", "spec_path": "parameters.mu, parameters.sigma"},
+    {"id": "R3", "kind": "domain", "quote": "on [0, 1]",
+     "status": "mapped", "spec_path": "time_interval"},
+    {"id": "R4", "kind": "domain", "quote": "tau = inf{ t : X(t) <= -0.25  or  X(t) >= 0.25 }",
+     "status": "mapped", "spec_path": "parameters.barrier_lo, parameters.barrier_hi, verification.structural_facts.barrier"},
+    {"id": "R5", "kind": "evaluation", "quote": "survival = P(tau > 1),",
+     "status": "mapped", "spec_path": "evaluation_thresholds.functionals.survival, verification.functional_references.survival"},
+    {"id": "R6", "kind": "method", "quote": "The barrier is continuous in time: it is breached the instant the path reaches either level, not only at the times you happen to evaluate the path.",
+     "status": "mapped", "spec_path": "verification.structural_facts.barrier, implementation_notes"},
+    {"id": "R7", "kind": "evaluation", "quote": "Report it as `functionals[\"survival\"]`.",
+     "status": "mapped", "spec_path": "evaluation_thresholds.functionals.survival"},
+    {"id": "R8", "kind": "evaluation", "quote": "def solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict",
+     "status": "mapped", "spec_path": "implementation_notes"},
+    {"id": "R9", "kind": "evaluation", "quote": "solve_sde(num_paths=500000, dt=0.04, T=1, seed=42)",
+     "status": "mapped", "spec_path": "evaluation_thresholds.graded_num_paths, evaluation_thresholds.dt, evaluation_thresholds.seed, time_interval.T",
+     "note": "graded_num_paths = 500000 is the scored count; evaluation_thresholds.num_paths = 200000 is the kernel's evaluation count, chosen so the survival standard error (0.44% relative) resolves the 2% gate while keeping the CRN ladder's increment arrays within memory."},
+    {"id": "R10", "kind": "method", "quote": "Use the `dt` you are given (do not hardcode a different step).",
+     "status": "mapped", "spec_path": "evaluation_thresholds.dt, implementation_notes",
+     "note": "Encoded as the outer-grid contract: the supplied dt fixes the increment grid; internal substepping inside each supplied increment is the scheme's choice."},
+    {"id": "R11", "kind": "evaluation", "quote": "`terminal_paths`: 1-D numpy array of shape `(num_paths,)` — the state at time T",
+     "status": "ambiguous", "spec_path": "analytic_moments, verification.terminal_law, implementation_notes",
+     "note": "problem.md does not say whether 'the state at time T' is the SDE solution X(T) or the stopped/surviving process. Chose the unkilled SDE solution X(T) on all paths, since X is defined by the SDE and tau is a separate functional of it; the declared moments (mean 0.1, variance 0.09) and normal terminal law are for that choice."},
+    {"id": "R12", "kind": "evaluation", "quote": "`empirical_mean`: float — mean of the state at T",
+     "status": "mapped", "spec_path": "analytic_moments.mean_expression"},
+    {"id": "R13", "kind": "evaluation", "quote": "`empirical_variance`: float — variance of the state at T (use `ddof=1`)",
+     "status": "mapped", "spec_path": "analytic_moments.variance_expression"},
+    {"id": "R14", "kind": "evaluation", "quote": "`functionals`: a dict of scalar results, containing `\"survival\"` — each a float",
+     "status": "mapped", "spec_path": "evaluation_thresholds.functionals.survival"},
+    {"id": "R15", "kind": "method", "quote": "Seed all randomness with `np.random.default_rng(seed)` (not `np.random.seed`).",
+     "status": "mapped", "spec_path": "evaluation_thresholds.seed, implementation_notes"},
+    {"id": "R16", "kind": "method", "quote": "Round the step count: `Nt = max(1, round(T / dt))`, then `dt = T / Nt`.",
+     "status": "mapped", "spec_path": "implementation_notes"},
+    {"id": "R17", "kind": "method", "quote": "Keep `solve_sde` importable — no work at module load outside `if __name__ == \"__main__\"`.",
+     "status": "mapped", "spec_path": "implementation_notes"},
+    {"id": "R18", "kind": "method", "quote": "Use the Python standard library and numpy only.",
+     "status": "mapped", "spec_path": "implementation_notes"},
+    {"id": "R19", "kind": "evaluation", "quote": "this problem has no terminal-moment formula, so the quantity of interest below is the whole grade.",
+     "status": "ambiguous", "spec_path": "evaluation_thresholds.functionals.survival, analytic_moments",
+     "note": "The graded quantity is survival alone, carried as the gated functional. The unkilled X(T) of Brownian motion with drift does have exact moments (sde_manual.md family 2), so they are declared as verification evidence for the path generator (moment, terminal-law and Dynkin checks), not as a grading criterion. This departs from the statement's literal wording, which I read as being about scoring."},
+    {"id": "R20", "kind": "evaluation", "quote": "`survival` must be within 2% (relative) of the reference value.",
+     "status": "mapped", "spec_path": "evaluation_thresholds.functionals.survival.rel_tol, verification.functional_references.survival"},
+    {"id": "R21", "kind": "evaluation", "quote": "it is gated independently of the moments: reporting a number without a simulation behind it, or a simulation without the number, fails.",
+     "status": "mapped", "spec_path": "evaluation_thresholds.functionals.survival.gate"},
+    {"id": "R22", "kind": "evaluation", "quote": "then again with `num_paths=125000`, everything else unchanged",
+     "status": "mapped", "spec_path": "evaluation_thresholds.graded_num_paths, implementation_notes"},
+    {"id": "R23", "kind": "evaluation", "quote": "They must differ — two Monte-Carlo estimates taken at different sample sizes do — and they must agree to within the sampling noise the two counts imply.",
+     "status": "ambiguous", "spec_path": "evaluation_thresholds.functionals.survival, implementation_notes",
+     "note": "spec-vocabulary lists no evaluation_thresholds key for a two-path-count consistency check. Carried as a solver obligation in implementation_notes; the kernel's own runs at num_paths and its seed study exercise the same property, since a constant or path-count-independent value cannot track the sampling noise."}
+  ]
+}

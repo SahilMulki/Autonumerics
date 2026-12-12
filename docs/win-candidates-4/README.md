@@ -12,7 +12,7 @@ Own suite so that batch 2's recorded 3-entry screen denominator cannot move.
 > collided with `win-candidates` batch 1's existing `W02`/`W03`/`W04`; the global
 > id-uniqueness test caught it after the screen had run. The screen is unaffected --
 > `oneshot.py`'s `unit_key` is built from the *slug*, not the id, so no record
-> collided -- and the `id` field in the two archived result JSONs was relabelled to
+> collided -- and the `id` field in the two archived result JSONs was relabelled toz
 > match. Nothing numerical moved.
 
 ## The design property

@@ -652,3 +652,73 @@ Both fired, and the run is the first live exercise of either:
    exact to 7 digits, because the generator check cannot run on a non-semimartingale and
    the kernel will not certify without it. That is conservative in the right direction,
    but it means the pipeline cannot tell you it won.
+
+## C2 replication (rep 2): the win holds, but "all three plans" does not (2026-12-07)
+
+`AUTONUMERICS_ACCURACY_SEEDS=16 python3 benchmark/run.py --suite win-candidates-2 --only C2
+--fresh --seed-study 16 --results-json benchmark/results/pipeline/wc2_c2_rep2.json`
+
+33.5 min, **$6.15** ($3.35 Opus + $2.79 Sonnet), verdict **UNDERCLAIM** again (mean
+5.851e-07, variance 3.149e-05, `avg` 1.730e-07 against a 0.004 gate). Durable copies in
+`c2-pipeline/rep2/`. The report landed at `pipeline/wc2_c2_rep2.REPORT.md` rather than on
+top of the shared `benchmark/results/REPORT.md` -- the stem fix in `benchmark/run.py`,
+confirmed on a live run.
+
+### The margin replicates, and widens
+
+| | rep 1 | rep 2 |
+|---|---|---|
+| shipped plan | `2-conditional-mc-terminal` | `1-exact-stratified-rb` |
+| 16-seed median `frac_tol` | 2.139e-03 | **1.425e-03** |
+| vs Opus med3 | 96.4x, 16/16 | **126x, 16/16**, p<0.001 |
+| vs Opus **best3** | 48.2x, 16/16 | **63.2x, 16/16**, p<0.001 |
+| vs Sonnet med3 / best3 | 63.8x / 43.9x | 83.6x / 57.5x, 16/16 |
+| vs the stratified floor | 1.000x (matched) | **1.31x, 8/16, p=1.000** |
+| ranker regret | 1.4x, p=0.454 | **1x, 0/16** (shipped *is* the pool best) |
+| cost | $9.79 | $6.15 |
+
+The best-of-3 win is therefore **replicated, not a single draw**: two independent runs, each
+resolved 16/16 at p<0.001, with rep 2 the stronger of the two. It is also the second entry
+in the programme to beat the independently written floor sampler rather than merely match
+it, and the first to do so while ranking its own pool perfectly.
+
+### What does not replicate: the pool breadth
+
+Rep 1's most striking observation was that **all three** plans independently invented
+variance reduction. Rep 2 says that was the draw, not the entry:
+
+| plan | construction | 16-seed median |
+|---|---|---|
+| `1-exact-stratified-rb` | exact terminal sampling with stratification + Rao-Blackwellization | **1.425e-03** (shipped) |
+| `2-young-taylor2-antithetic` | exact fBm grid, 4 substeps/dt, 2nd-order Young Taylor, antithetic | 0.1538 |
+| `3-young-euler-control` | plain Young-Euler control, 8 substeps/dt | 0.1879 |
+
+One of three, not three of three. Plans 2 and 3 sit at 0.15-0.19 -- i.e. **at baseline
+level**, 100x behind the winner and squarely in the range Opus's and Sonnet's draws occupy.
+Antithetics alone (plan 2) buys nothing here, which is the same lesson as the i.i.d. floor:
+on this entry only stratifying the single Gaussian that determines the graded moments
+converts averaging into quadrature.
+
+So the mechanism behind the win is narrower than rep 1 suggested. The pipeline's advantage
+on C2 is **not** that its plan-creator reliably proposes variance reduction; it is that it
+proposes three plans and can tell which one is better without ground truth. On rep 2 the
+pool lottery paid once out of three and the ranker then kept it (regret exactly 1x, the
+only pool in the programme to score that). Had the ranker picked plan 2 or 3 instead, the
+entry would have read as a 100x *loss*. The selection step is load-bearing, and the margin
+of safety is one plan wide.
+
+### An evidence loss, in the same family as the other two
+
+Rep 2's three solver sources are **gone**. `--fresh` calls
+`clear_pipeline_outputs` (`benchmark/run.py:593`), which `shutil.rmtree`s
+`workspace/<slug>/plans`, and both reps share one workspace path -- so launching rep 3
+destroyed rep 2's solvers before they were copied anywhere durable. The numbers survive in
+the results JSON (per-plan 16-seed studies, scores, verdict, leakage, cost) and the plan
+names and one-sentence summaries are enough to support the table above, but the code is
+unrecoverable: the conductor's transcript holds no sidechains, the solver agents having run
+as their own sessions.
+
+This is the third instance of one shape: a run deleting the prior run's evidence
+(`oneshot_results.json` 2026-09-27, `benchmark/results/REPORT.md` this morning, this). The
+first two were fixed in the harness. This one was mine, in the loop I wrote by hand. **Copy
+the durable artifacts between reps, never after the last one.**

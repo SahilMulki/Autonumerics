@@ -183,8 +183,12 @@ Worth following, because the clobbering accident above is what happens when a ru
 explicit output path.
 
 - **Always pass `--results-json`** for anything that is not the main sweep. `run.py` derives
-  `logs/` and `REPORT.md` from the directory of the file you name, so pointing it at
+  `logs/` from the directory of the file you name and the report from its *stem*
+  (`pipeline/<name>.json` -> `pipeline/<name>.REPORT.md`), so pointing it at
   `results/pipeline/<name>.json` keeps a sweep's whole output together.
+  The stem was added 2026-12-07: deriving the report from the directory alone meant a
+  custom JSON written *into this directory* still overwrote the tracked `REPORT.md`,
+  which is how the C2 run clobbered a multi-problem report (restored from git).
   Since 2026-10-21 this is **enforced rather than remembered**: `run.py` and `oneshot.py`
   both refuse a selection that reaches outside the `main` suite unless they are given a
   path, and the refusal names one that follows this convention. `--list` is unaffected,

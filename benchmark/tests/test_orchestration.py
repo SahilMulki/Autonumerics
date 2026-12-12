@@ -396,6 +396,36 @@ def test_the_runner_refuses_before_it_reads_or_writes_anything(capsys):
     assert "10 problem(s) selected." in capsys.readouterr().out
 
 
+def test_a_custom_results_json_does_not_clobber_the_shared_report(capsys):
+    """The sibling of E7's accident, found the same way: a C2 run launched with
+    `--results-json benchmark/results/pipeline_wc2_c2.json` overwrote the tracked
+    `benchmark/results/REPORT.md`, because the report path was derived from the
+    custom JSON's DIRECTORY alone -- and the default directory is the natural place
+    to put it. The stem has to carry through."""
+    keep = (RUN.RESULTS_JSON, RUN.RESULTS_DIR, RUN.LOGS_DIR, RUN.REPORT_MD)
+    default_report = RUN.REPORT_MD
+    try:
+        custom = os.path.join(RUN.RESULTS_DIR, "pipeline_wc2_c2.json")
+        assert RUN.main(["--suite", "main", "--list", "--results-json", custom]) is None
+        capsys.readouterr()
+        got = RUN.REPORT_MD
+        assert got == os.path.join(RUN.RESULTS_DIR, "pipeline_wc2_c2.REPORT.md")
+        assert got != default_report
+        # `results.json` itself is the standing file and keeps the standing name.
+        assert RUN.main(["--suite", "main", "--list",
+                         "--results-json", keep[0]]) is None
+        capsys.readouterr()
+        standing = RUN.REPORT_MD
+        assert standing == default_report
+        # --report still wins outright.
+        assert RUN.main(["--suite", "main", "--list", "--results-json", custom,
+                         "--report", "/tmp/elsewhere.md"]) is None
+        capsys.readouterr()
+        assert RUN.REPORT_MD == "/tmp/elsewhere.md"
+    finally:
+        RUN.RESULTS_JSON, RUN.RESULTS_DIR, RUN.LOGS_DIR, RUN.REPORT_MD = keep
+
+
 # --- E8: the conductor's background tasks are not swept mid-cycle (step 10) -------
 
 def test_the_conductor_is_given_a_long_background_wait_not_none_at_all(monkeypatch, tmp_path):

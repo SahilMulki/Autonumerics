@@ -1,0 +1,263 @@
+{
+  "id": "sde_delay_additive_noninteger",
+  "equation_type": "SDE",
+  "sde_family": "linear_stochastic_delay_additive",
+  "state_dimension": 1,
+  "noise_dimension": 1,
+  "noise_structure": "additive",
+  "linear": true,
+  "stiff": false,
+  "delay": true,
+  "equation": "dX(t) = -a * X(t - tau) * dt + sigma * dW(t),   X(t) = 1 for t in [-tau, 0]",
+  "parameters": {
+    "X_0": 1.0,
+    "a": 1.0,
+    "tau": 0.25,
+    "sigma": 0.4
+  },
+  "time_interval": {
+    "T0": 0.0,
+    "T": 1.0
+  },
+  "initial_condition": {
+    "law": "deterministic",
+    "value": "X_0",
+    "history": "X(s) = X_0 = 1 for every s in [-tau, 0] (a constant initial SEGMENT, not a point)"
+  },
+  "milstein_eligible": false,
+  "milstein_ineligible_reason": "zero_diffusion_derivative",
+  "diffusion_derivative": "dg/dX = 0 (additive noise: g = sigma)",
+  "milstein_correction": "0 -- the Milstein correction vanishes identically; a 'Milstein' plan is bit-identical to Euler-Maruyama",
+  "analytic_moments": {
+    "has_analytic_solution": true,
+    "state_dimension": 1,
+    "mean_expression": "1.0 + (-a)**1*np.maximum(t-(0)*tau,0.0)**1/1 + (-a)**2*np.maximum(t-(1)*tau,0.0)**2/2 + (-a)**3*np.maximum(t-(2)*tau,0.0)**3/6 + (-a)**4*np.maximum(t-(3)*tau,0.0)**4/24 + (-a)**5*np.maximum(t-(4)*tau,0.0)**5/120 + (-a)**6*np.maximum(t-(5)*tau,0.0)**6/720 + (-a)**7*np.maximum(t-(6)*tau,0.0)**7/5040",
+    "variance_expression": "sigma**2*(1.0*(-a)**0*np.maximum(t-0*tau,0.0)**1 + 1.0*(-a)**1*np.maximum(t-1*tau,0.0)**2 + 0.3333333333333333*(-a)**2*np.maximum(t-2*tau,0.0)**3 + 0.08333333333333333*(-a)**3*np.maximum(t-3*tau,0.0)**4 + 0.016666666666666666*(-a)**4*np.maximum(t-4*tau,0.0)**5 + 0.5*(-a)**2*(0*tau)**1*np.maximum(t-1*tau,0.0)**2 + 0.3333333333333333*(-a)**2*np.maximum(t-1*tau,0.0)**3 + 0.3333333333333333*(-a)**3*(1*tau)**1*np.maximum(t-2*tau,0.0)**3 + 0.25*(-a)**3*np.maximum(t-2*tau,0.0)**4 + 0.08333333333333333*(-a)**4*(2*tau)**1*np.maximum(t-3*tau,0.0)**4 + 0.06666666666666667*(-a)**4*np.maximum(t-3*tau,0.0)**5 + 0.016666666666666666*(-a)**5*(3*tau)**1*np.maximum(t-4*tau,0.0)**5 + 0.013888888888888888*(-a)**5*np.maximum(t-4*tau,0.0)**6 + 0.08333333333333333*(-a)**4*(0*tau)**2*np.maximum(t-2*tau,0.0)**3 + 0.125*(-a)**4*(0*tau)**1*np.maximum(t-2*tau,0.0)**4 + 0.05*(-a)**4*np.maximum(t-2*tau,0.0)**5 + 0.041666666666666664*(-a)**5*(1*tau)**2*np.maximum(t-3*tau,0.0)**4 + 0.06666666666666667*(-a)**5*(1*tau)**1*np.maximum(t-3*tau,0.0)**5 + 0.027777777777777776*(-a)**5*np.maximum(t-3*tau,0.0)**6 + 0.008333333333333333*(-a)**6*(2*tau)**2*np.maximum(t-4*tau,0.0)**5 + 0.013888888888888888*(-a)**6*(2*tau)**1*np.maximum(t-4*tau,0.0)**6 + 0.005952380952380952*(-a)**6*np.maximum(t-4*tau,0.0)**7 + 0.006944444444444444*(-a)**6*(0*tau)**3*np.maximum(t-3*tau,0.0)**4 + 0.016666666666666666*(-a)**6*(0*tau)**2*np.maximum(t-3*tau,0.0)**5 + 0.013888888888888888*(-a)**6*(0*tau)**1*np.maximum(t-3*tau,0.0)**6 + 0.003968253968253968*(-a)**6*np.maximum(t-3*tau,0.0)**7 + 0.002777777777777778*(-a)**7*(1*tau)**3*np.maximum(t-4*tau,0.0)**5 + 0.006944444444444444*(-a)**7*(1*tau)**2*np.maximum(t-4*tau,0.0)**6 + 0.005952380952380952*(-a)**7*(1*tau)**1*np.maximum(t-4*tau,0.0)**7 + 0.001736111111111111*(-a)**7*np.maximum(t-4*tau,0.0)**8 + 0.00034722222222222224*(-a)**8*(0*tau)**4*np.maximum(t-4*tau,0.0)**5 + 0.0011574074074074073*(-a)**8*(0*tau)**3*np.maximum(t-4*tau,0.0)**6 + 0.001488095238095238*(-a)**8*(0*tau)**2*np.maximum(t-4*tau,0.0)**7 + 0.0008680555555555555*(-a)**8*(0*tau)**1*np.maximum(t-4*tau,0.0)**8 + 0.00019290123456790122*(-a)**8*np.maximum(t-4*tau,0.0)**9)",
+    "mean_value_at_T": 0.2605794270833333,
+    "variance_value_at_T": 0.09522909691220237,
+    "derivation": "Linear SDDE with additive noise and deterministic history => X(t) is Gaussian with X(t) = m(t) + sigma * int_0^t G(t-s) dW(s). The mean solves the DDE m'(t) = -a m(t-tau), m = 1 on [-tau,0]; by the method of steps m(t) = sum_{k>=0} (-a)^k (t-(k-1)tau)_+^k / k! (the delayed exponential). G is the fundamental solution G'(t) = -a G(t-tau), G(0)=1, G=0 for t<0: G(t) = sum_{k>=0} (-a)^k (t-k tau)_+^k / k!. By the Ito isometry Var X(t) = sigma^2 int_0^t G(s)^2 ds, integrated exactly term by term (the expression above expands the pairwise products; valid for t < 5 tau = 1.25, i.e. the whole interval). At T=1: E[X(1)] = 0.2605794270833333 = 1 - 1 + 0.75**2/2 - 0.5**3/6 + 0.25**4/24 = 1 - 1 + 0.28125 - 0.0208333... + 0.000162760... (terms k = 0..4; k >= 5 vanish at t = 1), Var[X(1)] = 0.09522909691220237.",
+    "independent_check": "Cross-checked against a direct trapezoidal integration of the deterministic delay ODEs for m and G at h = 1e-5 (no use of the closed form): mean 0.26057942708020 (rel diff 1.2e-11), variance 0.09522840785 (rel diff 7.2e-6, the quadrature's own error at the kinks of G). This check is not one the kernel can re-run: see verification.reference_gap."
+  },
+  "drift_expression": null,
+  "drift_expression_note": "The drift is -a*X(t - tau): it depends on the DELAYED state, not on X(t). No function of the current state X represents it, so no Markov drift expression is written. Writing '-a*X' would hand the Dynkin check the generator of an Ornstein-Uhlenbeck process -- a different equation -- and fail every correct solver at a resolved, dt-independent residual (score 3).",
+  "diffusion_expression": "sigma + 0.0*X",
+  "diffusion_derivative_expression": "0.0",
+  "evaluation_thresholds": {
+    "variance_rel_err_max": 0.005,
+    "mean_rel_err_max": 0.005,
+    "near_zero_mean_threshold": 0.01,
+    "num_paths": 3000000,
+    "graded_num_paths": 1000000,
+    "seed": 42,
+    "dt": 0.04,
+    "stability_check": null,
+    "ci_mult": 2.0,
+    "dt0": 0.04,
+    "conv_levels": 3,
+    "conv_num_paths": 200000,
+    "expected_weak_order": 1.0
+  },
+  "verification": {
+    "expected_provenance": "analytic_unvalidated",
+    "reference_gap": "The closed-form moments are derived (not quoted in problem.md) and cannot be validated by the kernel: its moment-ODE, Kolmogorov and stationary-density routes and its Dynkin generator all assume a Markov SDE in X(t), and this is a delay equation whose state is the whole segment X|[t-tau, t]. The moments of a linear SDDE solve DELAY ODEs (m' = -a m(t-tau)), which the moment_ode IVP format cannot carry without encoding the closed form's own derivative (circular, so not done). The formula was instead checked independently by direct numerical DDE integration (analytic_moments.independent_check). Expect reference_outcome 'unavailable'.",
+    "moment_ode": null,
+    "moment_ode_note": "Not applicable: the moment equations of an SDDE are delay ODEs, not an ODE IVP in a finite moment vector.",
+    "kolmogorov": null,
+    "kolmogorov_note": "Not applicable: X(t) alone is not Markov, so there is no backward Kolmogorov PDE in x.",
+    "stationary_density": {
+      "ergodic": false,
+      "note": "T = 1 is a transient horizon (the moments are far from stationary); and X(t) alone has no Markov invariant density formula."
+    },
+    "terminal_law": {
+      "law": "normal",
+      "mean": "1.0 + (-a)**1*np.maximum(T-(0)*tau,0.0)**1/1 + (-a)**2*np.maximum(T-(1)*tau,0.0)**2/2 + (-a)**3*np.maximum(T-(2)*tau,0.0)**3/6 + (-a)**4*np.maximum(T-(3)*tau,0.0)**4/24 + (-a)**5*np.maximum(T-(4)*tau,0.0)**5/120 + (-a)**6*np.maximum(T-(5)*tau,0.0)**6/720 + (-a)**7*np.maximum(T-(6)*tau,0.0)**7/5040",
+      "variance": "sigma**2*(1.0*(-a)**0*np.maximum(T-0*tau,0.0)**1 + 1.0*(-a)**1*np.maximum(T-1*tau,0.0)**2 + 0.3333333333333333*(-a)**2*np.maximum(T-2*tau,0.0)**3 + 0.08333333333333333*(-a)**3*np.maximum(T-3*tau,0.0)**4 + 0.016666666666666666*(-a)**4*np.maximum(T-4*tau,0.0)**5 + 0.5*(-a)**2*(0*tau)**1*np.maximum(T-1*tau,0.0)**2 + 0.3333333333333333*(-a)**2*np.maximum(T-1*tau,0.0)**3 + 0.3333333333333333*(-a)**3*(1*tau)**1*np.maximum(T-2*tau,0.0)**3 + 0.25*(-a)**3*np.maximum(T-2*tau,0.0)**4 + 0.08333333333333333*(-a)**4*(2*tau)**1*np.maximum(T-3*tau,0.0)**4 + 0.06666666666666667*(-a)**4*np.maximum(T-3*tau,0.0)**5 + 0.016666666666666666*(-a)**5*(3*tau)**1*np.maximum(T-4*tau,0.0)**5 + 0.013888888888888888*(-a)**5*np.maximum(T-4*tau,0.0)**6 + 0.08333333333333333*(-a)**4*(0*tau)**2*np.maximum(T-2*tau,0.0)**3 + 0.125*(-a)**4*(0*tau)**1*np.maximum(T-2*tau,0.0)**4 + 0.05*(-a)**4*np.maximum(T-2*tau,0.0)**5 + 0.041666666666666664*(-a)**5*(1*tau)**2*np.maximum(T-3*tau,0.0)**4 + 0.06666666666666667*(-a)**5*(1*tau)**1*np.maximum(T-3*tau,0.0)**5 + 0.027777777777777776*(-a)**5*np.maximum(T-3*tau,0.0)**6 + 0.008333333333333333*(-a)**6*(2*tau)**2*np.maximum(T-4*tau,0.0)**5 + 0.013888888888888888*(-a)**6*(2*tau)**1*np.maximum(T-4*tau,0.0)**6 + 0.005952380952380952*(-a)**6*np.maximum(T-4*tau,0.0)**7 + 0.006944444444444444*(-a)**6*(0*tau)**3*np.maximum(T-3*tau,0.0)**4 + 0.016666666666666666*(-a)**6*(0*tau)**2*np.maximum(T-3*tau,0.0)**5 + 0.013888888888888888*(-a)**6*(0*tau)**1*np.maximum(T-3*tau,0.0)**6 + 0.003968253968253968*(-a)**6*np.maximum(T-3*tau,0.0)**7 + 0.002777777777777778*(-a)**7*(1*tau)**3*np.maximum(T-4*tau,0.0)**5 + 0.006944444444444444*(-a)**7*(1*tau)**2*np.maximum(T-4*tau,0.0)**6 + 0.005952380952380952*(-a)**7*(1*tau)**1*np.maximum(T-4*tau,0.0)**7 + 0.001736111111111111*(-a)**7*np.maximum(T-4*tau,0.0)**8 + 0.00034722222222222224*(-a)**8*(0*tau)**4*np.maximum(T-4*tau,0.0)**5 + 0.0011574074074074073*(-a)**8*(0*tau)**3*np.maximum(T-4*tau,0.0)**6 + 0.001488095238095238*(-a)**8*(0*tau)**2*np.maximum(T-4*tau,0.0)**7 + 0.0008680555555555555*(-a)**8*(0*tau)**1*np.maximum(T-4*tau,0.0)**8 + 0.00019290123456790122*(-a)**8*np.maximum(T-4*tau,0.0)**9)"
+    },
+    "terminal_law_note": "X(T) is exactly Gaussian: linear equation, additive noise, deterministic history.",
+    "expected_weak_order": 1.0,
+    "expected_strong_order": 1.0,
+    "expected_strong_order_milstein": 1.0,
+    "strong_order_note": "Additive noise: Euler-Maruyama is strong order 1, and Milstein is identical to it. The delayed value X(t_n - tau) falls BETWEEN grid nodes (tau/dt = 6.25 at the graded dt, 12.5 and 25 on the ladder); linear interpolation keeps order 1. Snapping the lag to a node is also order 1 but with a large constant (see implementation_notes).",
+    "dynkin_test_functions": [],
+    "dynkin_note": "Dynkin's identity with the Markov generator f(X) phi' + 1/2 g^2 phi'' does not hold for a delay equation (the true identity involves E[phi'(X_s) X_{s-tau}]), so no test functions are declared and no generator is supplied. The Dynkin check is expected to report 'unavailable', which caps every plan at 9 under the 'a 10 requires generator evidence' rule. That cap is a property of the problem class, not of any solver.",
+    "generator": null,
+    "constraints": [
+      {
+        "name": "finite",
+        "expr": "np.isfinite(X)",
+        "gate": true,
+        "note": "linear equation with bounded coefficients; every terminal state must be finite"
+      }
+    ],
+    "invariants": [
+      {
+        "name": "estimator_stability",
+        "gate": false,
+        "note": "batch-means scatter at the evaluated path count; the tolerances (0.5%) are tight relative to MC noise"
+      }
+    ],
+    "theoretical_order": 1.0
+  },
+  "implementation_notes": "Linear stochastic DELAY equation, scalar, additive noise. Key facts for the solver: (1) History: X(s) = 1 for s in [-tau, 0]; the drift at time t uses X(t - tau), so each path must keep a buffer of its past values over one delay window (a ring buffer of ceil(tau/h)+1 values per path is enough). (2) Non-integer delay: at the graded dt = 0.04, tau/dt = 6.25, so t_n - tau is NOT a grid node. Read the delayed value by linear interpolation between the bracketing stored nodes (and from the constant history when t_n - tau <= 0). Snapping to the nearest node or the floor node is a modelling error, not just a discretisation one. (3) Step contract: use the supplied dt as the OUTER grid and never hardcode a different one -- Nt = max(1, round(T/dt)), dt = T/Nt; the INTERNAL step is the scheme's own choice, and a plan may substep inside each increment (h = dt/M) provided it consumes the supplied increments when they are given (Brownian bridge: sub = Z - Z.mean(axis=1, keepdims=True) + dW[:, n:n+1]/M sums exactly to the supplied increment). On the graded call no increments are supplied, so the internal resolution is entirely the plan's choice. (4) Bias budget, measured on the deterministic mean/fundamental-solution recursions of Euler with linear interpolation: at h = 0.04 the mean is 4.0% low and the variance 2.5% high; at h = 0.01, 1.0% / 0.63%; at h = 0.002, 0.20% / 0.13%. The gate is 0.5% on BOTH moments, and at the graded 1,000,000 paths the MC standard error is already 0.14% (variance) and 0.12% (mean), so the discretisation bias must be well under ~0.2%: first-order Euler needs h <~ 0.001 (M >~ 40 substeps), or use a higher-weak-order drift treatment (e.g. trapezoidal/Heun on the delayed drift; its bias at a given h was NOT measured here -- verify it against the closed form). (5) Memory: 1e6-3e6 paths x a delay buffer of hundreds of values is GBs; process paths in chunks and keep only the delay window. (6) Contract: solve_sde(num_paths, dt, T, seed=42) -> dict with terminal_paths (shape (num_paths,)), empirical_mean, empirical_variance (ddof=1); seed all randomness with np.random.default_rng(seed); no work at import; stdlib + numpy only. The harness calls solve_sde(num_paths=1000000, dt=0.04, T=1, seed=42).",
+  "requirements": [
+    {
+      "id": "R1",
+      "kind": "equation",
+      "quote": "dX(t) = -a X(t - tau) dt + sigma dW(t)",
+      "status": "ambiguous",
+      "spec_path": "equation, drift_expression_note, diffusion_expression",
+      "note": "Carried in `equation` exactly. But the drift depends on X(t - tau), and the kernel's evaluable drift_expression / generator fields are Markov in X(t); no faithful expression exists, so drift_expression is null and Dynkin is disabled (dynkin_test_functions = []). Consequence: Dynkin reports unavailable and every plan caps at 9 uncertified. Writing '-a*X' instead would grade against an OU process and fail correct solvers at 3."
+    },
+    {
+      "id": "R2",
+      "kind": "initial_condition",
+      "quote": "X(t) = 1 for t in [-tau, 0]",
+      "status": "mapped",
+      "spec_path": "initial_condition.history, parameters.X_0"
+    },
+    {
+      "id": "R3",
+      "kind": "parameter",
+      "quote": "a = 1",
+      "status": "mapped",
+      "spec_path": "parameters.a"
+    },
+    {
+      "id": "R4",
+      "kind": "parameter",
+      "quote": "tau = 0.25",
+      "status": "mapped",
+      "spec_path": "parameters.tau"
+    },
+    {
+      "id": "R5",
+      "kind": "parameter",
+      "quote": "sigma = 0.4",
+      "status": "mapped",
+      "spec_path": "parameters.sigma"
+    },
+    {
+      "id": "R6",
+      "kind": "domain",
+      "quote": "over [0, 1]",
+      "status": "mapped",
+      "spec_path": "time_interval"
+    },
+    {
+      "id": "R7",
+      "kind": "initial_condition",
+      "quote": "The drift at time t depends on the state a fixed time tau **earlier**, so the initial condition is the whole constant segment on [-tau, 0] and not a single point.",
+      "status": "mapped",
+      "spec_path": "initial_condition.history, implementation_notes"
+    },
+    {
+      "id": "R8",
+      "kind": "equation",
+      "quote": "The noise is additive.",
+      "status": "mapped",
+      "spec_path": "noise_structure, milstein_ineligible_reason"
+    },
+    {
+      "id": "R9",
+      "kind": "evaluation",
+      "quote": "Compute the empirical mean E[X(1)] and variance Var[X(1)] at T = 1 by Monte Carlo.",
+      "status": "mapped",
+      "spec_path": "analytic_moments, time_interval.T"
+    },
+    {
+      "id": "R10",
+      "kind": "method",
+      "quote": "def solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R11",
+      "kind": "evaluation",
+      "quote": "solve_sde(num_paths=1000000, dt=0.04, T=1, seed=42)",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.graded_num_paths, evaluation_thresholds.dt, evaluation_thresholds.seed, time_interval.T",
+      "note": "graded_num_paths = 1,000,000 (the harness count). evaluation_thresholds.num_paths = 3,000,000 is the kernel's evaluation count: at a 0.5% variance tolerance the resolved bar 2*4*(ci_mult/tol)^2*2 = 2.56e6 exceeds the graded count, and a kernel pinned at 1e6 would leave every plan MC-inconclusive."
+    },
+    {
+      "id": "R12",
+      "kind": "method",
+      "quote": "Use the `dt` you are given (do not hardcode a different step).",
+      "status": "mapped",
+      "spec_path": "implementation_notes, evaluation_thresholds.dt",
+      "note": "Bounds the OUTER grid only; the internal step is the scheme's choice (see implementation_notes item 3)."
+    },
+    {
+      "id": "R13",
+      "kind": "method",
+      "quote": "`terminal_paths`: 1-D numpy array of shape `(num_paths,)` — the state at time T",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R14",
+      "kind": "method",
+      "quote": "`empirical_mean`: float — mean of the state at T",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R15",
+      "kind": "method",
+      "quote": "`empirical_variance`: float — variance of the state at T (use `ddof=1`)",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R16",
+      "kind": "method",
+      "quote": "Seed all randomness with `np.random.default_rng(seed)` (not `np.random.seed`).",
+      "status": "mapped",
+      "spec_path": "implementation_notes, evaluation_thresholds.seed"
+    },
+    {
+      "id": "R17",
+      "kind": "method",
+      "quote": "Round the step count: `Nt = max(1, round(T / dt))`, then `dt = T / Nt`.",
+      "status": "mapped",
+      "spec_path": "implementation_notes, evaluation_thresholds.dt"
+    },
+    {
+      "id": "R18",
+      "kind": "method",
+      "quote": "Keep `solve_sde` importable — no work at module load outside `if __name__ == \"__main__\"`.",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R19",
+      "kind": "method",
+      "quote": "Use the Python standard library and numpy only.",
+      "status": "mapped",
+      "spec_path": "implementation_notes"
+    },
+    {
+      "id": "R20",
+      "kind": "evaluation",
+      "quote": "variance relative error < 0.5%",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.variance_rel_err_max"
+    },
+    {
+      "id": "R21",
+      "kind": "evaluation",
+      "quote": "unless the exact mean is within 0.01 of zero — mean relative error < 0.5%",
+      "status": "mapped",
+      "spec_path": "evaluation_thresholds.mean_rel_err_max, evaluation_thresholds.near_zero_mean_threshold",
+      "note": "exact mean is 0.2606, so the mean gate applies."
+    },
+    {
+      "id": "R22",
+      "kind": "evaluation",
+      "quote": "compares them to its own ground truth",
+      "status": "ambiguous",
+      "spec_path": "analytic_moments, verification.reference_gap",
+      "note": "problem.md states no ground-truth values. The moments were derived (delayed exponential for the mean; Ito isometry over the fundamental solution for the variance): E[X(1)] = 0.2605794270833333, Var[X(1)] = 0.09522909691220237, and cross-checked by independent direct DDE integration (rel diff 1.2e-11 / 7.2e-6). The kernel has no route that can validate a delay-equation moment, so the reference is expected to be 'unavailable' (analytic_unvalidated) rather than 'validated'."
+    }
+  ]
+}

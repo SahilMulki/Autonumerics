@@ -1,0 +1,23 @@
+W10  sde_cir_integrated_bond — 16 seeds, both sides on the current truth
+metric: worst graded functional error as a fraction of its own tolerance  (gate 0.0001; arm c0-manual (batch-1 screen))
+
+side                                         median        p10        p90  spread   contract
+pipeline/1-exact-chi2-substep-cv            0.09408     0.0116     0.2337   20.1x     0.1523
+pipeline/2-exact-chi2-bessel-bridge-cv       0.1056    0.01372      0.329   24.0x     0.0156
+pipeline/3-milstein-truncated-cv             0.1189    0.04413     0.2683    6.1x     0.2099
+opus/rep1                                  0.006169   0.001152    0.02172   18.9x  0.0008402
+opus/rep2                                  0.007048   0.006618   0.007711    1.2x   0.007084
+opus/rep3                                    0.0302    0.02525    0.03326    1.3x    0.03047
+sonnet/rep1                                 0.06504   0.009935     0.2254   22.7x    0.02068
+sonnet/rep2                                 0.04177    0.04138    0.04256    1.0x    0.04183
+sonnet/rep3                                0.006821   0.006424   0.007503    1.2x    0.00658
+
+paired ratios (baseline / pipeline-shipped; >1 = pipeline more accurate)
+side               geomean   seeds       p
+opus med3           0.1178x    1/16   0.001
+opus best3         0.05283x    1/16   0.001
+sonnet med3         0.3893x    2/16   0.004
+sonnet best3       0.07723x    1/16   0.001
+
+ranker regret (shipped/pool best): 2.189x  11/16  p=0.210   [single seed said 1x]
+pool oracle median: 0.0462398

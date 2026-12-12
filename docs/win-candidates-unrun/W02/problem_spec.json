@@ -1,0 +1,154 @@
+{
+  "id": "sde_engel_chain",
+  "equation_type": "SDE",
+  "sde_family": "iterated_ito_integral_chain",
+  "state_dimension": 4,
+  "noise_dimension": 2,
+  "noise_structure": "multiplicative",
+  "linear": true,
+  "stiff": false,
+  "equation": "dX1 = dW1; dX2 = dW2; dX3 = X1 dW2; dX4 = X3 dW2;  W1, W2 independent standard Brownian motions; X(0) = (0, 0, 0, 0); t in [0, 1]",
+  "parameters": {
+    "X1_0": 0.0,
+    "X2_0": 0.0,
+    "X3_0": 0.0,
+    "X4_0": 0.0
+  },
+  "time_interval": {"T0": 0.0, "T": 1.0},
+  "initial_condition": {"law": "deterministic", "value": ["X1_0", "X2_0", "X3_0", "X4_0"]},
+
+  "milstein_eligible": false,
+  "milstein_ineligible_reason": "levy_area",
+  "diffusion_derivative": "Diffusion matrix G (4x2, columns = channels W1, W2): g1 = (1, 0, 0, 0), g2 = (0, 1, X1, X3). L^1 g2 = (0, 0, 1, 0) but L^2 g1 = 0, so the noise is NON-commutative: the X3 equation's Milstein term needs the mixed iterated integral I_(1,2) = int int dW1 dW2 = 0.5*dW1*dW2 + A_12 (Levy area), which cannot be recovered from the supplied increments. L^2 g2 = (0, 0, 0, X1), a diagonal term giving X1*I_(2,2) = 0.5*X1*(dW2**2 - dt) in the X4 equation, which IS computable.",
+  "milstein_correction": "Diagonal part (computable): X4 += 0.5*X1*(dW2**2 - dt). Mixed part: X3 += I_(1,2) needs the Levy area; E[I_(1,2) | dW1, dW2] = 0.5*dW1*dW2, so with only the increments the best available replacement is its conditional expectation, and the residual Levy-area error (variance dt**2/4 per step) is irreducible.",
+
+  "analytic_moments": {
+    "has_analytic_solution": true,
+    "state_dimension": 4,
+    "mean_expression": ["0.0*t", "0.0*t", "0.0*t", "0.0*t"],
+    "variance_expression": ["t", "t", "t**2/2", "t**3/6"],
+    "derivation": "All drifts are zero and every diffusion coefficient is square-integrable, so each component is a martingale from 0: E[Xi(t)] = 0. Ito isometry: E[X1^2] = E[X2^2] = t; E[X3^2] = int_0^t E[X1(s)^2] ds = t^2/2; E[X4^2] = int_0^t E[X3(s)^2] ds = t^3/6. Cross moments: d<X1,X3> = 0 (independent channels), d<X2,X3> = X1 dt, d<X3,X4> = X1*X3 dt, d<X2,X4> = X3 dt, all of zero mean, so every covariance except the diagonal vanishes."
+  },
+
+  "drift_expression": "0.0*X  (zero drift in every component)",
+  "diffusion_expression": "vector problem -- see diffusion_matrix_expression and verification.generator",
+  "diffusion_matrix_expression": "G(X) = [[1, 0], [0, 1], [0, X1], [0, X3]]  (rows = state X1..X4, columns = independent channels W1, W2)",
+  "diffusion_derivative_expression": null,
+
+  "evaluation_thresholds": {
+    "variance_rel_err_max": 0.10,
+    "mean_rel_err_max": 0.05,
+    "near_zero_mean_threshold": 0.01,
+    "num_paths": 50000,
+    "graded_num_paths": 20000,
+    "seed": 42,
+    "stability_check": null,
+    "ci_mult": 2.0,
+    "dt": 0.04,
+    "dt0": 0.04,
+    "conv_levels": 3,
+    "strong_rel_err_max": 0.10
+  },
+
+  "verification": {
+    "expected_provenance": "analytic",
+    "moment_ode": {
+      "state": ["m1", "m2", "m3", "m4", "s1", "s2", "s3", "s4"],
+      "rhs": ["0.0", "0.0", "0.0", "0.0", "1.0", "1.0", "s1", "s3"],
+      "initial": ["X1_0", "X2_0", "X3_0", "X4_0", "X1_0**2", "X2_0**2", "X3_0**2", "X4_0**2"],
+      "closes_exactly": true,
+      "mean_from": ["m1", "m2", "m3", "m4"],
+      "variance_from": ["s1 - m1**2", "s2 - m2**2", "s3 - m3**2", "s4 - m4**2"],
+      "note": "Zero drift, g^2 entries quadratic in the state: dE[Xi]/dt = 0, dE[X1^2]/dt = dE[X2^2]/dt = 1, dE[X3^2]/dt = E[X1^2], dE[X4^2]/dt = E[X3^2]. Closes exactly (initial means are zero, so s_i is the raw second moment and equals the variance). Form (a) parallel lists, paired element-wise with analytic_moments.mean_expression / variance_expression (verification_manual.md 15.1: a fourth component cannot use the X/Y/Z keys)."
+    },
+    "kolmogorov": null,
+    "stationary_density": {"ergodic": false, "note": "all four components are martingales with growing variance; no invariant density"},
+    "generator": {
+      "drift": ["0.0*X[:, 0]", "0.0*X[:, 0]", "0.0*X[:, 0]", "0.0*X[:, 0]"],
+      "diffusion_matrix": [
+        ["1.0 + 0.0*X[:, 0]", "0.0*X[:, 0]"],
+        ["0.0*X[:, 0]", "1.0 + 0.0*X[:, 0]"],
+        ["0.0*X[:, 0]", "X[:, 0]"],
+        ["0.0*X[:, 0]", "X[:, 2]"]
+      ],
+      "note": "Channels W1, W2 are independent, so G needs no Cholesky factor. Hand check: phi = X3*X2 gives L phi = X1 (from d<X2,X3> = X1 dt); phi = X4**2 gives L phi = X3**2."
+    },
+    "dynkin_test_functions": ["X[:, 2]**2", "X[:, 3]**2", "X[:, 1]*X[:, 2]", "np.tanh(X[:, 3])"],
+    "terminal_law": [
+      {"law": "normal", "mean": "0.0", "variance": "T"},
+      {"law": "normal", "mean": "0.0", "variance": "T"},
+      null,
+      null
+    ],
+    "terminal_law_note": "X1 = W1(T) and X2 = W2(T) are exactly N(0, T). X3 = int W1 dW2 is a Gaussian variance-mixture (conditionally N(0, int W1^2 ds) given W1) and X4 is a further iterated integral; neither is one of the implemented laws, so no law is declared for them.",
+    "expected_weak_order": 1.0,
+    "expected_strong_order": 0.5,
+    "strong_order_note": "Non-commutative noise with only the step increments available: by Clark-Cameron no scheme built from dW1, dW2 at the step dt beats strong order 0.5. Euler-Maruyama and the 'Milstein with conditional-expectation Levy area' scheme (I_(1,2) -> 0.5*dW1*dW2, plus the diagonal 0.5*X1*(dW2**2-dt) term) are both order 0.5; they differ in the constant. Formulator's own probe (20000 paths, fine reference at dt/400): per-component relative strong error at dt = 0.04 is X3 0.198 / X4 0.347 for EM and X3 0.140 / X4 0.175 for the conditional-expectation scheme; full-state-vector relative error 0.122 (EM) vs 0.075. The X3 floor sqrt(dt/2) = 0.141 is irreducible from increments alone.",
+    "invariants": [
+      {"name": "finite", "expr": "np.isfinite(X)", "gate": true,
+       "note": "linear SDE with zero drift: every path is finite at every T"},
+      {"name": "martingale", "gate": false, "expr": "X[:, 2]", "reference_value_at_T": 0.0,
+       "note": "X3 has zero drift and square-integrable diffusion: E[X3(T)] = X3(0) = 0"},
+      {"name": "martingale", "gate": false, "expr": "X[:, 3]", "reference_value_at_T": 0.0,
+       "note": "X4 has zero drift and square-integrable diffusion: E[X4(T)] = X4(0) = 0"}
+    ],
+    "constraints": [
+      {"name": "finite", "expr": "np.isfinite(X)", "gate": true}
+    ],
+    "theoretical_order": 0.5,
+    "structural_facts": {},
+    "exact_sampling_note": "Exact-transition / exact-law sampling is NOT admissible: the problem is graded path by path against a reference driven by the supplied increments, so a fresh draw from the terminal law is on a different path. Every component must be stepped with the supplied dW."
+  },
+
+  "implementation_notes": "Pathwise (strong) problem. The graded output is terminal_paths, compared path by path with a fine-grid reference driven by the same Brownian path, gate = relative strong error < 10%. Step contract: use the supplied dt as the outer grid and never hardcode a different one -- Nt = max(1, round(T/dt)) and dt = T/Nt, and when dW is supplied take Nt = dW.shape[1], dt = T/Nt. Here dW is always supplied with shape (num_paths, Nt, 2) and is the ONLY path information: problem.md says 'no finer path information is available to you', and any sub-step that fills in the interior with fresh randomness (a Brownian-bridge refinement) draws noise independent of the reference's fine path, so it cannot reduce -- and generally adds to -- the pathwise error. The best a scheme can do with the increments is E[X_T | increments]. Structure: the noise is non-commutative (L^1 g2 != L^2 g1), so the X3 update's iterated integral I_(1,2) requires the Levy area, which is unavailable; its conditional expectation given the increments is 0.5*dW1*dW2. The X4 equation carries a computable diagonal Milstein term 0.5*X1*(dW2**2 - dt) and, at higher order, I_(1,2,2)-type terms whose conditional expectations are also expressible in the increments. Plain Euler-Maruyama misses the gate on the full-vector norm in the formulator's probe (0.122) while the conditional-expectation scheme passes (0.075). Return terminal_paths with columns (X1, X2, X3, X4). No randomness may be drawn for the Brownian path.",
+
+  "requirements": [
+    {"id": "R1", "kind": "equation", "quote": "dX1 = dW1\n    dX2 = dW2\n    dX3 = X1 dW2\n    dX4 = X3 dW2",
+     "status": "mapped", "spec_path": "equation, verification.generator, diffusion_matrix_expression, verification.moment_ode"},
+    {"id": "R2", "kind": "equation", "quote": "with W1 and W2 **independent** standard Brownian motions",
+     "status": "mapped", "spec_path": "noise_dimension, verification.generator.diffusion_matrix"},
+    {"id": "R3", "kind": "initial_condition", "quote": "all starting from zero",
+     "status": "mapped", "spec_path": "parameters.X1_0, parameters.X2_0, parameters.X3_0, parameters.X4_0, initial_condition"},
+    {"id": "R4", "kind": "domain", "quote": "over [0, 1]",
+     "status": "mapped", "spec_path": "time_interval"},
+    {"id": "R5", "kind": "other", "quote": "The state is (X1, X2, X3, X4), in that order.",
+     "status": "mapped", "spec_path": "initial_condition.value, verification.generator"},
+    {"id": "R6", "kind": "evaluation", "quote": "This problem is graded **path by path**, not in distribution: the harness compares your terminal states to a reference solution driven by the very same Brownian path, computed on a grid far finer than the one you step on.",
+     "status": "mapped", "spec_path": "evaluation_thresholds.strong_rel_err_max, verification.exact_sampling_note"},
+    {"id": "R7", "kind": "method", "quote": "You are given the increments at the step `dt` only. Advance the state step by step at that `dt`.",
+     "status": "mapped", "spec_path": "evaluation_thresholds.dt, implementation_notes"},
+    {"id": "R8", "kind": "evaluation", "quote": "solve_sde(num_paths=20000, dt=0.04, T=1, seed=42)",
+     "status": "mapped", "spec_path": "evaluation_thresholds.graded_num_paths, evaluation_thresholds.dt, evaluation_thresholds.dt0, evaluation_thresholds.seed, time_interval.T",
+     "note": "num_paths is kept at 50000 so the variance checks resolve; the contract's 20000 is graded_num_paths"},
+    {"id": "R9", "kind": "method", "quote": "Use the `dt` you are given (do not hardcode a different step).",
+     "status": "mapped", "spec_path": "evaluation_thresholds.dt, implementation_notes"},
+    {"id": "R10", "kind": "evaluation", "quote": "`dW` is always supplied: a numpy array of shape `(20000, 25, 2)` holding the Brownian increments, **already scaled by sqrt(dt)**, whose last axis indexes the 2 independent noise sources. Use exactly these — take `Nt = dW.shape[1]` and `dt = T / Nt` — and do not draw your own randomness for the Brownian path.",
+     "status": "mapped", "spec_path": "noise_dimension, implementation_notes, verification.exact_sampling_note"},
+    {"id": "R11", "kind": "other", "quote": "`terminal_paths`: 2-D numpy array of shape `(num_paths, 4)` — the 4 state components (X, Y, Z) at time T, in that column order",
+     "status": "ambiguous", "spec_path": "implementation_notes, initial_condition.value",
+     "note": "the parenthetical '(X, Y, Z)' names three components for a four-column array; read as boilerplate and resolved by the problem's own 'The state is (X1, X2, X3, X4), in that order' -- columns are X1, X2, X3, X4"},
+    {"id": "R12", "kind": "evaluation", "quote": "`empirical_mean`: list of floats, one per component",
+     "status": "mapped", "spec_path": "analytic_moments.mean_expression, verification.moment_ode.mean_from"},
+    {"id": "R13", "kind": "evaluation", "quote": "`empirical_variance`: list of floats, one per component (use `ddof=1`)",
+     "status": "mapped", "spec_path": "analytic_moments.variance_expression, verification.moment_ode.variance_from"},
+    {"id": "R14", "kind": "method", "quote": "Seed all randomness with `np.random.default_rng(seed)` (not `np.random.seed`).",
+     "status": "mapped", "spec_path": "evaluation_thresholds.seed"},
+    {"id": "R15", "kind": "method", "quote": "Round the step count: `Nt = max(1, round(T / dt))`, then `dt = T / Nt`.",
+     "status": "mapped", "spec_path": "evaluation_thresholds.dt, implementation_notes"},
+    {"id": "R16", "kind": "other", "quote": "Keep `solve_sde` importable — no work at module load outside `if __name__ == \"__main__\"`.",
+     "status": "mapped", "spec_path": "implementation_notes"},
+    {"id": "R17", "kind": "other", "quote": "Use the Python standard library and numpy only.",
+     "status": "mapped", "spec_path": "implementation_notes"},
+    {"id": "R18", "kind": "evaluation", "quote": "the harness gates the relative strong error `sqrt(mean((X_num - X_exact)^2)) / sqrt(mean(X_exact^2))` over paths at < 10%",
+     "status": "ambiguous", "spec_path": "evaluation_thresholds.strong_rel_err_max",
+     "note": "the tolerance 0.10 is carried exactly. Ambiguous is the norm: the formula does not say whether the mean runs over the whole 4-vector or the gate applies per component. Per component it is unpassable from increments alone -- X3's irreducible Levy-area error is sqrt(dt/2) = 0.141 > 0.10 at dt = 0.04 (Clark-Cameron), measured 0.140 for the optimal conditional-expectation scheme. Over the full state vector the same scheme measures 0.075 and Euler-Maruyama 0.122, so the full-vector reading is the one under which the problem is well posed, and that is the reading recorded. If the kernel gates strong_rel_err per component (its metrics report a strong_rel_err_component) it will read X3 or X4 and fail every plan, correct ones included; flagged for the evaluator."},
+    {"id": "R19", "kind": "evaluation", "quote": "the reference's own error, measured, is 0.4% relative, far below the gate",
+     "status": "mapped", "spec_path": "evaluation_thresholds.strong_rel_err_max"},
+    {"id": "R20", "kind": "method", "quote": "**A discretised scheme at the step `dt` is required.**",
+     "status": "mapped", "spec_path": "verification.expected_strong_order, verification.exact_sampling_note"},
+    {"id": "R21", "kind": "evaluation", "quote": "The harness re-solves at `dt`, `dt/2` and `dt/4` driven by coarsenings of one Brownian path, and a solver that carries no `dt`-dependent error returns terminal states identical to rounding at all three. Such a run is **excluded** from the comparison rather than failed",
+     "status": "mapped", "spec_path": "evaluation_thresholds.conv_levels, verification.expected_strong_order"},
+    {"id": "R22", "kind": "method", "quote": "Advance the state step by step from the increments you are given; they are at the step `dt`, and no finer path information is available to you.",
+     "status": "mapped", "spec_path": "implementation_notes"}
+  ]
+}

@@ -1,0 +1,23 @@
+W15  sde_hawkes_near_critical — 16 seeds, both sides on the current truth
+metric: worst graded functional error as a fraction of its own tolerance  (gate 0.01; arm c0-manual (batch-1 screen))
+
+side                                         median        p10        p90  spread   contract
+pipeline/1-exact-event-time-cv              0.04837    0.01725     0.1102    6.4x     0.0102
+pipeline/2-heun-tau-leap-cv                 0.05115    0.01589    0.09806    6.2x     0.1406
+pipeline/3-exact-cluster-branching           0.2188    0.04483     0.6113   13.6x    0.04835
+opus/rep1                                   0.03808   0.006879     0.1159   16.9x    0.03294
+opus/rep2                                    0.2426    0.06731     0.4228    6.3x    0.02366
+opus/rep3                                   0.04837    0.01725     0.1102    6.4x     0.0102
+sonnet/rep1                                 0.03954    0.00825    0.09861   12.0x    0.02677
+sonnet/rep2                                  0.1144    0.00363     0.2009   55.3x    0.09913
+sonnet/rep3                                  0.1629    0.03452     0.2802    8.1x     0.1123
+
+paired ratios (baseline / pipeline-shipped; >1 = pipeline more accurate)
+side               geomean   seeds       p
+opus med3            1.518x   12/16   0.077
+opus best3           0.553x    2/16   0.004
+sonnet med3          2.031x   10/16   0.454
+sonnet best3        0.5428x    5/16   0.210
+
+ranker regret (shipped/pool best): 1.478x  9/16  p=0.804   [single seed said 13.78x]
+pool oracle median: 0.0296228

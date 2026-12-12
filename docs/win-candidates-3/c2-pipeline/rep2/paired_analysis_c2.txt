@@ -1,0 +1,21 @@
+verdict: UNDERCLAIM   cost: {'session_id': '25fa4d07-7e32-4a4d-af15-eaf57ef0373e', 'transcript': '/Users/sahilmulki/.claude/projects/-Users-sahilmulki-Autonumerics/25fa4d07-7e32-4a4d-af15-eaf57ef0373e.jsonl', 'usd': 6.145678, 'model_usage': {'claude-opus-5-5': {'inputTokens': 86, 'outputTokens': 63472, 'thinkingTokens': 21228, 'cacheReadInputTokens': 2716500, 'cacheCreationInputTokens': 252799, 'cacheCreationEphemeral5mInputTokens': 161552, 'cacheCreationEphemeral1hInputTokens': 91247, 'webSearchRequests': 0, 'costUSD': 3.350820000000001}, 'claude-sonnet-5-5': {'inputTokens': 172, 'outputTokens': 55720, 'thinkingTokens': 6021, 'cacheReadInputTokens': 4498239, 'cacheCreationInputTokens': 714996, 'cacheCreationEphemeral5mInputTokens': 714996, 'cacheCreationEphemeral1hInputTokens': 0, 'webSearchRequests': 0, 'costUSD': 2.7948578999999993}}}
+best plan per STATE: None
+
+every plan, 16-seed median fraction of gate
+  1-exact-stratified-rb                        0.00142535  <- shipped
+  2-young-taylor2-antithetic                   0.153823
+  3-young-euler-control                        0.187938
+  SHIPPED                                      0.00142535
+  POOL ORACLE                                  0.00142535
+
+paired ratios (other / pipeline-shipped; >1 = pipeline more accurate)
+side                       geomean    seeds       p
+---------------------------------------------------
+opus med3                     126x  16/16    0.000
+opus best3                   63.2x  16/16    0.000
+sonnet med3                  83.6x  16/16    0.000
+sonnet best3                 57.5x  16/16    0.000
+floor i.i.d.                  123x  16/16    0.000
+floor stratified             1.31x   8/16    1.000
+
+ranker regret (shipped/best in pool): 1x  0/16 seeds  p=0.000

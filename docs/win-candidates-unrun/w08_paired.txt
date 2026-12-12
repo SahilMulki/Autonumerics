@@ -1,0 +1,23 @@
+W08  sde_double_barrier_monitoring — 16 seeds, both sides on the current truth
+metric: worst graded functional error as a fraction of its own tolerance  (gate 0.02; arm c0-manual (batch-1 screen))
+
+side                                         median        p10        p90  spread   contract
+pipeline/1-exact-endpoint-bridge            0.04155   0.006734     0.1527   22.7x    0.04235
+pipeline/2-em-bridge-kill                    0.1171    0.02359     0.2048    8.7x    0.02268
+pipeline/3-em-continuity-correction          0.1328     0.0231     0.2238    9.7x    0.07821
+opus/rep1                                   0.08648   0.006252     0.1859   29.7x    0.05934
+opus/rep2                                   0.08666   0.002825     0.2003   70.9x    0.01505
+opus/rep3                                   0.08666   0.002825     0.2003   70.9x    0.01505
+sonnet/rep1                                 0.08666   0.002825     0.2003   70.9x    0.01505
+sonnet/rep2                                 0.08648   0.006252     0.1859   29.7x    0.05934
+sonnet/rep3                                 0.08666   0.002825     0.2003   70.9x    0.01505
+
+paired ratios (baseline / pipeline-shipped; >1 = pipeline more accurate)
+side               geomean   seeds       p
+opus med3            1.565x    9/16   0.804
+opus best3           0.985x    7/16   0.804
+sonnet med3          1.565x    9/16   0.804
+sonnet best3         0.985x    7/16   0.804
+
+ranker regret (shipped/pool best): 1.231x  7/16  p=0.804   [single seed said 1.867x]
+pool oracle median: 0.0242275
