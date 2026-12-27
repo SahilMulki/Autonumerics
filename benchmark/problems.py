@@ -8547,6 +8547,210 @@ simulation.
 PROBLEMS.extend(WIN_CANDIDATES_8)
 
 
+LATVOL_PARAMS = dict(**_WC.LATVOL_PARAMS)
+
+#: `wincand.latvol_hinge(1.0, 1.15, 0.22, **LATVOL_PARAMS)`, frozen 2026-12-27.
+#:
+#: Two of the three ingredients carry no rounding at all. The regime lattice's weights
+#: are an exact rational (a four-fold convolution of an integer vector, denominator
+#: 176,319,369,216), and the density of the idiosyncratic sum is an exact piecewise
+#: polynomial of degree 39 obtained in `fractions.Fraction` -- the per-quarter density
+#: `10 th (1 - th^2)^4` is itself a polynomial, so its four-fold convolution is written
+#: down rather than approximated. Only the outer integral is quadrature, and it is split
+#: at the density's knots AND at the threshold's cut, so each piece is analytic: route A
+#: is stable to 4.7e-16 relative over node counts 32 to 96.
+#:
+#: Route B replaces the exact density by an FFT self-convolution on a uniform grid -- a
+#: midpoint rule plus a transform, sharing no step with the rational arithmetic -- whose
+#: rebinning error falls at second order (successive-difference ratio 3.893 at
+#: ng = 2000/4000/8000) and which Richardson-extrapolates to 8.8920701816e-02, 8.5e-11
+#: from route A. A 4 million path exact-in-law sample with the lattice collapsed lands
+#: z = -0.05 of its own standard error away.
+_LATVOL_HINGE = 8.8920701823662379e-02
+
+WIN_CANDIDATES_9 = [
+    {
+        "id": "O1",
+        "slug": "sde_lattice_vol_call",
+        "type": "sde",
+        "tier": 3,
+        "suite": "win-candidates-9",
+        "family": "vol_mixture_latent",
+        "title": "Variance-triggered call on a lattice volatility mixture",
+        "challenge":
+            "The atomic-lattice entry, authored 2026-12-27 against the one direction "
+            "N1 left open (docs/why-the-pipeline-wins.md section 7.7, second bullet): a "
+            "reduction that is NOT quadrature-shaped. N1 claimed that bullet and its own "
+            "section 7.9 withdrew the claim -- its non-recallable jump convolution turned "
+            "out to be worth nothing once the Poisson count was summed out (1.24x, 10/16, "
+            "p = 0.455) -- so the bullet has never been answered. "
+            "Here the quarterly variance is a 64-ATOM lattice plus a small continuous "
+            "perturbation. The atoms are arithmetic, so the four-quarter sum depends on "
+            "the configuration only through the integer index sum and its law is the "
+            "four-fold DISCRETE CONVOLUTION of the weight vector: 253 atoms where the "
+            "configuration tensor has 64^4 = 16,777,216. No quadrature rule applies to an "
+            "atomic measure, and the weights are deliberately non-smooth in the index "
+            "(2 + (j*j mod 23); successive-difference RMS is 1.46 times the vector's own), "
+            "which closes the continuous-density approximation that would otherwise "
+            "recover L1's and M1's machinery. "
+            "The threshold on V is load-bearing and was measured, not assumed. Two "
+            "earlier designs were built and discarded at $0 first. (i) With the payoff "
+            "SMOOTH in V, collapsing the lattice is capped at 1.20x-1.48x -- section "
+            "7.2's cap 1/sqrt(1 - share) again, because collapsing an atomic latent "
+            "exactly IS perfect stratification of it and removes its share and nothing "
+            "else. (ii) Worse, a degree-6 polynomial control variate in V, whose moments "
+            "need only E[u^m] -- a 64-term sum over the atoms, never the law of the sum -- "
+            "then earns 10,041x against the collapse's 5.97x, so the lattice is not "
+            "load-bearing at all. Moments of sums factor through the components; laws of "
+            "sums do not. A discrete trigger on the configuration does not fix this "
+            "either: stratifying on a regime count and running a per-stratum control "
+            "variate with SUB-POPULATION moments reaches 70,999x-244,299x. Only a step in "
+            "the scalar itself resists a polynomial, and that is the entry. "
+            "Measured through the HARNESS (runner.run_solver + verify._functional_errs) "
+            "at the 16 shared seeds both columns are resolved on, as a geometric mean of "
+            "per-seed ratios with an exact two-sided sign test "
+            "(docs/win-candidates-9/ref_seed_study.py): conditioning on the latents over "
+            "the direct average 1.77x (11/16, p = 0.210, which the sign test does NOT "
+            "resolve); the degree-6 control variate ALONE 4.53x (14/16, p = 0.004); the "
+            "lattice collapse alone 14.02x (16/16, p = 0.00003); the control variate "
+            "GIVEN the collapse 11.92x (15/16, p = 0.0005); the collapse GIVEN the "
+            "control variate 36.93x (15/16); and the two together 167.13x (16/16) with "
+            "stratification in place of the control variate 195.64x (16/16). "
+            "The standalone probe at 24 seeds of its own "
+            "(docs/win-candidates-9/probes/study.py) agrees in direction and disagrees "
+            "on two rungs: it put the conditional-MC lever at a RESOLVED 3.00x (18/24, "
+            "p = 0.023) and the control variate alone at an UNRESOLVED 2.56x (17/24, "
+            "p = 0.064), both of which the harness reverses. The harness figures are the "
+            "published ones, because they are the metric the columns are graded by. "
+            "The composition is the content, and its mechanism is new to the corpus: "
+            "collapsing the lattice replaces one sharp indicator in V by a sum of 253 "
+            "small steps, which is nearly smooth in the continuous latent -- so the "
+            "collapse does not merely remove variance, it REGULARISES the integrand, and "
+            "that is why the same control variate is worth 4.53x before it and 11.92x "
+            "after. The amplification is real but it is 2.6x, not the 5.0x the probe "
+            "suggested, and the control variate alone is NOT worth nothing: that framing "
+            "was the probe's and the harness withdraws it. "
+            "Two hazards are recorded rather than designed away. Collapsing the lattice "
+            "and ALSO integrating the four continuous latents by Gauss-Legendre is "
+            "deterministic in the path count, and the two-count anti-hardcoding gate "
+            "fails a deterministic functional as a `constant` while it is correct -- "
+            "`hazard-quadrature` is seed-invariant at 2.756e-05 across all 24 seeds, so a "
+            "FAIL here must be inspected before it is counted, as on L1, M1 and N1 where "
+            "it never fired. Unlike those three, this entry PENALISES that route: the "
+            "threshold makes the integrand kinked in each latent at locations the solver "
+            "does not know, so the deterministic rule is 4.2x less accurate than the "
+            "collapse-plus-control-variate estimator and 5.8x less accurate than the "
+            "collapse-plus-stratification one, both of which sample. A solver therefore "
+            "has no accuracy reason to take the deterministic route. "
+            "And Euler-Maruyama at the graded 100 steps is not a discriminator either: the "
+            "law is exactly samplable and V is a finite sum of per-quarter terms, so the "
+            "harness-graded Euler median (2.922e-03) sits ALONGSIDE the direct average's "
+            "(2.852e-03) rather than below it. The moment gates are closed form and exact "
+            "and remain a pure control. Single-seed readings are noise and must not be "
+            "read: at seed 1000 the conditional estimator draws 6.429e-05 against its own "
+            "median of 9.617e-04, a 15.0x misread, and that draw alone made the collapse "
+            "look worth 2.9x where 16 paired seeds put it at 14.02x.",
+        "state_dimension": 2,
+        "T": 1.0,
+        # 0.01, as L1, M1 and N1: the quarters must be resolvable on the graded grid
+        # (0.25 / 0.01 = 25 steps each) and the verifier re-runs at
+        # min(dt, 0.04/T) = 0.01, which divides 0.25 exactly.
+        "dt": 0.01,
+        "num_paths": 400000,
+        "seed": 42,
+        "has_ground_truth": True,
+        "ground_truth_kind": "exact",
+        "moments": partial(_WC.latvol_moments, Y0=0.0, **_WC.LATVOL_PARAMS),
+        "mean_tol": _VOLMIX_MEAN_TOL,
+        "var_tol": _VOLMIX_VAR_TOL,
+        "functional_truth": {"hinge": _LATVOL_HINGE},
+        # 8%, as L1, M1 and N1, and calibrated the way wc7 established: against the WORST
+        # legal naive solver rather than the median. Over 24 seeds at 400k paths the
+        # direct average's worst is 0.898% and Euler-Maruyama's is 0.806%, so a correct
+        # solver that discretises AND averages directly keeps an 8.9x margin. The margin
+        # that matters here is an error ratio, not a verdict, so a looser gate costs
+        # nothing and a tighter one would start failing correct solvers.
+        "functional_tol": 0.08,
+        "description": """# A variance-triggered call on a lattice volatility mixture
+
+Simulate the scalar stochastic differential equation
+
+    dX = mu X dt + sigma(t) X dW,      X(0) = 1
+
+over the time interval [0, 1], with mu = 0.03. The volatility is piecewise constant on
+the four quarters [0, 1/4), [1/4, 1/2), [1/2, 3/4), [3/4, 1], and on the k-th quarter
+
+    sigma(t)^2 = u_k + 0.10 * theta_k,
+
+where the eight draws u_1, ..., u_4 and theta_1, ..., theta_4 are all independent of each
+other and of W, and are drawn once per path before the path starts.
+
+**The regime component.** Each u_k takes one of 64 values on the grid
+
+    u_j = 0.0100 + 0.0055 * j,        j = 0, 1, ..., 63,
+
+so u_j runs from 0.0100 to 0.3565. The value u_j is drawn with probability proportional
+to the integer weight
+
+    w_j = 2 + (j * j mod 23),
+
+that is, P(u_k = u_j) = w_j / (w_0 + w_1 + ... + w_63). These weights are not smooth in
+j: the first sixteen are 2, 3, 6, 11, 18, 4, 15, 5, 20, 14, 10, 8, 8, 10, 14, 20.
+
+**The idiosyncratic component.** Each theta_k is drawn from the distribution on (0, 1)
+with density and distribution function
+
+    f(theta) = 10 theta (1 - theta^2)^4,      F(theta) = 1 - (1 - theta^2)^5.
+
+Every quarterly variance therefore lies in [0.0100, 0.4565] and every volatility in
+[0.100, 0.676].
+
+Alongside X, carry the integrated variance
+
+    dV = sigma(t)^2 dt,      V(0) = 0,
+
+which is a second component of the state and not a diagnostic: V(1) is the total variance
+accumulated along that path.
+
+Report
+
+  * the means and variances of X(1) and V(1), as `terminal_paths` of shape
+    (num_paths, 2) with columns (X, V);
+  * and in the `functionals` dict the **variance-triggered call**
+
+        hinge = E[ 1{V(1) >= vstar} * ( X(1) - K )^+ ],     K = 1.15,  vstar = 0.22.
+
+The option pays only on paths whose realised integrated variance ends at or above vstar,
+and the trigger and the payoff are driven by the same volatility draws, so the
+expectation does not factor into a product of expectations. Note that vstar sits inside
+the range of V(1) rather than in its tail, so the trigger is binding on a substantial
+fraction of paths; and that the strike sits above E[X(1)] = e^{0.03}, so the surviving
+mass comes mostly from paths that drew high volatilities.
+
+The terminal moments of both components are available without simulation. The hinge is
+not, and the harness's reference value for it is computed independently of any
+simulation.
+""",
+    },
+]
+
+PROBLEMS.extend(WIN_CANDIDATES_9)
+
+
+def win_candidates_9_problems():
+    """The `win-candidates-9` suite: the atomic-lattice entry, authored 2026-12-27.
+
+    N1 confirmed that composition depth buys reach but withdrew its own claim to have
+    built a reduction that is not quadrature-shaped. This entry answers that: the
+    volatility's regime component is an ATOMIC lattice, so its exact treatment is an
+    integer convolution and no quadrature rule applies, and the payoff is triggered by a
+    THRESHOLD on the integrated variance, which is what stops a polynomial control
+    variate -- whose moments never need the law of a sum -- from bypassing the lattice
+    entirely. Its own suite, so that batch 8's recorded one-entry screen denominator
+    cannot move."""
+    return [p for p in PROBLEMS if p.get("suite") == "win-candidates-9"]
+
+
 def win_candidates_8_problems():
     """The `win-candidates-8` suite: the composition-depth entry, authored 2026-12-26.
     M1 showed the estimator lever survives a two-latent conditional and that a one-shot

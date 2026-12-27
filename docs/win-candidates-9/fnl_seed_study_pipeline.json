@@ -1,0 +1,479 @@
+{
+ "metric": "functional error as a fraction of the entry's own gate",
+ "side": "pipeline",
+ "reference_ladder_frac_gate": {
+  "r5-collapse-strat": 6.441351483072844e-05,
+  "r4-collapse-cv": 8.960588176824058e-05,
+  "r2-latticecollapse": 0.0006478760657231336,
+  "r3-cv-only": 0.004085135679832735,
+  "r1-conditional": 0.012020602644640475,
+  "r0-naive": 0.035643467697554956,
+  "euler-naive": 0.03652775287045837
+ },
+ "k": 16,
+ "seeds": [
+  1000,
+  1001,
+  1002,
+  1003,
+  1004,
+  1005,
+  1006,
+  1007,
+  1008,
+  1009,
+  1010,
+  1011,
+  1012,
+  1013,
+  1014,
+  1015
+ ],
+ "rows": [
+  {
+   "id": "O1",
+   "slug": "sde_lattice_vol_call",
+   "plan": "1-conditional-lattice-collapse-cv",
+   "is_winner": true,
+   "pipeline_verdict": "VERIFIED_PASS",
+   "functional_tol": 0.08,
+   "graded_frac_gate": 0.0002888238960799152,
+   "graded_functional_rel_err": 2.3105911686393215e-05,
+   "k": 16,
+   "seeds": [
+    1000,
+    1001,
+    1002,
+    1003,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008,
+    1009,
+    1010,
+    1011,
+    1012,
+    1013,
+    1014,
+    1015
+   ],
+   "median_frac_tol": 0.00011373856818729935,
+   "p10_frac_tol": 2.931463765282392e-05,
+   "p90_frac_tol": 0.00020549885499688747,
+   "spread_p90_p10": 7.010110697277934,
+   "median_functional_rel_err": 9.099085454983949e-06,
+   "passed_fraction": 1.0,
+   "seed_invariant": false,
+   "graded_over_median": 2.5393663792592633,
+   "rung": {
+    "nearest_rung": "r4-collapse-cv",
+    "ratio_to_nearest": 1.2693203386076406,
+    "lever_by_error": "COLLAPSE+CV or better",
+    "caveat": "error placement only; read the plan's source. On this entry the baseline produced the counter-example: c0-manual/rep3 takes the COLLAPSE by source yet lands nearest r3-cv-only by error and is only 1.93x past r2-latticecollapse (12/16, p=0.077).",
+    "vs_r5_collapse_strat": 0.56632957366454,
+    "vs_r4_collapse_cv": 0.7878231913442221,
+    "vs_r2_latticecollapse": 5.696186228195185,
+    "vs_r3_cv_only": 35.916890329633176,
+    "vs_r1_conditional": 105.68624905533811,
+    "vs_r0_naive": 313.3806611567236,
+    "vs_euler_naive": 321.15537809748207
+   },
+   "per_seed": [
+    {
+     "seed": 1000,
+     "frac_tol": 3.7255854085502905e-05,
+     "functional_rel_err": 2.9804683268402323e-06,
+     "passed": true
+    },
+    {
+     "seed": 1001,
+     "frac_tol": 0.00019166134213145615,
+     "functional_rel_err": 1.5332907370516493e-05,
+     "passed": true
+    },
+    {
+     "seed": 1002,
+     "frac_tol": 4.906824107822995e-05,
+     "functional_rel_err": 3.925459286258396e-06,
+     "passed": true
+    },
+    {
+     "seed": 1003,
+     "frac_tol": 4.429651176004008e-05,
+     "functional_rel_err": 3.5437209408032064e-06,
+     "passed": true
+    },
+    {
+     "seed": 1004,
+     "frac_tol": 0.00015193013366934162,
+     "functional_rel_err": 1.215441069354733e-05,
+     "passed": true
+    },
+    {
+     "seed": 1005,
+     "frac_tol": 7.054821439854147e-05,
+     "functional_rel_err": 5.643857151883318e-06,
+     "passed": true
+    },
+    {
+     "seed": 1006,
+     "frac_tol": 0.00011262187871722284,
+     "functional_rel_err": 9.009750297377828e-06,
+     "passed": true
+    },
+    {
+     "seed": 1007,
+     "frac_tol": 0.0002193363678623188,
+     "functional_rel_err": 1.7546909428985505e-05,
+     "passed": true
+    },
+    {
+     "seed": 1008,
+     "frac_tol": 0.00017164281323764894,
+     "functional_rel_err": 1.3731425059011915e-05,
+     "passed": true
+    },
+    {
+     "seed": 1009,
+     "frac_tol": 9.103857740275453e-05,
+     "functional_rel_err": 7.283086192220363e-06,
+     "passed": true
+    },
+    {
+     "seed": 1010,
+     "frac_tol": 2.1373421220144935e-05,
+     "functional_rel_err": 1.7098736976115948e-06,
+     "passed": true
+    },
+    {
+     "seed": 1011,
+     "frac_tol": 0.00012828669457141994,
+     "functional_rel_err": 1.0262935565713595e-05,
+     "passed": true
+    },
+    {
+     "seed": 1012,
+     "frac_tol": 1.672684122056102e-06,
+     "functional_rel_err": 1.3381472976448816e-07,
+     "passed": true
+    },
+    {
+     "seed": 1013,
+     "frac_tol": 0.00011485525765737587,
+     "functional_rel_err": 9.18842061259007e-06,
+     "passed": true
+    },
+    {
+     "seed": 1014,
+     "frac_tol": 0.00014541839509670142,
+     "functional_rel_err": 1.1633471607736115e-05,
+     "passed": true
+    },
+    {
+     "seed": 1015,
+     "frac_tol": 0.0002322306465306632,
+     "functional_rel_err": 1.8578451722453057e-05,
+     "passed": true
+    }
+   ]
+  },
+  {
+   "id": "O1",
+   "slug": "sde_lattice_vol_call",
+   "plan": "2-milstein-cv",
+   "is_winner": false,
+   "pipeline_verdict": "VERIFIED_PASS",
+   "functional_tol": 0.08,
+   "graded_frac_gate": 0.05394942840229508,
+   "graded_functional_rel_err": 0.004315954272183607,
+   "k": 16,
+   "seeds": [
+    1000,
+    1001,
+    1002,
+    1003,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008,
+    1009,
+    1010,
+    1011,
+    1012,
+    1013,
+    1014,
+    1015
+   ],
+   "median_frac_tol": 0.022003407765522967,
+   "p10_frac_tol": 0.009368755107453074,
+   "p90_frac_tol": 0.052864902724904524,
+   "spread_p90_p10": 5.642681670999085,
+   "median_functional_rel_err": 0.0017602726212418373,
+   "passed_fraction": 1.0,
+   "seed_invariant": false,
+   "graded_over_median": 2.4518669552099186,
+   "rung": {
+    "nearest_rung": "r0-naive",
+    "ratio_to_nearest": 0.6173195030356808,
+    "lever_by_error": "R1 or none",
+    "caveat": "error placement only; read the plan's source. On this entry the baseline produced the counter-example: c0-manual/rep3 takes the COLLAPSE by source yet lands nearest r3-cv-only by error and is only 1.93x past r2-latticecollapse (12/16, p=0.077).",
+    "vs_r5_collapse_strat": 0.0029274335828860867,
+    "vs_r4_collapse_cv": 0.004072363823054882,
+    "vs_r2_latticecollapse": 0.02944435119446759,
+    "vs_r3_cv_only": 0.18565922712361468,
+    "vs_r1_conditional": 0.5463064072954872,
+    "vs_r0_naive": 1.6199067016066726,
+    "vs_euler_naive": 1.6600952570489345
+   },
+   "per_seed": [
+    {
+     "seed": 1000,
+     "frac_tol": 0.008961167355337769,
+     "functional_rel_err": 0.0007168933884270215,
+     "passed": true
+    },
+    {
+     "seed": 1001,
+     "frac_tol": 0.019437850604481874,
+     "functional_rel_err": 0.00155502804835855,
+     "passed": true
+    },
+    {
+     "seed": 1002,
+     "frac_tol": 0.02110127824301304,
+     "functional_rel_err": 0.0016881022594410432,
+     "passed": true
+    },
+    {
+     "seed": 1003,
+     "frac_tol": 0.03390455288314642,
+     "functional_rel_err": 0.002712364230651714,
+     "passed": true
+    },
+    {
+     "seed": 1004,
+     "frac_tol": 0.018259458670701036,
+     "functional_rel_err": 0.0014607566936560828,
+     "passed": true
+    },
+    {
+     "seed": 1005,
+     "frac_tol": 0.03368976290662847,
+     "functional_rel_err": 0.002695181032530278,
+     "passed": true
+    },
+    {
+     "seed": 1006,
+     "frac_tol": 0.012848806030642913,
+     "functional_rel_err": 0.001027904482451433,
+     "passed": true
+    },
+    {
+     "seed": 1007,
+     "frac_tol": 0.004572218572952085,
+     "functional_rel_err": 0.00036577748583616683,
+     "passed": true
+    },
+    {
+     "seed": 1008,
+     "frac_tol": 0.04218613657466481,
+     "functional_rel_err": 0.0033748909259731846,
+     "passed": true
+    },
+    {
+     "seed": 1009,
+     "frac_tol": 0.02290553728803289,
+     "functional_rel_err": 0.0018324429830426311,
+     "passed": true
+    },
+    {
+     "seed": 1010,
+     "frac_tol": 0.013329890240584162,
+     "functional_rel_err": 0.001066391219246733,
+     "passed": true
+    },
+    {
+     "seed": 1011,
+     "frac_tol": 0.0755281246131636,
+     "functional_rel_err": 0.006042249969053089,
+     "passed": true
+    },
+    {
+     "seed": 1012,
+     "frac_tol": 0.05987688039121189,
+     "functional_rel_err": 0.004790150431296951,
+     "passed": true
+    },
+    {
+     "seed": 1013,
+     "frac_tol": 0.04585292505859716,
+     "functional_rel_err": 0.0036682340046877726,
+     "passed": true
+    },
+    {
+     "seed": 1014,
+     "frac_tol": 0.03936383341877381,
+     "functional_rel_err": 0.003149106673501905,
+     "passed": true
+    },
+    {
+     "seed": 1015,
+     "frac_tol": 0.00977634285956838,
+     "functional_rel_err": 0.0007821074287654705,
+     "passed": true
+    }
+   ]
+  },
+  {
+   "id": "O1",
+   "slug": "sde_lattice_vol_call",
+   "plan": "3-euler-maruyama",
+   "is_winner": false,
+   "pipeline_verdict": "VERIFIED_PASS",
+   "functional_tol": 0.08,
+   "graded_frac_gate": 0.031564491379008616,
+   "graded_functional_rel_err": 0.0025251593103206896,
+   "k": 16,
+   "seeds": [
+    1000,
+    1001,
+    1002,
+    1003,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008,
+    1009,
+    1010,
+    1011,
+    1012,
+    1013,
+    1014,
+    1015
+   ],
+   "median_frac_tol": 0.03392451509962083,
+   "p10_frac_tol": 0.011386025991168468,
+   "p90_frac_tol": 0.07485908406939287,
+   "spread_p90_p10": 6.574645458165743,
+   "median_functional_rel_err": 0.0027139612079696658,
+   "passed_fraction": 1.0,
+   "seed_invariant": false,
+   "graded_over_median": 0.9304330890601709,
+   "rung": {
+    "nearest_rung": "r0-naive",
+    "ratio_to_nearest": 0.9517736991103128,
+    "lever_by_error": "R1 or none",
+    "caveat": "error placement only; read the plan's source. On this entry the baseline produced the counter-example: c0-manual/rep3 takes the COLLAPSE by source yet lands nearest r3-cv-only by error and is only 1.93x past r2-latticecollapse (12/16, p=0.077).",
+    "vs_r5_collapse_strat": 0.0018987305976688343,
+    "vs_r4_collapse_cv": 0.0026413312468906032,
+    "vs_r2_latticecollapse": 0.01909757777880147,
+    "vs_r3_cv_only": 0.12041839560083778,
+    "vs_r1_conditional": 0.3543338087321646,
+    "vs_r0_naive": 1.050669923885024,
+    "vs_euler_naive": 1.0767361821736587
+   },
+   "per_seed": [
+    {
+     "seed": 1000,
+     "frac_tol": 0.044619101393535796,
+     "functional_rel_err": 0.003569528111482864,
+     "passed": true
+    },
+    {
+     "seed": 1001,
+     "frac_tol": 0.05070593542106854,
+     "functional_rel_err": 0.0040564748336854835,
+     "passed": true
+    },
+    {
+     "seed": 1002,
+     "frac_tol": 0.03632403399341845,
+     "functional_rel_err": 0.002905922719473476,
+     "passed": true
+    },
+    {
+     "seed": 1003,
+     "frac_tol": 0.03301249694259541,
+     "functional_rel_err": 0.0026409997554076325,
+     "passed": true
+    },
+    {
+     "seed": 1004,
+     "frac_tol": 0.08713868222998172,
+     "functional_rel_err": 0.006971094578398538,
+     "passed": true
+    },
+    {
+     "seed": 1005,
+     "frac_tol": 0.1459235219772757,
+     "functional_rel_err": 0.011673881758182058,
+     "passed": true
+    },
+    {
+     "seed": 1006,
+     "frac_tol": 0.031975418610783304,
+     "functional_rel_err": 0.0025580334888626642,
+     "passed": true
+    },
+    {
+     "seed": 1007,
+     "frac_tol": 0.03483653325664624,
+     "functional_rel_err": 0.0027869226605316995,
+     "passed": true
+    },
+    {
+     "seed": 1008,
+     "frac_tol": 0.0164022159556569,
+     "functional_rel_err": 0.001312177276452552,
+     "passed": true
+    },
+    {
+     "seed": 1009,
+     "frac_tol": 0.0243641084187583,
+     "functional_rel_err": 0.0019491286735006642,
+     "passed": true
+    },
+    {
+     "seed": 1010,
+     "frac_tol": 0.024198044296344406,
+     "functional_rel_err": 0.0019358435437075525,
+     "passed": true
+    },
+    {
+     "seed": 1011,
+     "frac_tol": 0.006369836026680036,
+     "functional_rel_err": 0.0005095868821344029,
+     "passed": true
+    },
+    {
+     "seed": 1012,
+     "frac_tol": 0.06257948590880402,
+     "functional_rel_err": 0.005006358872704322,
+     "passed": true
+    },
+    {
+     "seed": 1013,
+     "frac_tol": 0.06159767610492455,
+     "functional_rel_err": 0.004927814088393964,
+     "passed": true
+    },
+    {
+     "seed": 1014,
+     "frac_tol": 0.0018872407377879261,
+     "functional_rel_err": 0.0001509792590230341,
+     "passed": true
+    },
+    {
+     "seed": 1015,
+     "frac_tol": 0.03288149914879801,
+     "functional_rel_err": 0.002630519931903841,
+     "passed": true
+    }
+   ]
+  }
+ ],
+ "skipped": []
+}

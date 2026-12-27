@@ -44,7 +44,8 @@ def test_the_manifest_counts_the_suites_apart(tmp_path):
                                       "win-candidates-5": 3,
                                       "win-candidates-6": 1,
                                       "win-candidates-7": 1,
-                                      "win-candidates-8": 1}
+                                      "win-candidates-8": 1,
+                                      "win-candidates-9": 1}
     # 103: the `notable-hardened` suite restated the nine (§19) and authored a tenth
     # entry of its own (§21), and `win-candidates` (docs/sde-win-candidates.md) added
     # nine on 2026-12-03. Every earlier count is unmoved, which is the point of
@@ -77,7 +78,14 @@ def test_the_manifest_counts_the_suites_apart(tmp_path):
     # baseline's hit rate rather than the lever's size, and whether composing two
     # measured levers lowers that rate was unmeasured. Its own suite again, so batch
     # 7's recorded 1-entry screen denominator is fixed.
-    assert manifest["n_total"] == 118
+    # 119: `win-candidates-9` added the atomic-lattice entry on 2026-12-27, to answer
+    # the one direction batch 8 left open and withdrew its own claim to -- a reduction
+    # that is not quadrature-shaped. Every lever in every win so far has been reachable
+    # by quadrature over a smooth density, and one of six one-shot draws reached M1's
+    # that way unprompted; here the regime component of the volatility is ATOMIC, so no
+    # quadrature rule applies to it at all. Its own suite again, so batch 8's recorded
+    # 1-entry screen denominator is fixed.
+    assert manifest["n_total"] == 119
 
 
 def test_the_gate_constants_problems_mirrors_are_the_verifiers():

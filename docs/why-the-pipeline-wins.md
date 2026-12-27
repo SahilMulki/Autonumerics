@@ -270,12 +270,15 @@ screen ran.
    to ±$2.
 
 **What the wins cost.** Pipeline: H08 $9.53, C2 $9.79, D04 $4.02, V1 $6.08, V5 $6.85,
-L1 $13.67, M1 $7.51, N1 $10.47 — **$67.92** for eight wins. The baseline columns they are measured
-against cost $1.05 (nine naked Opus draws, wc4), $3.91 (eighteen units, wc5), $1.30 (six
-units, wc6), $1.50 (six units, wc7) and $1.46 (six units, wc8).
-The pipeline is **10–20x the cost per entry**, and a user who draws a one-shot three times
-and keeps the best beats it outright on H08 and D04 — and ties it on M1 once the stronger
-of the two knowledge arms is used. L1 is the most expensive single entry
+L1 $13.67, M1 $7.51, N1 $10.47, O1 $8.84 — **$76.76** for nine wins. The baseline columns they
+are measured against cost $1.05 (nine naked Opus draws, wc4), $3.91 (eighteen units, wc5),
+$1.30 (six units, wc6), $1.50 (six units, wc7), $1.46 (six units, wc8) and $1.48 (six units,
+wc9).
+The pipeline is **6–20x the cost per entry**, and a user who draws a one-shot three times
+and keeps the best beats it outright on H08 and D04 — and ties it on M1 and O1 once the
+stronger of the two knowledge arms is used. On O1 that comparison is the starkest in the
+corpus: **$8.84 against $0.34**, the cost of the single manual draw that reached the same
+place, for a paired 0.750x (p = 0.455). L1 is the most expensive single entry
 in the corpus and also the largest margin, at 841.9x for $13.67 against $1.30 — so the cost
 ratio is roughly constant and it is the *margin* that varies by three orders of magnitude.
 Any claim built on these wins has to carry that number.
@@ -449,7 +452,8 @@ and the two are not the same quantity. Three directions, none probed:
   rate falls geometrically in the number of independent reductions required, a three- or
   four-latent construction is the cheapest escalation — this is §7.4's composition-depth
   idea, now with one data point (1 of 6 at depth 2) instead of none.
-* **A reduction that is not quadrature-shaped.** Both sides reached M1's second dimension by
+* **A reduction that is not quadrature-shaped. N1 claimed this and §7.9 withdrew the
+  claim; §7.10 is the entry built against it.** Both sides reached M1's second dimension by
   Gauss-Legendre over a smooth one-dimensional density, which is close to a reflex. A latent
   whose conditional expectation has no low-dimensional quadrature — a discrete latent with a
   large support, or one whose density is not smooth — would make the same reduction cost
@@ -586,6 +590,154 @@ finding, one level down and not designed. The lesson for authoring is procedural
 actually performs**, and the fix costs $0 — write the missing rung after the screen and
 re-run the ladder.
 
+**7.10 — The atomic lattice. BUILT 2026-12-27 as `O1`
+([`win-candidates-9`](win-candidates-9/BUILD.md)); both columns unrun.** The only §7.7
+bullet still open, and the one N1 claimed and §7.9 took back. `O1` is L1's quarterly
+volatility with its regime component replaced by a **64-atom lattice** —
+`u_j = 0.0100 + 0.0055 j` with integer weights `2 + (j*j mod 23)` — plus a small smooth
+perturbation, graded on a call **triggered by a threshold on the integrated variance**.
+The atoms are arithmetic, so the four-quarter sum depends on the configuration only
+through the integer index sum and its law is the four-fold discrete convolution of the
+weights: **253 atoms, exactly rational**, where the configuration tensor has
+`64^4 = 16,777,216`. No quadrature rule applies to an atomic measure, and the weights are
+non-smooth in the index on purpose, which closes the one escape — approximating the atomic
+measure by a continuous density and recovering L1's machinery.
+
+**Three designs were measured and discarded at $0 first, and the second of them is the
+finding worth carrying.** (i) With the payoff smooth in `V`, collapsing the lattice is
+capped at **1.20x–1.48x**, and the measured value equals `1/sqrt(1 - share)` to two
+decimals at every strike — §7.2's cap again, because **collapsing an atomic latent exactly
+IS perfect stratification of it**, so it removes that latent's share and nothing else. (ii)
+Worse: a degree-6 polynomial control variate in `V` then earns **7,019x–10,041x** against
+the collapse's 5.97x, because `E[V^m]` needs only `E[u^m]`, a 64-term sum over the atoms.
+**Moments of sums factor through the components; laws of sums do not** — so *no* reduction
+whose content is "build the law of the sum" can be load-bearing while the integrand is
+smooth in that sum. That is a general obstruction and it reads back on L1, whose winning
+plan was exactly such a control variate and beat the entry's own grid-built reference by
+10.5x. (iii) Moving the trigger onto a *discrete functional of the configuration* does not
+fix it either: stratify on a regime count, which is Binomial with an exactly computable
+`q`, then run a per-stratum control variate with **sub-population** moments —
+**126,688x–244,299x**. Conditional moments of sums factor too.
+
+What survives is a **threshold on the scalar itself**: a step in `V` cannot be fitted by a
+polynomial in `V` at any degree — measured, the bypass saturates at **2.67x, 3.22x, 3.33x**
+at degrees 6, 12 and 20 — and `P(V >= v*)` is not a moment, so no moment-based method
+reaches it. Reproducible in [`win-candidates-9/probes/discarded.py`](win-candidates-9/probes/discarded.py).
+
+**The mechanism of the composition is new to the corpus.** Harness-graded at the 16 shared
+seeds (`ref_seed_study.json`, the authoritative measurement): the manual's conditional-MC
+lever is worth 1.77x (11/16, **p = 0.210 — unresolved**); the control variate **alone**
+4.53x (14/16, p = 0.004); the lattice collapse alone 14.02x (16/16); the control variate
+**given** the collapse 11.92x (15/16); and the two together **167.13x (16/16)**, or
+**195.64x** with stratification in place of the control variate. Collapsing the lattice
+does not merely remove variance — it replaces **one sharp indicator in `V` by a sum of 253
+small steps**, which is nearly smooth in the continuous latent. So the collapse
+**regularises the integrand**, and that is why the same control variate is worth 4.53x
+before it and 11.92x after.
+
+The amplification is real at **2.6x**, but it is not the 5.0x the standalone probe implied,
+and the probe's framing — that the control variate is worth *nothing* alone — is
+**withdrawn**: 2.56x at p = 0.064 over 24 of the probe's own seeds was an unresolved
+reading of a real effect, not a null. The probe also had the conditional-MC lever resolved
+at 3.00x where the harness cannot resolve it at all. Both reversals go in the record
+because the probe was a standalone reimplementation at its own seeds and the harness is
+what grades the columns. **A ladder that is not measured through the grading path is not
+the entry's ladder**, and this is the second batch in a row where that gap moved a
+published number (N1's §7.9 differed 3–4% on two rungs; O1's reverses two verdicts).
+
+**The `constant` hazard is carried for a fourth batch and is, for the first time,
+dominated rather than merely unpopular.** Collapsing the lattice and then integrating the
+four continuous latents by Gauss-Legendre is deterministic and fails as a `constant` —
+confirmed through the real harness before either column ran, seed-invariant at 2.756e-05
+across all 24 seeds. But the threshold makes the integrand kinked at locations the solver
+cannot know, so that route is also **4.2x–5.8x less accurate** than the sampled estimators
+it would replace. A solver has no accuracy reason to take it, and in six one-shot draws
+none took it: the hazard has now been carried by four entries and fired on none of
+twenty-four draws and nine plans.
+
+Two things an author should take from the build itself. **The truth is the cleanest in the
+corpus and it is cheap**: the lattice weights are exact rationals and the density of the
+continuous sum is an **exact piecewise polynomial of degree 39** in `fractions.Fraction` —
+the per-quarter density is itself a polynomial, so its four-fold convolution is *written
+down*, not approximated — leaving only the outer integral to quadrature, split at the
+knots and at the cut so every piece is analytic. Route A is stable to **4.7e-16** over node
+counts 32–96, an FFT-grid route reproduces it to **8.5e-11** after Richardson at a
+confirmed second order, and a 4M-path exact-in-law sample lands at **z = −0.053**. And
+**the single-seed trap fired on me during the build**: at seed 1000 the conditional
+estimator drew 6.429e-05 against its harness-graded median of 9.617e-04, a 15.0x misread,
+on which the lattice collapse looked worth 2.9x where the shared seeds put it at 14.02x.
+§5 condition 7 is not a formality; I had to re-measure to catch it.
+
+### 7.10.1 — the Opus column, and what it falsified
+
+**The entry's central premise did not survive its own baseline.** `oneshot.py` at
+`--manuals both --reps 3` returned **6/6 PASS for $1.4808 in one turn each**, and **2 of 6
+draws collapsed the lattice**, one of them adding a control variate on top. Prediction 1
+had said at most 1 of 6 would collapse it and 0 of 6 would do both, naming "2 or more" as
+its falsifier; prediction 8 had named the same outcome as the publishable negative. Both
+fired.
+
+`c0-manual/rep2` reconstructs the authored top rung unaided: it convolves the 64-element
+weight vector four times into the 253-atom law, prices the `X` leg off a 65,537-entry
+Black-call table built with scalar `math.erf` and interpolated — a **third distinct answer**
+to the sandbox's missing vectorised erf, alongside another draw's rational `erfc` and my
+own Hart form — and regresses out a **cubic in theta-sum with exact raw moments it derived
+itself** (`256/693`, `1/6`, `256/3003`, all correct), with a 6-sigma fallback guard on the
+regression that no rung of mine has. Paired at the shared seeds it sits **statistically at
+`r4-collapse-cv` (0.88x, 10/16, p = 0.45) and at `r5-collapse-strat` (1.03x, 11/16,
+p = 0.21)**.
+
+**So the barrier §7.7 attributes to unfamiliarity is not there.** A 64-atom lattice with
+deliberately non-smooth integer weights, admitting no quadrature rule whatever, was *more*
+reachable in one shot than M1's Gauss–Legendre quadrature, which one draw of six found.
+Structural novelty is not what keeps a lever out of one-shot reach, and §7.7's second
+bullet is not answerable by making a reduction non-quadrature-shaped. Four batches have now
+tried to locate the barrier in the *shape* of the reduction (rarity, continuity, dimension,
+atomicity) and the only property that has held is **composition depth** — N1, where the
+margin required three reductions in a forced order and survived even the manual
+best-of-three at 90.7x.
+
+**Headroom, and why the arms are not interchangeable.** Against the naked arm O1 leaves
+**195.64x** to the top rung, 16/16; against `manual-best3` it leaves **1.03x**. This is the
+first entry in the corpus whose one-shot column reaches the author's ceiling. M1 at least
+left 3.49x there and still died at 0.545x; a win here needs the pipeline to beat my own top
+rung, as L1 did once by 10.5x. Reporting the naked number alone would be the convenient
+reading and it would be wrong.
+
+### 7.10.2 — the pipeline column, and the ceiling that held
+
+**VERIFIED_PASS, pipeline 10, harness-verified 10, $8.8440, 83.8 minutes.** Paired at the 16
+shared seeds: **142.314x against `naked-med3`, 142.241x against `naked-best3` and 18.964x
+against `manual-med3`, every one 16/16 at p = 0.00003 — and 0.750x (6/16, p = 0.455) against
+`manual-best3`.** Three resolved wins and one tie, with the tie on the cell that matters. It
+is the pre-registered outcome: §10 of `BUILD.md` named "a collapse to ~1x against
+`manual-best3`" as the likely result before the column ran.
+
+**The shipped plan reached the ceiling with more levers than either of my top rungs and
+gained nothing by it.** `1-conditional-lattice-collapse-cv` composes all three: the 253-atom
+integer convolution, a **degree-4 control variate in theta-sum with exact centred means**
+(four binomial self-convolutions from `E[theta^n] = 120 / prod(n/2 + i)`), *and*
+**Latin-hypercube stratification of theta in 16 blocks** — `r4-collapse-cv` has the first
+two, `r5-collapse-strat` the first and third, and no rung of mine has all three. The centred
+design matrix is a better conditioning choice than my raw-moment rung. Paired, it still sits
+statistically *at* `r4` (1.174x, 10/16, p = 0.455) and *at* `r5` (1.375x, 9/16, p = 0.804),
+and **at the best single one-shot draw** (0.750x, 6/16, p = 0.455; medians 1.137e-04 against
+1.022e-04).
+
+Two different programs written by two different processes landed in the same place, and a
+third lever on top of them moved nothing. **Past the composition, this entry has no room in
+it** — which is a property of the construction, not of either solver, and the honest reading
+of a tie that was pre-registered as the likely result.
+
+**The margin rests on one plan of three, as C2's did.** `2-milstein-cv` and
+`3-euler-maruyama` sit at 1.620x and 1.051x of `r0-naive`, i.e. *below* `r1-conditional`, and
+**both certified at 10**. Correctly: O1's moments are closed form and are a pure control, so
+the moment axis cannot see the hinge at all. That is the sharpest instance in the corpus of
+certification being orthogonal to the graded margin, and a contrast with N1, where 2 of 3
+plans reached depth 3 by independent routes. Ranker regret is nil — the ranker shipped the
+pool best — but a pool in which two plans are blind to the graded axis is a thinner result
+than a 16/16 headline suggests.
+
 **What not to build**, from §4: pathwise strong-error entries on exactly-samplable
 processes (guaranteed 1.00x); step-size discriminators on the moments route (deleted by
 substepping); derivation traps (answered 24/24); anything whose answer has a published
@@ -595,7 +747,7 @@ closed form; anything where the simplest scheme is exact in law.
 
 ## 8. Corrections an author must not inherit
 
-Four claims in the existing record are wrong or overstated. They are corrected here and in
+Five claims in the existing record are wrong or overstated. They are corrected here and in
 place where the record allows it.
 
 **8.1 — "All four wins are estimator-variance entries on an exactly-samplable law"**
@@ -632,18 +784,32 @@ because it has now reversed a conclusion in three separate batches: wc4 reversed
 four verdicts, wc5's single graded seed misread a unit by 29.8x, and this programme's
 earlier "H10 win was one draw" and "W10 103x win" both evaporated the same way.
 
+**8.5 — A ladder measured outside the grading path is not the entry's ladder.** Every
+authored batch here first measures its reduction ladder with a standalone probe, because a
+probe is quick and costs nothing. Two batches running, that probe has disagreed with the
+harness-graded ladder at the shared seeds, and the gap is widening: on N1 it reproduced
+five of seven rungs to every printed digit and differed 3–4% on two, which changed no
+verdict; on O1 it **reversed two verdicts in opposite directions** — the conditional-MC
+lever went from a resolved 3.00x to an unresolved 1.77x (p = 0.210), and the control
+variate alone went from an unresolved 2.56x to a resolved 4.53x (p = 0.004), which cost O1
+its "the named lever is worth nothing alone" framing. Use the probe to *design*; publish
+only `ref_seed_study.py`-style numbers, graded through `runner.run_solver` and
+`verify._functional_errs` at `verify.seed_study_seeds()`. The two are different statistics
+on different samples and only one of them is what the columns are scored by.
+
 ---
 
 ## 9. The limits of all of this
 
-**n = 8.** The win-candidates table carries an Opus comparison on **21 entries** (22 rows,
-C2 twice) and seven of them win; the notable-hardened suite contributes **8 usable
+**n = 9.** The win-candidates table carries an Opus comparison on **22 entries** (23 rows,
+C2 twice) and eight of them win; the notable-hardened suite contributes **8 usable
 head-to-heads** of which H08 is the only win. Against those same arms
 sit six entries that lose a resolved comparison — W10 at 0.118x and G02 at 0.318x lose to
 the *median*, not just the oracle, and C1, W15, G01 and G03 lose to best-of-3. On the
-best-of-3 axis the corpus tally is **6 entries won against 6 lost** (7 winning rows, C2
-counted twice), the rest unresolved — and one of the six, M1, wins only against the naked
-arm.
+best-of-3 axis the corpus tally is **7 entries won against 6 lost** (8 winning rows, C2
+counted twice), the rest unresolved — and **two of the seven, M1 and O1, do not survive the
+manual arm's best-of-three** (0.545x and 0.750x), which the table's naked convention does not
+show.
 Nothing here supports a general accuracy claim; `paper-results-review.md` §5 says so and
 this document agrees.
 
@@ -662,7 +828,10 @@ from **composing three reductions in a forced order**, and the shipped plan reac
 a route the entry was not designed around — deterministic quadrature on one latent pair
 and jittered 2-D stratification on the other. The class is now "condition on whatever has
 a closed form, then remove the residual variance by any exact means, composing as many
-such steps as the construction allows".
+such steps as the construction allows". O1 (§7.10) adds no new lever to the class and is
+instead its first measured **saturation point**: three exact means composed — collapse,
+control variate and stratification — land statistically where two do, so the class has an
+end, and this construction reaches it.
 
 **The two-latent question is answered, and the answer relocates the difficulty.** `M1`
 (`win-candidates-7`, §7.6) is L1 with the payoff damped by a second functional of the same
@@ -699,13 +868,62 @@ R3 is worthless before R2, was never put at risk: across eighteen one-shot draws
 three pipeline plans, nothing took R3 without first removing the jump layer, so the
 0.55x null rests entirely on my own reference solver. That is a limit of the test.
 
+**A general obstruction, found while authoring O1 and not before** (§7.10). The class in
+this document is "condition on whatever has a closed form, then remove the residual
+variance by any exact means." Measured at $0: **a polynomial control variate needs only
+the MOMENTS of the conditioning scalar, and moments of a sum factor through the
+components, while the law of a sum does not.** So when the integrand is smooth in that
+scalar, a control variate — a lever `references/sde_manual.md` *names* — reaches four
+orders of magnitude while the hardest available reduction, building the law of the sum
+exactly, is worth 6x. Three consequences. It explains L1's winner, which was exactly such
+a control variate and beat the entry's own grid-built reference by 10.5x. It means any
+future entry whose lever is "build the law" must break polynomial approximability of the
+payoff in that scalar — O1 does it with a threshold, and the bypass then saturates at 3.3x
+up to degree 20. And it is a caution about this corpus's levers generally: enumerating or
+stratifying an exactly-samplable latent, the shape of C2, V1 and V5, may be reachable by a
+named lever on any entry whose payoff is smooth, which none of those three columns tested.
+
+**O1 falsifies the atomicity hypothesis, and narrows where the barrier can be** (§7.10.1,
+column run 2026-12-27). The entry was built so that *no quadrature rule applies*: a
+64-atom lattice with deliberately non-smooth integer weights, whose four-fold sum lives on
+253 atoms. Prediction: at most 1 of 6 draws would collapse it, 0 of 6 would collapse it and
+add a variance reduction. **2 of 6 collapsed it and 1 of 6 did both** — convolving the
+weight vector four times unaided, pricing the diffusion leg off a 65,537-entry Black-call
+table it built with scalar `math.erf`, and regressing out a cubic in the surviving latent
+with exact raw moments it derived itself. Paired at the shared seeds that draw sits
+**statistically at my own top rung** (0.88x against `r4-collapse-cv`, p = 0.45; 1.03x
+against `r5-collapse-strat`, p = 0.21), leaving the strongest baseline reduction **1.03x**
+of headroom where the naked arm leaves 195.64x.
+
+So structural novelty is not the barrier. Four batches have now located the difficulty in
+the *shape* of the reduction — rarity (wc5), continuity (L1), dimension (M1), atomicity
+(O1) — and three of the four were reachable in one shot. The only property that has
+survived is **composition depth** (N1), where the margin needed three reductions in a
+forced order and cleared even the manual best-of-three at 90.7x. An author choosing the
+next entry should read that as: do not ask what is *unfamiliar*, ask how many exact steps
+must be chained before the margin appears.
+
+O1's pipeline column (§7.10.2) closes the batch consistently with that: **142.314x against
+the naked arm, 16/16, but 0.750x (6/16, p = 0.455) against `manual-best3`** — the
+pre-registered tie. The shipped plan composed *three* exact means where my top rungs each
+composed two, and landed statistically at both of them and at the best one-shot draw. So the
+ceiling was not merely reached twice by coincidence; it is where this construction ends.
+
+O1 also costs the corpus a claim it was built to make. Its own §7.10 argued the manual's
+named lever (control variates) is worth *nothing* without the collapse; harness-graded at
+the shared seeds it is worth a **resolved 4.53x**, and the amplification from the collapse
+is 2.6x rather than 5.0x. See §8.5 — the retracted number came from a standalone probe,
+not from the grading path.
+
 **The baseline adapts.** `where-the-pipeline-wins.md` §8 measured that the one-shot
 re-chooses its scheme when the problem statement moves, and the wc5 screen measured the
 same thing on technique: Opus wrote plain conditional MC on V1/V5 and reached for
 stratification and importance sampling only on U2. **Technique tracked entry difficulty,
 not knowledge setting** — which is the confirmation that the manual carries no lever on
 this axis, and the warning that difficulty calibrated against today's reflexes is not
-stable.
+stable. O1 is the sharpest instance yet: the two draws that went deepest were **both in the
+manual arm**, and the manual names only the one lever (control variates) that O1's ladder
+makes the weaker half of the pair.
 
 ---
 

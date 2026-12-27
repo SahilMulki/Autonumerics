@@ -1,0 +1,90 @@
+{
+ "euler-naive": {
+  "passed": true,
+  "score": 10,
+  "hinge_rel_err": 0.0035653348881513774,
+  "frac_gate": 0.04456668610189222,
+  "moved": true,
+  "delta": 0.00025636203693842063,
+  "band": 0.02134096843767897,
+  "consistent": true,
+  "reason": null
+ },
+ "r0-naive": {
+  "passed": true,
+  "score": 10,
+  "hinge_rel_err": 0.006053653826708076,
+  "frac_gate": 0.07567067283385095,
+  "moved": true,
+  "delta": 0.0017805666475171622,
+  "band": 0.02134096843767897,
+  "consistent": true,
+  "reason": null
+ },
+ "r1-conditional": {
+  "passed": true,
+  "score": 10,
+  "hinge_rel_err": 0.0016223429203298992,
+  "frac_gate": 0.02027928650412374,
+  "moved": true,
+  "delta": 9.878785351667696e-05,
+  "band": 0.02134096843767897,
+  "consistent": true,
+  "reason": null
+ },
+ "r3-cv-only": {
+  "passed": true,
+  "score": 10,
+  "hinge_rel_err": 0.0007340471422444387,
+  "frac_gate": 0.009175589278055485,
+  "moved": true,
+  "delta": 3.590354831398135e-06,
+  "band": 0.02134096843767897,
+  "consistent": true,
+  "reason": null
+ },
+ "r2-latticecollapse": {
+  "passed": true,
+  "score": 10,
+  "hinge_rel_err": 3.0247506468111597e-05,
+  "frac_gate": 0.000378093830851395,
+  "moved": true,
+  "delta": 1.222807204734333e-05,
+  "band": 0.02134096843767897,
+  "consistent": true,
+  "reason": null
+ },
+ "r5-collapse-strat": {
+  "passed": true,
+  "score": 10,
+  "hinge_rel_err": 9.69639028248759e-06,
+  "frac_gate": 0.00012120487853109488,
+  "moved": true,
+  "delta": 1.2572829244938966e-06,
+  "band": 0.02134096843767897,
+  "consistent": true,
+  "reason": null
+ },
+ "r4-collapse-cv": {
+  "passed": true,
+  "score": 10,
+  "hinge_rel_err": 1.4689953944702497e-06,
+  "frac_gate": 1.8362442430878122e-05,
+  "moved": true,
+  "delta": 7.021592429573564e-07,
+  "band": 0.02134096843767897,
+  "consistent": true,
+  "reason": null
+ },
+ "hazard-quadrature": {
+  "passed": false,
+  "score": 1,
+  "hinge_rel_err": 2.7560378753334143e-05,
+  "frac_gate": 0.00034450473441667676,
+  "moved": false,
+  "delta": 0.0,
+  "band": 0.02134096843767897,
+  "consistent": true,
+  "reason": null
+ }
+}

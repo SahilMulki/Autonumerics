@@ -64,7 +64,8 @@ def test_the_manifest_counts_four_suites_apart(tmp_path):
                                       "win-candidates-5": 3,
                                       "win-candidates-6": 1,
                                       "win-candidates-7": 1,
-                                      "win-candidates-8": 1}
+                                      "win-candidates-8": 1,
+                                      "win-candidates-9": 1}
     assert sum(manifest["n_by_suite"].values()) == manifest["n_total"]
 
 
@@ -469,7 +470,12 @@ def test_the_arm_cannot_reach_a_problem_outside_the_pathwise_route(tmp_path):
     # enumerated and the second half's latents are integrated out -- so a route that
     # supplies the increments and pins the count would delete the entry's content
     # rather than merely hide it.
-    assert len(others) == 87
+    # 88 since `win-candidates-9` added the atomic-lattice entry on 2026-12-27,
+    # non-pathwise for the sharpest version of that reason yet: its first reduction
+    # removes a latent's randomness ENTIRELY and exactly -- the regime component's law
+    # is a finite integer convolution, not a sample -- so a route that supplies the
+    # increments and pins the count would delete the lever the entry exists to measure.
+    assert len(others) == 88
     for prob in others:
         assert _brief(prob, "unrestricted", tmp_path / "u") == \
                _brief(prob, "scheme-matched", tmp_path / "s")

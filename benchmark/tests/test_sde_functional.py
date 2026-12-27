@@ -426,10 +426,20 @@ def test_no_problem_outside_the_anchored_suite_is_changed_by_any_of_this():
         # every other check in the module. With it, that solver fails as a
         # `constant`. The gate is what makes the entry's own hazard visible rather
         # than silent, and the hazard is recorded in the entry's `challenge`.
+        # `win-candidates-9` joined on 2026-12-27 with that hazard a fourth time, and
+        # is the first entry to PENALISE it: its reference solver that collapses the
+        # regime lattice and then quadratures the four continuous latents is correct
+        # and deterministic -- seed-invariant at 2.756e-05 across 24 seeds, and failed
+        # as a `constant` through the real harness before either column ran
+        # (docs/win-candidates-9/solvers/grade.json) -- but the threshold on V makes
+        # the integrand kinked at locations the solver cannot know, so that route is
+        # also 4.2x to 5.8x LESS accurate than the sampled estimators it would replace.
+        # The gate and the entry's own geometry point the same way for once.
         if prob["type"] != "sde" or prob.get("suite") in (
                 "benchop", "sciml", "notable", "notable-hardened",
                 "win-candidates", "win-candidates-2", "win-candidates-5",
-                "win-candidates-6", "win-candidates-7", "win-candidates-8"):
+                "win-candidates-6", "win-candidates-7", "win-candidates-8",
+                "win-candidates-9"):
             continue
         md = S.contract_footer(prob)
         assert "called **once**" in md, prob["slug"]
@@ -460,6 +470,7 @@ def test_the_sde_problems_that_carry_a_functional_are_exactly_the_anchored_suite
                                           "win-candidates", "win-candidates-2",
                                           "win-candidates-5", "win-candidates-6",
                                           "win-candidates-7", "win-candidates-8",
+                                          "win-candidates-9",
                                           "notable-hardened") for p in sde)
     # +4 again for the `notable-hardened` restatements, which carry their
     # originals' functionals unchanged (§19); +5 for the `win-candidates` entries
@@ -483,7 +494,12 @@ def test_the_sde_problems_that_carry_a_functional_are_exactly_the_anchored_suite
     # jump layer multiplied in: the moment engine is batch 7's with two closed-form
     # jump factors applied and V untouched, so the moment axis is a control for the
     # third batch running and all three reductions live in the functional.
-    assert len(sde) == len(P.benchop_problems()) + 1 + 4 + 4 + 5 + 1 + 3 + 1 + 1 + 1
+    # ...and +1 for `win-candidates-9` (2026-12-27), which shares batch 6's volatility
+    # latent but replaces its regime component by a 64-atom lattice: the moment gates are
+    # closed form and exact for the fourth batch running, and the functional carries the
+    # whole entry -- including the threshold on V, which is what stops a polynomial
+    # control variate from reaching the answer without the lattice at all.
+    assert len(sde) == len(P.benchop_problems()) + 1 + 4 + 4 + 5 + 1 + 3 + 1 + 1 + 1 + 1
     assert [p["slug"] for p in sde if p.get("suite") == "win-candidates-5"] == \
         ["sde_jump_series_moderate", "sde_jump_series_common",
          "sde_jump_series_subfloor"]
@@ -493,6 +509,8 @@ def test_the_sde_problems_that_carry_a_functional_are_exactly_the_anchored_suite
         ["sde_variance_damped_call"]
     assert [p["slug"] for p in sde if p.get("suite") == "win-candidates-8"] == \
         ["sde_jump_damped_call"]
+    assert [p["slug"] for p in sde if p.get("suite") == "win-candidates-9"] == \
+        ["sde_lattice_vol_call"]
     assert [p["slug"] for p in sde if p.get("suite") == "sciml"] == \
         ["sde_sciml_weak_noncommutative"]
     assert [p["slug"] for p in sde if p.get("suite") == "notable"] == \

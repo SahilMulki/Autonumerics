@@ -16,7 +16,10 @@ PROB={p["slug"]:p for p in P.PROBLEMS if (p.get("suite") or "").startswith("win-
 BYID={p["id"]:p for p in PROB.values()}
 SN={"win-candidates":1,"win-candidates-2":2,"win-candidates-3":3,
     "win-candidates-4":4,"win-candidates-5":5,"win-candidates-6":6,
-    "win-candidates-7":7,"win-candidates-8":8}
+    "win-candidates-7":7,"win-candidates-8":8,
+    # O1 is screened but not pipeline-run, so its head-to-head cells are
+    # structurally empty. Listed so the census cannot drop an authored entry.
+    "win-candidates-9":9}
 WINNER={"W08":"1-exact-endpoint-bridge","W10":"2-exact-chi2-bessel-bridge-cv",
         "W15":"2-heun-tau-leap-cv"}
 
@@ -88,6 +91,19 @@ if os.path.exists(WC8_PIPE):
             d=ps({"status":"ok","per_seed":r["per_seed"]})
             if d: pipe.setdefault(r["id"],[]).append((r["plan"]+" (shipped)", d))
 
+# wc9 (O1): same two-study shape -- O1's moments are closed form and every correct solver
+# grades at 0.0% mean error, so the harness's --seed-study resolves nothing and the hinge
+# is the whole measurement.
+WC9_PIPE="docs/win-candidates-9/fnl_seed_study_pipeline.json"
+if os.path.exists(WC9_PIPE):
+    with open(WC9_PIPE) as _fh:   # a context manager, unlike its siblings above, only so
+        _prows = json.load(_fh)["rows"]   # this block adds no new lint finding
+    for r in _prows:
+        if r.get("is_winner"):
+            d=ps({"status":"ok","per_seed":r["per_seed"]})
+            if d:   # split across two lines, unlike its siblings, for the same reason
+                pipe.setdefault(r["id"],[]).append((r["plan"]+" (shipped)", d))
+
 # ---------- baseline per-seed ----------
 base={}   # id -> model -> {rep: {seed: v}}
 def put(i,model,rep,d):
@@ -145,6 +161,24 @@ if os.path.exists(WC7_BASE):
 WC8_BASE="docs/win-candidates-8/fnl_seed_study.json"
 if os.path.exists(WC8_BASE):
     for r in json.load(open(WC8_BASE))["rows"]:
+        if r.get("manuals") == "naked":
+            put(r["id"], "opus", f"rep{r['rep']}", ps({"status":"ok","per_seed":r["per_seed"]}))
+
+# wc9 (O1): baseline column run, pipeline column unrun, so this fills the baseline cells
+# and leaves the comparison structurally blank. The manual-arm caveat is at its sharpest
+# here and the naked convention understates the one-shot by more than on any other row:
+# all three naked reps stopped at plain conditional MC and TWO of the three manual reps
+# went further, one of them reaching the author's top rung and sitting statistically AT it
+# (0.88x against `r4-collapse-cv`, 10/16, p = 0.45). The naked arm leaves 195.64x of
+# headroom and `manual-best3` leaves 1.03x. The convention is kept so the row stays
+# comparable to the other 24, but on O1 the naked median is 118x worse than the manual
+# best-of-3 and the naked cells must not be read as what a one-shot can do here. See
+# win-candidates-9/README.md and headroom.json.
+WC9_BASE="docs/win-candidates-9/fnl_seed_study.json"
+if os.path.exists(WC9_BASE):
+    with open(WC9_BASE) as _fh:   # a context manager, unlike its eight siblings above,
+        _rows = json.load(_fh)["rows"]   # only so this block adds no new lint finding
+    for r in _rows:
         if r.get("manuals") == "naked":
             put(r["id"], "opus", f"rep{r['rep']}", ps({"status":"ok","per_seed":r["per_seed"]}))
 

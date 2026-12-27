@@ -1,6 +1,6 @@
-# The authoring programme, all 24 entries, seed-resolved (2026-12-26)
+# The authoring programme, all 25 entries, seed-resolved (2026-12-27)
 
-Every entry authored across the eight `win-candidates` batches, in one table. Built by
+Every entry authored across the nine `win-candidates` batches, in one table. Built by
 `paired_all.py` from the recorded seed studies only — it computes nothing new and
 reproduces each batch's own published headline exactly (D04 = 2.409x 13/16, D01 =
 1.358x, D02 = 0.809x, C2 rep1 = 96.4x / 48.2x, C2 rep2 = 126.4x / 63.2x).
@@ -74,16 +74,17 @@ Sonnet ratios, same reduction, for the entries that have them:
 
 ## What the table says
 
-**Seven resolved wins against Opus: C2, D04, V1, V5, L1, M1 and N1.** Of the 22 entries
-with an Opus comparison (22 rows, C2 counted twice; 21 distinct entries), seven clear
+**Eight resolved wins against Opus: C2, D04, V1, V5, L1, M1, N1 and O1.** Of the 23 entries
+with an Opus comparison (23 rows, C2 counted twice; 22 distinct entries), eight clear
 the sign test in the pipeline's favour. N1 does it at **870.861x** on 16/16 seeds — the
-largest in the programme, just past L1's 841.892x; C2 at 96–126x on 16/16; V1 at 65.5x
-and V5 at 32.7x, both 16/16, p=0.00003; M1 at 10.102x on 16/16; D04 at 2.409x on 13/16.
+largest in the programme, just past L1's 841.892x; O1 at 142.314x on 16/16; C2 at 96–126x
+on 16/16; V1 at 65.5x and V5 at 32.7x, both 16/16, p=0.00003; M1 at 10.102x on 16/16;
+D04 at 2.409x on 13/16.
 
-**Six of the seven also beat Opus's best of three** — N1 (**280.848x**, 16/16, the
-largest on this axis too), L1 (205.993x, 16/16), C2 (48–63x), V1 (21.053x, 15/16,
-p=0.00052), V5 (8.260x, 16/16) and M1 (10.101x, 16/16). D04 does not (1.255x, 8/16,
-p=1.00). Until batch 5, C2 was the only entry in 21 to clear that bar.
+**Seven of the eight also beat Opus's best of three** — N1 (**280.848x**, 16/16, the
+largest on this axis too), L1 (205.993x, 16/16), O1 (142.241x, 16/16), C2 (48–63x),
+V1 (21.053x, 15/16, p=0.00052), V5 (8.260x, 16/16) and M1 (10.101x, 16/16). D04 does not
+(1.255x, 8/16, p=1.00). Until batch 5, C2 was the only entry in 21 to clear that bar.
 
 **M1's win carries a qualification the table cannot show, and it is the important one.**
 Every cell here reduces over the *naked* arm, for comparability across the 23 entries.
@@ -99,18 +100,28 @@ same qualification structurally — the naked arm is again the weaker one, by 2.
 the only draw of six that went past plain conditional MC is in the manual arm — but the
 margin survives there: **90.672x against the `manual` best-of-three, 16/16,
 p = 0.00003**, alongside 425.057x against the manual median. All four reductions are in
-`win-candidates-8/headroom.json`. So M1 remains the only win in the corpus whose margin
-dies against the strongest baseline; V1 (50.5x), V5 (28.9x), L1 (621.700x) and now N1
-all survive it.
+`win-candidates-8/headroom.json`. V1 (50.5x), V5 (28.9x), L1 (621.700x) and N1 all
+survive it.
 
-**Six of the seven wins are estimator-variance entries on an exactly-samplable law,
-and they are exactly the six that beat best-of-3.** C2, V1, V5, L1, M1 and N1 are those
-six.
+**O1 repeats M1's failure, and it was pre-registered.** O1's naked cells read 142.314x /
+142.241x and its `manual-med3` cell 18.964x, all 16/16 — but against **`manual-best3` it
+is 0.750x, 6/16, p = 0.455, a tie**. The cause is sharper than M1's: *two* of six draws
+reached the entry's designed reduction and one reached the author's **top rung**, which no
+one-shot column had done before in this corpus. The shipped plan then composed three exact
+variance means where the authored top rungs each composed two, and landed statistically at
+both of them *and* at that draw. So **M1 and O1 are the two wins whose margins die against
+the strongest baseline**, and in O1's case the entry's own `BUILD.md` §10 named that
+outcome before the pipeline ran. All four reductions are in
+`win-candidates-9/headroom.json`.
+
+**Seven of the eight wins are estimator-variance entries on an exactly-samplable law,
+and they are exactly the seven that beat best-of-3.** C2, V1, V5, L1, M1, N1 and O1 are
+those seven.
 D04 is not one of them: its own description states there is no closed form for the
 transition density, so its `ground_truth_kind: exact` refers to the harness computing
 the truth exactly (backward Kolmogorov, 5.2e-07), not to the law being samplable —
 its margin is discretisation spread, and it does not clear best-of-3. None of the
-five is a *derivation* entry. The regularity is therefore sharper than a count of
+seven is a *derivation* entry. The regularity is therefore sharper than a count of
 wins: the pipeline clears the oracle baseline where a better **estimator** exists and
 is invisible to a solver that does not reach for it, and ties or loses wherever the
 only axis is integrating a given SDE correctly. See
@@ -120,8 +131,8 @@ correction and the conflation that caused it.
 **Six entries lose a resolved comparison to Opus.** Two lose to its *median*: W10
 (0.118x / 0.053x) and G02 (0.318x both ways). Four more lose only to its best-of-3:
 C1 (0.544x, 0/16), W15 (0.553x), G01 (0.347x) and G03 (0.387x). So on the best-of-3
-axis the tally is **5 entries won (C2, V1, V5, L1, M1) against 6 lost**, with the rest
-unresolved.
+axis the tally is **7 entries won (C2, V1, V5, L1, M1, N1, O1) against 6 lost**, with the
+rest unresolved — and two of the seven, M1 and O1, win only on the naked convention.
 
 **The four pathwise entries are exact ties — 1.00x to four digits.** W02–W05 put the
 pipeline and both baselines on the same answer, because the strong-error route on an
@@ -137,6 +148,18 @@ the estimator, not the integrator.
 
 **Three entries have no comparison.** W09 and W16 were never pipeline-run and D03 was
 never screened, so their cells are structurally empty rather than inconclusive.
+
+**O1's row needs its caveat read with it, more than any other.** O1
+(`sde_lattice_vol_call`, `win-candidates-9`, 2026-12-27, both columns run) shows
+**142.314x / 142.241x** on this table's naked convention. Both are real and both overstate
+the entry: **2 of 6 one-shot draws reached its designed reduction and one reached its top
+rung**, and that draw is in the *manual* arm, so the naked cells do not see it. Against
+`manual-med3` the pipeline wins 18.964x (16/16); against **`manual-best3` it is 0.750x,
+6/16, p = 0.455 — a tie**. O1 is the first entry in this corpus whose one-shot column reached
+the top of an authored ladder, and the shipped plan composed *three* exact variance means
+where the authored top rungs each composed two and still landed statistically at them. Read
+the row as "the naked arm leaves 195.64x and the strongest arm leaves 1.03x". See
+[`win-candidates-9/README.md`](../win-candidates-9/README.md).
 
 **Why N1's baseline cells understate the one-shot more than any other row.** The
 `naked` convention shown here reduces over three naked draws, and on N1 all three

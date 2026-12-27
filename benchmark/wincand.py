@@ -1797,3 +1797,296 @@ def jdamp_moments(T, n_seg=4, s_lo=0.10, s_hi=0.60, a=2.0, b=5.0, mu=0.03, X0=1.
     ex2 = (base["variance_X"] + base["mean_X"] ** 2) * j2
     return {"mean_X": float(mean_X), "variance_X": float(ex2 - mean_X ** 2),
             "mean_Y": base["mean_Y"], "variance_Y": base["variance_Y"]}
+
+
+# --------------------------------------------------------------------------------------
+# O1 (win-candidates-9): the ATOMIC-LATTICE entry.
+#
+#   sigma^2 on quarter k = u_{j_k} + c_idio * th_k
+#       u_j = u0 + du*j, j = 0..n_at-1, with P(j) proportional to w_off + (j*j mod w_mod)
+#       th_k i.i.d. with density 10 th (1 - th^2)^4 on (0, 1)          (L1's latent)
+#   V(T) = dseg * sum_k (u_{j_k} + c_idio th_k) = L + c' Theta,  c' = dseg*c_idio
+#   hinge = E[ 1{V(T) >= vstar} (X(T) - K)^+ ]
+#
+# The regime component is ATOMIC and its atoms lie on an arithmetic lattice, so the
+# four-quarter sum depends on the configuration only through the INTEGER index sum and
+# its law is the four-fold discrete convolution of the weight vector -- exact in integer
+# arithmetic, 253 atoms where the configuration tensor has 64^4. No quadrature rule
+# applies to an atomic measure, and the weights are non-smooth in the index, so the
+# continuous-density approximation that would otherwise recover L1's machinery is closed.
+#
+# The threshold is what makes the lattice load-bearing, and it was measured, not assumed:
+# with a payoff SMOOTH in V, a degree-6 polynomial control variate in V -- whose moments
+# need only E[u^m], a 64-term sum, and never the law of the sum -- is worth four orders of
+# magnitude and the lattice collapse is worth nothing (10,041x against 5.97x, measured).
+# A step in V cannot be fitted by a polynomial, which closes that bypass and leaves the
+# collapse necessary.
+# --------------------------------------------------------------------------------------
+
+#: The per-quarter idiosyncratic density ``10 th (1 - th^2)^4`` as polynomial coefficients
+#: in ascending powers -- it is a POLYNOMIAL, which is what makes the law of ``Theta``
+#: exactly representable rather than merely computable on a grid.
+_LATVOL_FDEN = (0, 10, 0, -40, 0, 60, 0, -40, 0, 10)
+
+LATVOL_PARAMS = dict(n_seg=4, n_at=64, u0=0.0100, du=0.0055, c_idio=0.10,
+                     w_off=2, w_mod=23, mu=0.03, X0=1.0)
+
+
+def latvol_weights(n_at=64, w_off=2, w_mod=23):
+    """The regime weights: integers, so the lattice law is an exact rational.
+
+    Deliberately NON-SMOOTH in the index (successive-difference RMS is 1.46 times the
+    vector's own RMS). A smooth envelope would let a solver replace the 64-atom measure
+    by a continuous density and recover a quadrature route; the quadratic residues do
+    not, and the entry's one novel lever is that no quadrature rule applies.
+    """
+    j = np.arange(int(n_at))
+    return (int(w_off) + (j * j) % int(w_mod)).astype(np.int64)
+
+
+def latvol_lattice_law(T=1.0, n_seg=4, n_at=64, u0=0.0100, du=0.0055,
+                       w_off=2, w_mod=23, **_):
+    """Exact atoms and probabilities of the regime part of ``V``.
+
+    Returns ``(atoms, probabilities, denominator)``. The computation is a four-fold
+    convolution of an integer vector carried in Python ``int`` objects, so the weights
+    are exact rationals with denominator ``(sum w)^n_seg`` and carry no rounding at all.
+    """
+    w = latvol_weights(n_at, w_off, w_mod)
+    c = np.array([1], dtype=object)
+    for _ in range(int(n_seg)):
+        c = np.convolve(c, w.astype(object))
+    tot = int(c.sum())
+    p = np.array([int(x) / tot for x in c], dtype=float)
+    dseg = float(T) / int(n_seg)
+    return dseg * (int(n_seg) * u0 + du * np.arange(len(c))), p, tot
+
+
+_LATVOL_PIECES: dict = {}
+
+
+def _latvol_theta_pieces(n_seg=4):
+    """Exact piecewise-polynomial density of ``Theta = th_1 + ... + th_{n_seg}``.
+
+    Each convolution of piecewise polynomials is itself a piecewise polynomial, by
+
+        (f * g)(x) = Int_0^{x-j} f(t) G_j(x-t) dt + Int_{x-j}^1 f(t) G_{j-1}(x-t) dt
+        Int_0^z t^s (x-t)^r dt = sum_q C(r,q) (-1)^q x^{r-q} z^{s+q+1} / (s+q+1)
+
+    carried in ``fractions.Fraction``, so the density of the sum is written down exactly:
+    degree 39 on each of the four unit intervals, with no grid and no truncation. Pieces
+    are returned in the LOCAL variable ``x - i``; in the global variable a degree-39
+    polynomial loses most of its digits on [3, 4], while on [0, 1] it is well conditioned
+    (the largest coefficient sum is 47).
+    """
+    key = int(n_seg)
+    if key in _LATVOL_PIECES:
+        return _LATVOL_PIECES[key]
+    from fractions import Fraction as Fr
+    from math import comb
+
+    def pmul(a, b):
+        out = [Fr(0)] * (len(a) + len(b) - 1)
+        for i, ai in enumerate(a):
+            if ai:
+                for j, bj in enumerate(b):
+                    if bj:
+                        out[i + j] += ai * bj
+        return out
+
+    def padd(a, b):
+        out = [Fr(0)] * max(len(a), len(b))
+        for i, ai in enumerate(a):
+            out[i] += ai
+        for i, bi in enumerate(b):
+            out[i] += bi
+        return out
+
+    def ppow(a, k):
+        out = [Fr(1)]
+        for _ in range(k):
+            out = pmul(out, a)
+        return out
+
+    f1 = [Fr(c) for c in _LATVOL_FDEN]
+
+    def prim(G, zpoly):
+        """Int_0^z f1(t) G(x - t) dt, as a polynomial in x."""
+        out = [Fr(0)]
+        for s, a in enumerate(f1):
+            if not a:
+                continue
+            for r, c in enumerate(G):
+                if not c:
+                    continue
+                for q in range(r + 1):
+                    coef = a * c * Fr(comb(r, q) * (-1) ** q, s + q + 1)
+                    term = pmul([Fr(0)] * (r - q) + [Fr(1)], ppow(zpoly, s + q + 1))
+                    out = padd(out, [t * coef for t in term])
+        return out
+
+    pieces = [f1]
+    for _ in range(key - 1):
+        nxt = []
+        for j in range(len(pieces) + 1):
+            acc = [Fr(0)]
+            zp = [Fr(-j), Fr(1)]
+            if j < len(pieces):
+                acc = padd(acc, prim(pieces[j], zp))
+            if j >= 1:
+                acc = padd(acc, prim(pieces[j - 1], [Fr(1)]))
+                acc = padd(acc, [-t for t in prim(pieces[j - 1], zp)])
+            nxt.append(acc)
+        pieces = nxt
+    loc = []
+    for i, pc in enumerate(pieces):                 # shift to the local variable exactly
+        acc = [Fr(0)]
+        for k, c in enumerate(pc):
+            acc = padd(acc, [t * c for t in ppow([Fr(i), Fr(1)], k)])
+        loc.append(np.array([float(v) for v in acc]))
+    _LATVOL_PIECES[key] = loc
+    return loc
+
+
+def latvol_theta_density(x, n_seg=4):
+    """Density of ``Theta``, evaluated piecewise in long double (Horner).
+
+    Validated independently of the hinge: the pieces agree at the interior knots to
+    3.5e-16, 1.0e-15 and 2.0e-16 absolute, the total mass is 1 to 2.2e-16, and the mean
+    reproduces the exact rational ``4 * 5 * B(3/2, 5)`` to 1.1e-15.
+    """
+    loc = _latvol_theta_pieces(n_seg)
+    x = np.asarray(x, dtype=float)
+    out = np.zeros(x.shape, dtype=np.longdouble)
+    for i, cf in enumerate(loc):
+        sel = (x >= i) & (x <= i + 1)
+        if np.any(sel):
+            z = np.asarray(x[sel] - i, dtype=np.longdouble)
+            acc = np.zeros_like(z)
+            for c in cf[::-1]:
+                acc = acc * z + np.longdouble(c)
+            out[sel] = acc
+    return np.asarray(out, dtype=float)
+
+
+def latvol_hinge(T, K, vstar, n_seg=4, n_at=64, u0=0.0100, du=0.0055, c_idio=0.10,
+                 w_off=2, w_mod=23, mu=0.03, X0=1.0, nq=64):
+    """``E[1{V(T) >= vstar} (X(T) - K)^+]``. Route A, and the entry's reference value.
+
+    Both ingredients are exact and only the outer integral is quadrature:
+
+      * the lattice weights, by integer convolution;
+      * the density of ``Theta``, as an exact piecewise polynomial;
+      * and the integral over ``Theta``, split at the density's knots AND at the
+        threshold's cut ``theta* = (vstar - L_m)/c'``, so the integrand is analytic on
+        every piece and Gauss-Legendre converges spectrally.
+
+    Splitting at the cut is the whole trick: without it the integrand is kinked and the
+    rule falls to low order, which is also why ``hazard-quadrature`` -- a solver that
+    integrates the latents without knowing where the kinks are -- is inaccurate as well
+    as deterministic.
+
+    Validated at the entry's parameters: stable to 4.7e-16 relative over node counts 32
+    to 96, reproduced to 8.5e-11 by :func:`latvol_hinge_fft` (a grid algorithm whose
+    rebinning error falls at second order, ratio 3.893), and a 4 million path
+    exact-in-law sample with the lattice collapsed lands z = -0.05 away.
+    """
+    L, p, _ = latvol_lattice_law(T, n_seg, n_at, u0, du, w_off, w_mod)
+    cp = (float(T) / int(n_seg)) * float(c_idio)
+    F = X0 * np.exp(mu * float(T))
+    xs, wn = np.polynomial.legendre.leggauss(int(nq))
+    knots = [float(k) for k in range(1, int(n_seg))]
+    tot = 0.0
+    for ell, pm in zip(L, p, strict=True):
+        tstar = (float(vstar) - ell) / cp
+        if tstar >= n_seg:
+            continue
+        lo = max(0.0, tstar)
+        cuts = sorted({lo, float(n_seg)} | {k for k in knots if lo < k < n_seg})
+        acc = 0.0
+        for a, b in zip(cuts[:-1], cuts[1:], strict=True):
+            tm, th = 0.5 * (a + b), 0.5 * (b - a)
+            tt = tm + th * xs
+            acc += th * float(wn @ (_volmix_bs_call(F, K, np.sqrt(ell + cp * tt))
+                                    * latvol_theta_density(tt, n_seg)))
+        tot += pm * acc
+    return float(tot)
+
+
+def latvol_hinge_fft(T, K, vstar, n_seg=4, n_at=64, u0=0.0100, du=0.0055, c_idio=0.10,
+                     w_off=2, w_mod=23, mu=0.03, X0=1.0, nq=64, ng=8000):
+    """Route B: the density of ``Theta`` by FFT self-convolution on a uniform grid.
+
+    Shares no step with route A's rational arithmetic -- it is a midpoint rule plus an
+    FFT, converging at second order in the spacing -- and after Richardson it reproduces
+    route A to 8.5e-11 relative, which is the size of its own remaining rebinning error.
+    """
+    h = 1.0 / int(ng)
+    t = (np.arange(int(ng)) + 0.5) * h
+    f = np.polyval(np.array(_LATVOL_FDEN, dtype=float)[::-1], t)
+    n = 1
+    while n < int(n_seg) * int(ng) + 8:
+        n *= 2
+    g = np.fft.irfft(np.fft.rfft(f * h, n) ** int(n_seg), n)[: int(n_seg) * int(ng)] / h
+    grid = (np.arange(int(n_seg) * int(ng)) + 0.5 * int(n_seg)) * h
+    L, p, _ = latvol_lattice_law(T, n_seg, n_at, u0, du, w_off, w_mod)
+    cp = (float(T) / int(n_seg)) * float(c_idio)
+    F = X0 * np.exp(mu * float(T))
+    xs, wn = np.polynomial.legendre.leggauss(int(nq))
+    tot = 0.0
+    for ell, pm in zip(L, p, strict=True):
+        tstar = (float(vstar) - ell) / cp
+        if tstar >= n_seg:
+            continue
+        lo = max(0.0, tstar)
+        cuts = sorted({lo, float(n_seg)}
+                      | {float(k) for k in range(1, int(n_seg)) if lo < k < n_seg})
+        acc = 0.0
+        for a, b in zip(cuts[:-1], cuts[1:], strict=True):
+            tm, th = 0.5 * (a + b), 0.5 * (b - a)
+            tt = tm + th * xs
+            acc += th * float(wn @ (_volmix_bs_call(F, K, np.sqrt(ell + cp * tt))
+                                    * np.interp(tt, grid, g, left=0.0, right=0.0)))
+        tot += pm * acc
+    return float(tot)
+
+
+def _latvol_th_pow_exp(a, nmax=9, kmax=80):
+    """``Int_0^1 th^n e^{a th} dth`` for ``n = 0..nmax``, by the series.
+
+    The forward recursion ``I_n = (e^a - n I_{n-1})/a`` amplifies rounding by ``n/a`` --
+    360 per step at ``a = 0.025`` -- so the series ``sum_k a^k / (k! (n+k+1))`` is used
+    instead; at this ``a`` it is converged to rounding within a handful of terms.
+    """
+    k = np.arange(int(kmax))
+    lf = np.cumsum(np.concatenate([[0.0], np.log(np.arange(1, int(kmax)))]))
+    term = np.exp(k * np.log(a) - lf)
+    return np.array([float(term @ (1.0 / (k + n + 1))) for n in range(int(nmax) + 1)])
+
+
+def latvol_moments(T, n_seg=4, n_at=64, u0=0.0100, du=0.0055, c_idio=0.10,
+                   w_off=2, w_mod=23, mu=0.03, X0=1.0, Y0=0.0):
+    """Terminal moments of ``(X, V)``, closed form and exact.
+
+    Every piece is a finite sum: the regime moments are 64-term sums over the atoms, the
+    idiosyncratic ones are integrals of a polynomial against a polynomial density, and
+    ``E[X^2] = X0^2 e^{2 mu T} E[e^{V}]`` factors over the quarters because the quarters
+    are independent. As in V1, L1, M1 and N1 these four gates are the *"the bias axis is
+    closed"* control: a FAIL here reports a miscalibrated entry rather than a hard one.
+    """
+    dseg = float(T) / int(n_seg)
+    w = latvol_weights(n_at, w_off, w_mod).astype(float)
+    w = w / w.sum()
+    u = u0 + du * np.arange(int(n_at))
+    cf = np.array(_LATVOL_FDEN, dtype=float)
+    Eu, Eu2 = float(w @ u), float(w @ u ** 2)
+    Et = float(cf @ np.array([1.0 / (n + 2) for n in range(len(cf))]))
+    Et2 = float(cf @ np.array([1.0 / (n + 3) for n in range(len(cf))]))
+    mean_Y = Y0 + int(n_seg) * dseg * (Eu + c_idio * Et)
+    var_Y = int(n_seg) * dseg ** 2 * ((Eu2 - Eu ** 2) + c_idio ** 2 * (Et2 - Et ** 2))
+    mean_X = X0 * np.exp(mu * float(T))
+    mgf_u = float(w @ np.exp(dseg * u))
+    mgf_t = float(cf @ _latvol_th_pow_exp(dseg * float(c_idio), len(cf) - 1))
+    ex2 = X0 ** 2 * np.exp(2.0 * mu * float(T)) * (mgf_u * mgf_t) ** int(n_seg)
+    return {"mean_X": float(mean_X), "variance_X": float(ex2 - mean_X ** 2),
+            "mean_Y": float(mean_Y), "variance_Y": float(var_Y)}
