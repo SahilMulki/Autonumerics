@@ -1,0 +1,121 @@
+{
+ "status": "ok",
+ "gt_kind": "exact",
+ "passed": true,
+ "verified_score": 10,
+ "worst_variance_rel_err": 0.004099608976911454,
+ "worst_mean_rel_err": 0.00015726515684785707,
+ "components": [
+  {
+   "component": "X",
+   "empirical_mean": 1.0304547152968762,
+   "exact_mean": 1.030454533953517,
+   "mean_rel_err": 1.7598385299172639e-07,
+   "empirical_variance": 0.09880088452079687,
+   "exact_variance": 0.09877792215847969,
+   "variance_rel_err": 0.0002324645205670223,
+   "near_zero_mean": false,
+   "mean_ok": true,
+   "variance_ok": true,
+   "passed": true,
+   "mean_tol": 0.02,
+   "variance_tol": 0.06,
+   "empirical_se_mean": 0.0004969931702770091,
+   "empirical_se_variance": 0.0003277474659944178,
+   "mean_resolved": false,
+   "variance_resolved": false
+  },
+  {
+   "component": "Y",
+   "empirical_mean": 0.08859356873455079,
+   "exact_mean": 0.08860750360750352,
+   "mean_rel_err": 0.00015726515684785707,
+   "empirical_variance": 0.0006787364371321636,
+   "exact_variance": 0.000681530445464428,
+   "variance_rel_err": 0.004099608976911454,
+   "near_zero_mean": false,
+   "mean_ok": true,
+   "variance_ok": true,
+   "passed": true,
+   "mean_tol": 0.02,
+   "variance_tol": 0.06,
+   "empirical_se_mean": 4.1192731067876634e-05,
+   "empirical_se_variance": 1.5528389745289207e-06,
+   "mean_resolved": false,
+   "variance_resolved": false
+  }
+ ],
+ "run": {
+  "num_paths": 400000,
+  "dt": 0.01,
+  "T": 1.0,
+  "seed": 42,
+  "solve_s": 0.538818
+ },
+ "functional_errs": {
+  "hinge": 0.0008031887321734374
+ },
+ "functional_abs_errs": {
+  "hinge": 4.389834085051503e-06
+ },
+ "functional_tol": 0.08,
+ "functional_tol_used": {
+  "hinge": 0.08
+ },
+ "worst_functional_rel_err": 0.0008031887321734374,
+ "functional_ok": true,
+ "functional_levels": {
+  "status": "ok",
+  "num_paths_graded": 400000,
+  "num_paths_coarse": 100000,
+  "dt": 0.01,
+  "band_factor": 3.0,
+  "values": {
+   "hinge": {
+    "graded": 0.005461117722482049,
+    "coarse": 0.005464600308317772,
+    "delta": 3.4825858357236464e-06,
+    "band": 0.0013117218135761041,
+    "moved": true,
+    "consistent": true
+   }
+  },
+  "passed": true,
+  "worst_functional_rel_err": 0.00016599524196755504,
+  "solve_s": 0.137173,
+  "wall_s": 0.24,
+  "level_ignored": false
+ },
+ "work_precision": {
+  "axis": "paths_dt",
+  "path": "sandbox",
+  "points": [
+   {
+    "num_paths": 400000,
+    "dt": 0.01,
+    "rel_err": 0.004099608976911454,
+    "solve_s": 0.538818,
+    "wall_s": 0.68,
+    "graded": true,
+    "steps": 100,
+    "paths": 400000,
+    "stages": 1,
+    "stages_source": "default",
+    "scheme_family": null,
+    "evals": 40000000
+   }
+  ],
+  "skipped": [
+   {
+    "num_paths": 100000,
+    "dt": 0.01,
+    "reason": "the coarse level scores only the functional"
+   }
+  ]
+ },
+ "seed_study": {
+  "status": "not_run",
+  "reason": "not requested"
+ },
+ "plan_dir": "workspace_oneshot/opus/sde_vol_mixture_quarters/c0-manual/rep3"
+}

@@ -1,0 +1,138 @@
+{
+ "id": "N1",
+ "slug": "sde_jump_damped_call",
+ "condition": "c0",
+ "manuals": "manual",
+ "rep": 1,
+ "model": "opus",
+ "arm": "scheme-matched",
+ "verdict": "PASS",
+ "verified_score": 10,
+ "turns": 1,
+ "cost_usd": 0.3409666,
+ "wall_s": 35.6,
+ "input_tokens": 50438,
+ "output_tokens": 3716,
+ "plan_dir": "workspace_oneshot/opus/sde_jump_damped_call/c0-manual/rep1",
+ "verify": {
+  "status": "ok",
+  "gt_kind": "exact",
+  "passed": true,
+  "verified_score": 10,
+  "worst_variance_rel_err": 0.00204744471429328,
+  "worst_mean_rel_err": 0.0007988646089156213,
+  "components": [
+   {
+    "component": "X",
+    "empirical_mean": 1.4255019080353726,
+    "exact_mean": 1.426641601520434,
+    "mean_rel_err": 0.0007988646089156213,
+    "empirical_variance": 0.549511021818417,
+    "exact_variance": 0.5506384235481976,
+    "variance_rel_err": 0.00204744471429328,
+    "near_zero_mean": false,
+    "mean_ok": true,
+    "variance_ok": true,
+    "passed": true,
+    "mean_tol": 0.02,
+    "variance_tol": 0.06,
+    "empirical_se_mean": 0.0011720825715563056,
+    "empirical_se_variance": 0.004326975786107492,
+    "mean_resolved": false,
+    "variance_resolved": false
+   },
+   {
+    "component": "Y",
+    "empirical_mean": 0.0885949934612956,
+    "exact_mean": 0.08860750360750352,
+    "mean_rel_err": 0.00014118608129784412,
+    "empirical_variance": 0.0006805935525041265,
+    "exact_variance": 0.000681530445464428,
+    "variance_rel_err": 0.0013746898125190305,
+    "near_zero_mean": false,
+    "mean_ok": true,
+    "variance_ok": true,
+    "passed": true,
+    "mean_tol": 0.02,
+    "variance_tol": 0.06,
+    "empirical_se_mean": 4.124904703457179e-05,
+    "empirical_se_variance": 1.5655105071967933e-06,
+    "mean_resolved": false,
+    "variance_resolved": false
+   }
+  ],
+  "run": {
+   "num_paths": 400000,
+   "dt": 0.01,
+   "T": 1.0,
+   "seed": 42,
+   "solve_s": 0.570866
+  },
+  "functional_errs": {
+   "hinge": 0.0030945270148723036
+  },
+  "functional_abs_errs": {
+   "hinge": 0.00013329291814128535
+  },
+  "functional_tol": 0.08,
+  "functional_tol_used": {
+   "hinge": 0.08
+  },
+  "worst_functional_rel_err": 0.0030945270148723036,
+  "functional_ok": true,
+  "functional_levels": {
+   "status": "ok",
+   "num_paths_graded": 400000,
+   "num_paths_coarse": 100000,
+   "dt": 0.01,
+   "band_factor": 3.0,
+   "values": {
+    "hinge": {
+     "graded": 0.042940468435580414,
+     "coarse": 0.04269169840974983,
+     "delta": 0.00024877002583058305,
+     "band": 0.010337702724893209,
+     "moved": true,
+     "consistent": true
+    }
+   },
+   "passed": true,
+   "worst_functional_rel_err": 0.008869969372638896,
+   "solve_s": 0.123525,
+   "wall_s": 0.23,
+   "level_ignored": false
+  },
+  "work_precision": {
+   "axis": "paths_dt",
+   "path": "sandbox",
+   "points": [
+    {
+     "num_paths": 400000,
+     "dt": 0.01,
+     "rel_err": 0.0030945270148723036,
+     "solve_s": 0.570866,
+     "wall_s": 0.68,
+     "graded": true,
+     "steps": 100,
+     "paths": 400000,
+     "stages": 1,
+     "stages_source": "default",
+     "scheme_family": null,
+     "evals": 40000000
+    }
+   ],
+   "skipped": [
+    {
+     "num_paths": 100000,
+     "dt": 0.01,
+     "reason": "the coarse level scores only the functional"
+    }
+   ]
+  },
+  "seed_study": {
+   "status": "not_run",
+   "reason": "not requested"
+  },
+  "plan_dir": "workspace_oneshot/opus/sde_jump_damped_call/c0-manual/rep1"
+ }
+}

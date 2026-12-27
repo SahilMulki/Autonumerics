@@ -1,0 +1,483 @@
+{
+ "metric": "functional error as a fraction of the entry's own gate",
+ "side": "pipeline",
+ "reference_ladder_frac_gate": {
+  "r5-grid2d-depth3": 2.1316616521011445e-05,
+  "r4-full-depth3": 0.0004351195092431106,
+  "r2-jumpexact": 0.003911591678251534,
+  "r2a-countonly": 0.00898900131361114,
+  "r1-conditional": 0.032629467928335355,
+  "r3-half2d-nojump": 0.042819975765064876,
+  "r0-naive": 0.050770950273458126,
+  "euler-naive": 0.07283453812902786
+ },
+ "k": 16,
+ "seeds": [
+  1000,
+  1001,
+  1002,
+  1003,
+  1004,
+  1005,
+  1006,
+  1007,
+  1008,
+  1009,
+  1010,
+  1011,
+  1012,
+  1013,
+  1014,
+  1015
+ ],
+ "rows": [
+  {
+   "id": "N1",
+   "slug": "sde_jump_damped_call",
+   "plan": "1-exact-transition-conditional-strat",
+   "is_winner": true,
+   "pipeline_verdict": "UNDERCLAIM",
+   "functional_tol": 0.08,
+   "graded_frac_gate": 0.00010137115699862084,
+   "graded_functional_rel_err": 8.109692559889667e-06,
+   "k": 16,
+   "seeds": [
+    1000,
+    1001,
+    1002,
+    1003,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008,
+    1009,
+    1010,
+    1011,
+    1012,
+    1013,
+    1014,
+    1015
+   ],
+   "median_frac_tol": 5.902023936535333e-05,
+   "p10_frac_tol": 1.3500131854620212e-05,
+   "p90_frac_tol": 0.00013731039624724484,
+   "spread_p90_p10": 10.171041122109669,
+   "median_functional_rel_err": 4.721619149228267e-06,
+   "passed_fraction": 1.0,
+   "seed_invariant": false,
+   "graded_over_median": 1.7175660093667593,
+   "rung": {
+    "nearest_rung": "r5-grid2d-depth3",
+    "ratio_to_nearest": 2.768743309107148,
+    "depth_by_error": "3+",
+    "caveat": "error placement only; read the plan's source. On this entry the error cannot even separate R2's count half from R2 whole -- c0-manual/rep3 took only the count and is 1.24x, p=0.455, from the full R2 reference.",
+    "vs_r5_grid2d_depth3": 0.3611746877042479,
+    "vs_r4_full_depth3": 7.372377915134972,
+    "vs_r2_jumpexact": 66.27542890901518,
+    "vs_r2a_countonly": 152.3037081901087,
+    "vs_r1_conditional": 552.8521788322303,
+    "vs_r3_half2d_nojump": 725.5134209130555,
+    "vs_r0_naive": 860.2294877045554,
+    "vs_euler_naive": 1234.0603649226123
+   },
+   "per_seed": [
+    {
+     "seed": 1000,
+     "frac_tol": 4.927355397059409e-05,
+     "functional_rel_err": 3.941884317647527e-06,
+     "passed": true
+    },
+    {
+     "seed": 1001,
+     "frac_tol": 0.00017986990731545243,
+     "functional_rel_err": 1.4389592585236195e-05,
+     "passed": true
+    },
+    {
+     "seed": 1002,
+     "frac_tol": 2.3198616491014732e-05,
+     "functional_rel_err": 1.8558893192811787e-06,
+     "passed": true
+    },
+    {
+     "seed": 1003,
+     "frac_tol": 6.483591262091567e-05,
+     "functional_rel_err": 5.186873009673254e-06,
+     "passed": true
+    },
+    {
+     "seed": 1004,
+     "frac_tol": 0.00011250156844323382,
+     "functional_rel_err": 9.000125475458706e-06,
+     "passed": true
+    },
+    {
+     "seed": 1005,
+     "frac_tol": 8.793666978550572e-05,
+     "functional_rel_err": 7.0349335828404585e-06,
+     "passed": true
+    },
+    {
+     "seed": 1006,
+     "frac_tol": 0.00016211922405125586,
+     "functional_rel_err": 1.2969537924100468e-05,
+     "passed": true
+    },
+    {
+     "seed": 1007,
+     "frac_tol": 5.320456610979099e-05,
+     "functional_rel_err": 4.256365288783279e-06,
+     "passed": true
+    },
+    {
+     "seed": 1008,
+     "frac_tol": 7.868480319511349e-06,
+     "functional_rel_err": 6.294784255609079e-07,
+     "passed": true
+    },
+    {
+     "seed": 1009,
+     "frac_tol": 7.307861807655232e-05,
+     "functional_rel_err": 5.8462894461241855e-06,
+     "passed": true
+    },
+    {
+     "seed": 1010,
+     "frac_tol": 5.206992202779716e-05,
+     "functional_rel_err": 4.165593762223773e-06,
+     "passed": true
+    },
+    {
+     "seed": 1011,
+     "frac_tol": 7.522713258981383e-05,
+     "functional_rel_err": 6.018170607185107e-06,
+     "passed": true
+    },
+    {
+     "seed": 1012,
+     "frac_tol": 3.1493675153375174e-05,
+     "functional_rel_err": 2.5194940122700143e-06,
+     "passed": true
+    },
+    {
+     "seed": 1013,
+     "frac_tol": 8.473686439620457e-05,
+     "functional_rel_err": 6.778949151696366e-06,
+     "passed": true
+    },
+    {
+     "seed": 1014,
+     "frac_tol": 2.9491762019498984e-06,
+     "functional_rel_err": 2.3593409615599187e-07,
+     "passed": true
+    },
+    {
+     "seed": 1015,
+     "frac_tol": 1.9131783389729074e-05,
+     "functional_rel_err": 1.530542671178326e-06,
+     "passed": true
+    }
+   ]
+  },
+  {
+   "id": "N1",
+   "slug": "sde_jump_damped_call",
+   "plan": "2-milstein-conditional-cv",
+   "is_winner": false,
+   "pipeline_verdict": "UNDERCLAIM",
+   "functional_tol": 0.08,
+   "graded_frac_gate": 0.0005252601907882082,
+   "graded_functional_rel_err": 4.2020815263056656e-05,
+   "k": 16,
+   "seeds": [
+    1000,
+    1001,
+    1002,
+    1003,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008,
+    1009,
+    1010,
+    1011,
+    1012,
+    1013,
+    1014,
+    1015
+   ],
+   "median_frac_tol": 0.00040284288691587954,
+   "p10_frac_tol": 5.357955590038532e-05,
+   "p90_frac_tol": 0.001290846847463261,
+   "spread_p90_p10": 24.09215279542804,
+   "median_functional_rel_err": 3.222743095327036e-05,
+   "passed_fraction": 1.0,
+   "seed_invariant": false,
+   "graded_over_median": 1.3038834936606227,
+   "rung": {
+    "nearest_rung": "r4-full-depth3",
+    "ratio_to_nearest": 0.9258212476306196,
+    "depth_by_error": "3+",
+    "caveat": "error placement only; read the plan's source. On this entry the error cannot even separate R2's count half from R2 whole -- c0-manual/rep3 took only the count and is 1.24x, p=0.455, from the full R2 reference.",
+    "vs_r5_grid2d_depth3": 0.05291545963293307,
+    "vs_r4_full_depth3": 1.0801221105685577,
+    "vs_r2_jumpexact": 9.709968340754992,
+    "vs_r2a_countonly": 22.313913452537136,
+    "vs_r1_conditional": 80.99799943879596,
+    "vs_r3_half2d_nojump": 106.29448143639785,
+    "vs_r0_naive": 126.03164142267694,
+    "vs_euler_naive": 180.80135083590778
+   },
+   "per_seed": [
+    {
+     "seed": 1000,
+     "frac_tol": 0.0007509725747411168,
+     "functional_rel_err": 6.0077805979289346e-05,
+     "passed": true
+    },
+    {
+     "seed": 1001,
+     "frac_tol": 0.0003266972486030348,
+     "functional_rel_err": 2.613577988824278e-05,
+     "passed": true
+    },
+    {
+     "seed": 1002,
+     "frac_tol": 0.000279562871326867,
+     "functional_rel_err": 2.2365029706149362e-05,
+     "passed": true
+    },
+    {
+     "seed": 1003,
+     "frac_tol": 0.0005626229592471992,
+     "functional_rel_err": 4.500983673977593e-05,
+     "passed": true
+    },
+    {
+     "seed": 1004,
+     "frac_tol": 7.974092133225374e-05,
+     "functional_rel_err": 6.379273706580299e-06,
+     "passed": true
+    },
+    {
+     "seed": 1005,
+     "frac_tol": 0.0008187850291556332,
+     "functional_rel_err": 6.550280233245067e-05,
+     "passed": true
+    },
+    {
+     "seed": 1006,
+     "frac_tol": 0.0001139631938686125,
+     "functional_rel_err": 9.117055509489e-06,
+     "passed": true
+    },
+    {
+     "seed": 1007,
+     "frac_tol": 2.741819046851689e-05,
+     "functional_rel_err": 2.193455237481351e-06,
+     "passed": true
+    },
+    {
+     "seed": 1008,
+     "frac_tol": 0.0006457714444924143,
+     "functional_rel_err": 5.166171555939314e-05,
+     "passed": true
+    },
+    {
+     "seed": 1009,
+     "frac_tol": 0.00035591263676219603,
+     "functional_rel_err": 2.847301094097568e-05,
+     "passed": true
+    },
+    {
+     "seed": 1010,
+     "frac_tol": 2.2357584950860163e-05,
+     "functional_rel_err": 1.7886067960688132e-06,
+     "passed": true
+    },
+    {
+     "seed": 1011,
+     "frac_tol": 0.000449773137069563,
+     "functional_rel_err": 3.598185096556504e-05,
+     "passed": true
+    },
+    {
+     "seed": 1012,
+     "frac_tol": 0.00020939403831502358,
+     "functional_rel_err": 1.6751523065201886e-05,
+     "passed": true
+    },
+    {
+     "seed": 1013,
+     "frac_tol": 0.0014727466284106831,
+     "functional_rel_err": 0.00011781973027285466,
+     "passed": true
+    },
+    {
+     "seed": 1014,
+     "frac_tol": 0.0014659490465074108,
+     "functional_rel_err": 0.00011727592372059287,
+     "passed": true
+    },
+    {
+     "seed": 1015,
+     "frac_tol": 0.0011157446484191113,
+     "functional_rel_err": 8.92595718735289e-05,
+     "passed": true
+    }
+   ]
+  },
+  {
+   "id": "N1",
+   "slug": "sde_jump_damped_call",
+   "plan": "3-euler-maruyama-pathwise-cv",
+   "is_winner": false,
+   "pipeline_verdict": "UNDERCLAIM",
+   "functional_tol": 0.08,
+   "graded_frac_gate": 0.03494992739504362,
+   "graded_functional_rel_err": 0.00279599419160349,
+   "k": 16,
+   "seeds": [
+    1000,
+    1001,
+    1002,
+    1003,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008,
+    1009,
+    1010,
+    1011,
+    1012,
+    1013,
+    1014,
+    1015
+   ],
+   "median_frac_tol": 0.023997307869070457,
+   "p10_frac_tol": 0.007075933782045202,
+   "p90_frac_tol": 0.04565085576316423,
+   "spread_p90_p10": 6.451566276524633,
+   "median_functional_rel_err": 0.0019197846295256368,
+   "passed_fraction": 1.0,
+   "seed_invariant": false,
+   "graded_over_median": 1.4564103434323035,
+   "rung": {
+    "nearest_rung": "r1-conditional",
+    "ratio_to_nearest": 0.7354489482260681,
+    "depth_by_error": "1 or none",
+    "caveat": "error placement only; read the plan's source. On this entry the error cannot even separate R2's count half from R2 whole -- c0-manual/rep3 took only the count and is 1.24x, p=0.455, from the full R2 reference.",
+    "vs_r5_grid2d_depth3": 0.0008882919966404194,
+    "vs_r4_full_depth3": 0.018132013458223184,
+    "vs_r2_jumpexact": 0.16300127079225785,
+    "vs_r2a_countonly": 0.374583739253387,
+    "vs_r1_conditional": 1.359713685650159,
+    "vs_r3_half2d_nojump": 1.7843658129774838,
+    "vs_r0_naive": 2.1156935832329578,
+    "vs_euler_naive": 3.035112877094956
+   },
+   "per_seed": [
+    {
+     "seed": 1000,
+     "frac_tol": 0.04405721260164236,
+     "functional_rel_err": 0.003524577008131389,
+     "passed": true
+    },
+    {
+     "seed": 1001,
+     "frac_tol": 0.03872926956673816,
+     "functional_rel_err": 0.003098341565339053,
+     "passed": true
+    },
+    {
+     "seed": 1002,
+     "frac_tol": 0.004794578261444185,
+     "functional_rel_err": 0.0003835662609155348,
+     "passed": true
+    },
+    {
+     "seed": 1003,
+     "frac_tol": 0.032164967128790495,
+     "functional_rel_err": 0.0025731973703032396,
+     "passed": true
+    },
+    {
+     "seed": 1004,
+     "frac_tol": 0.0052511953291351715,
+     "functional_rel_err": 0.0004200956263308137,
+     "passed": true
+    },
+    {
+     "seed": 1005,
+     "frac_tol": 0.02357758052847875,
+     "functional_rel_err": 0.0018862064422783002,
+     "passed": true
+    },
+    {
+     "seed": 1006,
+     "frac_tol": 0.027538311615068728,
+     "functional_rel_err": 0.0022030649292054984,
+     "passed": true
+    },
+    {
+     "seed": 1007,
+     "frac_tol": 0.024417035209662163,
+     "functional_rel_err": 0.001953362816772973,
+     "passed": true
+    },
+    {
+     "seed": 1008,
+     "frac_tol": 0.017380098951005743,
+     "functional_rel_err": 0.0013904079160804595,
+     "passed": true
+    },
+    {
+     "seed": 1009,
+     "frac_tol": 0.01128369903021389,
+     "functional_rel_err": 0.0009026959224171112,
+     "passed": true
+    },
+    {
+     "seed": 1010,
+     "frac_tol": 0.03781573326840139,
+     "functional_rel_err": 0.0030252586614721113,
+     "passed": true
+    },
+    {
+     "seed": 1011,
+     "frac_tol": 0.011574141932669028,
+     "functional_rel_err": 0.0009259313546135223,
+     "passed": true
+    },
+    {
+     "seed": 1012,
+     "frac_tol": 0.017291826440611814,
+     "functional_rel_err": 0.001383346115248945,
+     "passed": true
+    },
+    {
+     "seed": 1013,
+     "frac_tol": 0.008900672234955232,
+     "functional_rel_err": 0.0007120537787964186,
+     "passed": true
+    },
+    {
+     "seed": 1014,
+     "frac_tol": 0.0627913342466255,
+     "functional_rel_err": 0.00502330673973004,
+     "passed": true
+    },
+    {
+     "seed": 1015,
+     "frac_tol": 0.0472444989246861,
+     "functional_rel_err": 0.003779559913974888,
+     "passed": true
+    }
+   ]
+  }
+ ],
+ "skipped": []
+}

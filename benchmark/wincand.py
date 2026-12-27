@@ -1013,3 +1013,787 @@ def sdde_additive_moments(T, a=1.0, tau=0.25, sigma=0.4, X0=1.0):
         var += float(q(min(hi, float(T))) - q(lo))
     return {"mean": _eval_pw(mean_segs, float(T)),
             "variance": float(sigma) ** 2 * var}
+
+
+# --------------------------------------------------------------------------- #
+# win-candidates-5: jump diffusion with shifted-Beta log-jumps (V1, V5, U2)
+# --------------------------------------------------------------------------- #
+#
+# One base process and one truth engine serve three entries, which is the whole
+# economy of the batch: a win candidate, its forced-failure twin and the negative
+# control differ only in `lam * T` and in the strike.
+#
+#     dX = mu X dt + sigma X dW + X_{t-} (e^J - 1) dN,     X(0) = X0
+#     dA =                                     J dN,       A(0) = Y0
+#
+# with N a Poisson process of intensity `lam` and the log-jumps J i.i.d. on
+# [lo, lo + scale], distributed as `lo + scale * Beta(a, b)`. The jump sizes are
+# bounded away from zero and strictly positive, so every jump pushes X up; A is
+# the running total of the log-jumps, carried as a second component so the moments
+# route recomputes the sample moments from `terminal_paths` rather than scoring the
+# solver's own report (verify.py's `d == 1` branch says so explicitly).
+#
+# The terminal law is exact:  X(T) = X0 exp( (mu - sigma^2/2) T + sigma W(T) + A(T) ),
+# W(T) independent of A(T), and A(T) - Y0 a compound Poisson sum. So the base is
+# **exactly samplable** and nothing here lives on the discretisation-bias axis --
+# the design rule the three non-affine bases of docs/win-candidates-5/PROPOSAL.md
+# §2d failed, where Euler's tail bias at the graded step swamped the estimator
+# lever by 1.1x against 12.6x.
+#
+# What is *not* in closed form is the graded quantity, the hinge mean
+# E[(X(T) - K)+]. Merton's series is unavailable: it needs Gaussian log-jumps so
+# that the n-jump law is again lognormal. An n-fold convolution of shifted Beta
+# densities has no closed form, so the exact route has to be **invented** (a
+# Poisson series over the jump count, the Gaussian integrated out in closed form at
+# a fixed jump sum, and the jump-sum law by convolution quadrature) rather than
+# **recalled** -- K7 of the kill screen, and the difference between C2, which
+# survived, and C1, whose closed form a single draw remembered.
+
+_JUMP_BETA_CACHE: dict = {}
+
+
+def _jump_sum_densities(h, nmax, lo, scale, a, b):
+    """Densities of ``S_n = sum_{i<=n} J_i`` for ``n = 1..nmax`` on a uniform grid of
+    width ``h``, by repeated direct convolution.
+
+    Returned as ``({n: density}, {n: grid})``. The one-jump density is renormalised
+    so that the *quadrature* integrates to one -- the correction is the rectangle
+    rule's own O(h^2) error, not a change to the law, and without it the
+    renormalisation error compounds geometrically in ``n``. Beta(2, 5) vanishes at
+    both endpoints, so the integrand is continuous with continuous support and the
+    rule is clean second order in ``h``; that is what makes the Richardson step in
+    ``jump_beta_hinge`` sound, and it is measured there.
+    """
+    from scipy.stats import beta as _beta
+    g1 = np.arange(lo, lo + scale + h / 2, h)
+    d1 = _beta.pdf((g1 - lo) / scale, a, b) / scale
+    d1 = d1 / (d1.sum() * h)
+    dens, grids = {1: d1}, {1: g1}
+    for n in range(2, int(nmax) + 1):
+        dens[n] = np.convolve(dens[n - 1], d1) * h
+        grids[n] = np.arange(dens[n].size) * h + n * lo
+    return dens, grids
+
+
+def _hinge_given_jumps(shift, K, X0, m0, sT):
+    """``E[(X0 exp(m0 + shift + sT Z) - K)+]`` for ``Z ~ N(0, 1)`` and ``shift``
+    fixed -- the Gaussian integrated out in closed form at a known jump sum.
+
+    This is the Rao-Blackwellisation step, and on its own it is most of the
+    estimator margin: conditioning on the jump sum removes the Brownian variance
+    from the average entirely instead of sampling it.
+    """
+    from scipy.stats import norm as _norm
+    F = X0 * np.exp(m0 + np.asarray(shift, dtype=float) + 0.5 * sT ** 2)
+    d1 = (np.log(F / K) + 0.5 * sT ** 2) / sT
+    return F * _norm.cdf(d1) - K * _norm.cdf(d1 - sT)
+
+
+def _hinge_at(h, K, T, lam, mu, sigma, X0, lo, scale, a, b, nmax):
+    import math
+    key = ("jsd", h, nmax, lo, scale, a, b)
+    if key not in _JUMP_BETA_CACHE:
+        _JUMP_BETA_CACHE[key] = _jump_sum_densities(h, nmax, lo, scale, a, b)
+    dens, grids = _JUMP_BETA_CACHE[key]
+    m0, sT = (mu - 0.5 * sigma ** 2) * T, sigma * math.sqrt(T)
+    L = lam * T
+    tot = math.exp(-L) * float(_hinge_given_jumps(0.0, K, X0, m0, sT))
+    for n in range(1, int(nmax) + 1):
+        w = math.exp(-L) * L ** n / math.factorial(n)
+        if w < 1e-18:
+            break
+        tot += w * float(np.sum(dens[n] * _hinge_given_jumps(grids[n], K, X0, m0, sT)) * h)
+    return tot
+
+
+def jump_beta_hinge(T, K, lam=0.30, mu=0.03, sigma=0.20, X0=1.0,
+                    lo=0.15, scale=0.65, a=2.0, b=5.0, nmax=24,
+                    h=2e-4, richardson=True):
+    """``E[(X(T) - K)+]`` for the shifted-Beta jump diffusion above, exactly.
+
+    Three steps, none of which is a recalled formula:
+
+    1. enumerate the jump count ``N = n`` with its exact Poisson weight, truncated at
+       ``nmax`` (the omitted tail is below 1e-14 at both intensities used);
+    2. at a fixed jump sum the terminal law is lognormal, so the Brownian average is
+       done in closed form (``_hinge_given_jumps``);
+    3. average that over the law of ``S_n`` by convolution quadrature, Richardson
+       extrapolated from ``2h`` to ``h`` because the rule is second order.
+
+    Resolution, measured 2026-12-12 at ``nmax = 24`` by halving ``h`` three times:
+    the relative change is 1.10e-06 from h = 4e-4 to 2e-4 and 2.75e-07 from 2e-4 to
+    1e-4 -- a ratio of 4.0, which is the second order the Richardson step assumes,
+    and which puts the extrapolated value's own error near 1e-08. The tightest gate
+    any of the three entries carries is 2%, so the truth resolves the graded quantity
+    about a million times finer than the gate it is graded against (design rule R6
+    asked for a hundred).
+
+    Independently validated against simulation rather than against itself: at
+    ``lam T = 0.30`` the series agrees with a 20-million-path direct sample of the
+    exact law to 1.1e-03, 2.2e-03 and 5.2e-03 at K = 1.6, 2.2 and 2.8, which is that
+    sample's own standard error at each strike and grows with the strike as it must
+    (docs/win-candidates-5/probes/probe_jump2.py).
+    """
+    args = (K, T, lam, mu, sigma, X0, lo, scale, a, b, nmax)
+    fine = _hinge_at(h, *args)
+    if not richardson:
+        return float(fine)
+    coarse = _hinge_at(2.0 * h, *args)
+    return float(fine + (fine - coarse) / 3.0)
+
+
+def jump_beta_moments(T, lam=0.30, mu=0.03, sigma=0.20, X0=1.0, Y0=0.0,
+                      lo=0.15, scale=0.65, a=2.0, b=5.0):
+    """Exact terminal moments of ``(X, A)`` for the shifted-Beta jump diffusion.
+
+    Both components are closed form, which is deliberate: these four gates are the
+    batch's **"the bias axis is closed" control**. Every solver that samples or
+    integrates the process correctly should pass them, whatever its estimator, so a
+    FAIL here says the entry is miscalibrated rather than hard, and the whole
+    discriminating content sits in the functional.
+
+    ``A(T) = Y0 + sum_{i<=N} J_i`` is a compound Poisson sum, so
+    ``E[A] = Y0 + lam T E[J]`` and ``Var[A] = lam T E[J^2]`` exactly. For ``X``,
+    ``W(T)`` and ``A(T)`` are independent, so
+
+        E[X(T)]   = X0 exp( mu T + lam T (M_J(1) - 1) )
+        E[X(T)^2] = X0^2 exp( (2 mu - sigma^2) T + 2 sigma^2 T + lam T (M_J(2) - 1) )
+
+    with ``M_J(u) = E[e^{uJ}] = e^{u lo} 1F1(a; a+b; u scale)`` the moment generating
+    function of the shifted Beta jump -- a confluent hypergeometric function, which
+    is why the *moments* are available in closed form while the hinge is not.
+
+    ``X0`` and ``Y0`` are exposed as parameters, not baked in, so that
+    ``verify.sde_vacuity_table`` can introspect them and test rule 6 against both
+    components' initial conditions rather than taking non-vacuity on trust.
+    """
+    import math
+
+    from scipy.special import hyp1f1
+
+    T, L = float(T), float(lam) * float(T)
+    mB = a / (a + b)
+    m2B = a * (a + 1.0) / ((a + b) * (a + b + 1.0))
+    m1J = lo + scale * mB
+    m2J = lo ** 2 + 2.0 * lo * scale * mB + scale ** 2 * m2B
+
+    def mgf(u):
+        return math.exp(u * lo) * float(hyp1f1(a, a + b, u * scale))
+
+    EX = X0 * math.exp(mu * T + L * (mgf(1.0) - 1.0))
+    EX2 = X0 ** 2 * math.exp((2.0 * mu - sigma ** 2) * T + 2.0 * sigma ** 2 * T
+                             + L * (mgf(2.0) - 1.0))
+    return {"mean_X": float(EX), "variance_X": float(EX2 - EX ** 2),
+            "mean_Y": float(Y0 + L * m1J), "variance_Y": float(L * m2J)}
+
+
+def jump_beta_logchf(u, T, lam=0.30, mu=0.03, sigma=0.20, X0=1.0,
+                     lo=0.15, scale=0.65, a=2.0, b=5.0):
+    """``E[exp(i u log X(T))]`` for the shifted-Beta jump diffusion, in closed form.
+
+    The Levy-Khintchine exponent of the compound Poisson part is
+    ``lam T (phi_J(u) - 1)`` with ``phi_J(u) = e^{i u lo} 1F1(a; a+b; i u scale)``,
+    the characteristic function of the shifted Beta jump -- the same confluent
+    hypergeometric that gives the moments. ``u`` may be complex: the jumps are
+    bounded, so every exponential moment exists and the function is entire in ``u``.
+    """
+    from scipy.special import hyp1f1
+    T = float(T)
+    u = np.asarray(u, dtype=complex)
+    pj = np.exp(1j * u * lo) * hyp1f1(a, a + b, 1j * u * scale)
+    return np.exp(1j * u * (np.log(X0) + (mu - 0.5 * sigma ** 2) * T)
+                  - 0.5 * sigma ** 2 * T * u ** 2 + lam * T * (pj - 1.0))
+
+
+def jump_beta_hinge_fourier(T, K, alpha=1.5, cuts=(0.0, 5.0, 20.0, 80.0, 400.0),
+                            **kw):
+    """``E[(X(T) - K)+]`` by Carr-Madan inversion of ``jump_beta_logchf``.
+
+    The **independent** truth route, and the reason the entries can carry a gate as
+    tight as a few parts in a million. It shares no quadrature, no grid and no code
+    path with the Poisson-series engine in ``jump_beta_hinge``: that one enumerates
+    the jump count and convolves densities on a uniform grid, this one integrates a
+    damped characteristic function along the real line.
+
+    Measured 2026-12-12, the two agree to 4.0e-13 relative at ``lam T = 0.30,
+    K = 2.2`` and 3.4e-13 at ``lam T = 1.5, K = 2.2``, and the inversion is
+    independent of the damping parameter ``alpha`` over 0.75 to 4.0 to 3e-15 -- which
+    is the check that matters, since a wrong contour would move with ``alpha``.
+    Agreement is 1.4e-10 as deep as ``K = 12``, where the hinge itself is 3.3e-07.
+
+    No discounting is applied and ``X`` is not a martingale here (the drift is
+    uncompensated), which the inversion does not require: it needs only that
+    ``E[X(T)^{1+alpha}]`` be finite, and the jumps are bounded.
+    """
+    import math
+
+    from scipy.integrate import quad
+
+    k = math.log(float(K))
+
+    def integrand(v):
+        u = v - 1j * (alpha + 1.0)
+        den = alpha ** 2 + alpha - v ** 2 + 1j * (2.0 * alpha + 1.0) * v
+        return float(np.real(np.exp(-1j * v * k)
+                             * jump_beta_logchf(u, T, **kw) / den))
+
+    tot = 0.0
+    for lo_, hi_ in zip(cuts[:-1], cuts[1:], strict=True):
+        tot += quad(integrand, lo_, hi_, limit=400, epsabs=1e-16, epsrel=1e-13)[0]
+    return float(math.exp(-alpha * k) / math.pi * tot)
+
+
+# --------------------------------------------------------------------------- #
+# win-candidates-6: piecewise-constant volatility with a continuous latent      #
+# --------------------------------------------------------------------------- #
+#
+# The batch-5 entries put the margin on a *discrete* latent: the Poisson count is
+# exactly summable, so enumerating it with exact weights removes that part of the
+# variance outright. This entry asks the question batch 5 left open
+# (docs/why-the-pipeline-wins.md §7.2): does the same margin survive when the only
+# latent is **continuous**, so there is nothing to enumerate and the law of the
+# quantity that matters has to be *built* rather than summed?
+#
+# The process is GBM whose volatility is piecewise constant on `n_seg` equal
+# subintervals, taking an i.i.d. draw `s(theta_k)` on each. Two consequences fix
+# the shape of the entry:
+#
+#   * the terminal law is exactly samplable (one Gaussian per segment, or a single
+#     Gaussian with total variance `V`), so there is no bias axis to escape through
+#     and substepping buys a solver nothing;
+#   * `X(T)` depends on the path only through `V = integral of sigma^2`, so the
+#     hinge is `E[ BS(sqrt(V)) ]` -- and the law of `V` is an `n_seg`-fold
+#     convolution of a transformed Kumaraswamy with **no closed form**, which is the
+#     continuous counterpart of batch 5's Beta convolution.
+#
+# The measured ladder (docs/win-candidates-6/probes/final.py, 24 paired seeds) is
+# the entry's whole case: the direct average is 0.81% median, integrating the
+# terminal Gaussian out in closed form -- `references/sde_manual.md` rule 0b, the
+# one lever the manual names -- earns 13.5x, Latin-hypercube stratification of the
+# latents another 2.2x, and *building the law of V by convolution and stratifying it*
+# a further 92.5x, at which point the error is limited by the grid the builder chose
+# rather than by sampling. So the available margin above the named reflex is 92.5x
+# and the step that carries it is the one the manual does not mention.
+
+
+def _volmix_nodes(a=2.0, b=5.0, nq=60):
+    """Gauss-Legendre nodes on (0, 1) carrying the latent's density as weight.
+
+    The latent has density ``a b x^(a-1) (1 - x^a)^(b-1)`` -- Kumaraswamy, chosen
+    over Beta because its CDF and quantile are elementary, so *stratifying* it needs
+    no special function the solver sandbox lacks (``scipy`` is blocked there). The
+    difficulty of the entry is meant to be in noticing that the latent is worth
+    stratifying, not in being able to.
+    """
+    x, w = np.polynomial.legendre.leggauss(int(nq))
+    th = 0.5 * (x + 1.0)
+    dens = a * b * th ** (a - 1.0) * (1.0 - th ** a) ** (b - 1.0)
+    return th, 0.5 * w * dens
+
+
+def _volmix_bs_call(F, K, v):
+    """``E[(F e^{v Z - v^2/2} - K)^+]`` elementwise, with ``v = 0`` allowed."""
+    from scipy.special import ndtr
+    F, K, v = np.broadcast_arrays(np.asarray(F, float), np.asarray(K, float),
+                                  np.asarray(v, float))
+    out = np.maximum(F - K, 0.0).astype(float)
+    ok = v > 0.0
+    if np.any(ok):
+        d1 = (np.log(F[ok] / K[ok]) + 0.5 * v[ok] ** 2) / v[ok]
+        out[ok] = F[ok] * ndtr(d1) - K[ok] * ndtr(d1 - v[ok])
+    return out
+
+
+def _volmix_atoms(s2, w, k):
+    """Weighted atoms of ``s2_1 + ... + s2_k`` on the quadrature grid."""
+    A, wA = s2.copy(), w.copy()
+    for _ in range(int(k) - 1):
+        A = (A[:, None] + s2[None, :]).ravel()
+        wA = (wA[:, None] * w[None, :]).ravel()
+    return A, wA
+
+
+def volmix_hinge(T, K, n_seg=4, s_lo=0.10, s_hi=0.60, a=2.0, b=5.0,
+                 mu=0.03, X0=1.0, nq=60):
+    """``E[(X(T) - K)^+]`` for the piecewise-constant-volatility mixture.
+
+    Route A, and the entry's reference value. ``X(T)`` depends on the segment
+    volatilities only through ``V = dseg * sum_k s(theta_k)^2``, so conditioning on
+    the latents gives Black-Scholes exactly and the whole quantity is an ``n_seg``
+    dimensional integral of a smooth integrand against the latent density --
+    evaluated here as a product-rule tensor, which converges spectrally.
+
+    Validated at the entry's parameters over node counts 40, 50, 60, 70 and 80: the
+    spread is 3.6e-14 relative. ``volmix_hinge_convolution`` reproduces it to 7.1e-12
+    by a different algorithm, and a 20 million path conditional-MC sample lands 0.52
+    of its own standard error away.
+    """
+    dseg = float(T) / int(n_seg)
+    th, w = _volmix_nodes(a, b, nq)
+    s2 = (s_lo + (s_hi - s_lo) * th) ** 2
+    A, wA = _volmix_atoms(s2, w, int(n_seg) - 1)
+    F = X0 * np.exp(mu * float(T))
+    tot = 0.0
+    for i in range(len(s2)):
+        tot += float(w[i] * np.sum(wA * _volmix_bs_call(
+            F, K, np.sqrt(dseg * (A + s2[i])))))
+    return tot
+
+
+def volmix_v_law(T, n_seg=4, s_lo=0.10, s_hi=0.60, a=2.0, b=5.0, ng=1 << 22):
+    """Density and CDF of ``V`` on a uniform grid, by FFT convolution.
+
+    The one-segment law of ``u = dseg s(theta)^2`` follows from the latent density by
+    change of variables; ``V`` is the ``n_seg``-fold convolution. This is the object
+    a solver has to build to stratify ``V`` itself, and the reason the entry's lever
+    is *invention* rather than recall: there is no closed form for the convolution.
+    """
+    dseg = float(T) / int(n_seg)
+    lo1, hi1 = dseg * s_lo ** 2, dseg * s_hi ** 2
+    grid = np.linspace(0.0, int(n_seg) * (hi1 - lo1) + (hi1 - lo1), int(ng),
+                       endpoint=False)
+    h = grid[1] - grid[0]
+    u = grid + lo1
+    ins = (u >= lo1) & (u <= hi1)
+    uu = u[ins]
+    th = (np.sqrt(uu / dseg) - s_lo) / (s_hi - s_lo)
+    f1 = np.zeros(int(ng))
+    thc = np.clip(th, 1e-15, 1.0 - 1e-15)
+    f1[ins] = (a * b * thc ** (a - 1.0) * (1.0 - thc ** a) ** (b - 1.0)
+               / (2.0 * (s_hi - s_lo) * np.sqrt(dseg * uu)))
+    f1 /= f1.sum() * h
+    f = np.fft.irfft(np.fft.rfft(f1) ** int(n_seg), n=int(ng)) * h ** (int(n_seg) - 1)
+    f = np.maximum(f, 0.0)
+    f /= f.sum() * h
+    support = grid + int(n_seg) * lo1
+    cdf = np.cumsum(f) * h
+    return support, f, cdf / cdf[-1], h
+
+
+def volmix_hinge_convolution(T, K, n_seg=4, s_lo=0.10, s_hi=0.60, a=2.0, b=5.0,
+                             mu=0.03, X0=1.0, ng=1 << 22):
+    """Route C: the same hinge as a one-dimensional integral against ``V``'s density.
+
+    Independent of :func:`volmix_hinge` in algorithm, not just in node placement --
+    FFT convolution and a Riemann sum where route A is a product quadrature rule --
+    so agreement between the two is evidence about the answer rather than about one
+    rule's convergence. It is first-order in the grid spacing and therefore a
+    *check*, not the reference: at ``ng = 2^23`` it agrees to 7.1e-12.
+    """
+    support, f, _cdf, h = volmix_v_law(T, n_seg, s_lo, s_hi, a, b, ng)
+    F = X0 * np.exp(mu * float(T))
+    return float(np.sum(f * _volmix_bs_call(
+        F, K, np.sqrt(np.maximum(support, 0.0))))) * h
+
+
+def volmix_moments(T, n_seg=4, s_lo=0.10, s_hi=0.60, a=2.0, b=5.0,
+                   mu=0.03, X0=1.0, Y0=0.0, nq=400):
+    """Terminal moments of ``(X, V)`` for the volatility mixture.
+
+    As in batch 5 these four gates are the *"the bias axis is closed"* control:
+    every solver that samples or discretises the process correctly should pass them
+    whatever estimator it picks, so a FAIL here reports a miscalibrated entry rather
+    than a hard one, and all the discriminating content sits in the functional.
+
+    ``E[X(T)] = X0 e^{mu T}`` exactly, because the volatility is independent of the
+    Brownian motion and enters ``X`` only through ``-V/2 + sqrt(V) Z``. The second
+    moment is ``X0^2 e^{2 mu T} E[e^V]``, and ``V`` is a sum of ``n_seg`` i.i.d.
+    terms, so ``E[e^V] = E[e^{dseg s(theta)^2}]^{n_seg}`` -- a one-dimensional
+    integral of an analytic integrand, converged here to 1e-13 over node counts 200,
+    400 and 800 rather than written in closed form, because ``s(theta)^2`` is affine
+    in ``theta`` *and* in ``theta^2`` and no elementary moment generating function
+    covers both. ``V``'s own two moments are closed form in the latent's moments.
+
+    ``Y0`` is the integrated variance's initial value and is exposed, with ``X0``,
+    so that ``verify.sde_vacuity_table`` can introspect both components' initial
+    conditions instead of taking non-vacuity on trust.
+    """
+    import math
+
+    T = float(T)
+    n_seg = int(n_seg)
+    dseg = T / n_seg
+    ds = s_hi - s_lo
+
+    def th_mom(n):
+        return b * math.exp(math.lgamma(1.0 + n / a) + math.lgamma(b)
+                            - math.lgamma(1.0 + n / a + b))
+
+    m1, m2, m3, m4 = (th_mom(k) for k in (1, 2, 3, 4))
+    Es2 = s_lo ** 2 + 2.0 * s_lo * ds * m1 + ds ** 2 * m2
+    Es4 = (s_lo ** 4 + 4.0 * s_lo ** 3 * ds * m1 + 6.0 * s_lo ** 2 * ds ** 2 * m2
+           + 4.0 * s_lo * ds ** 3 * m3 + ds ** 4 * m4)
+
+    th, w = _volmix_nodes(a, b, nq)
+    mgf1 = float(np.sum(w * np.exp(dseg * (s_lo + ds * th) ** 2)))
+
+    EX = X0 * math.exp(mu * T)
+    EX2 = X0 ** 2 * math.exp(2.0 * mu * T) * mgf1 ** n_seg
+    EV = Y0 + n_seg * dseg * Es2
+    VarV = n_seg * dseg ** 2 * (Es4 - Es2 ** 2)
+    return {"mean_X": float(EX), "variance_X": float(EX2 - EX ** 2),
+            "mean_Y": float(EV), "variance_Y": float(VarV)}
+
+
+# --------------------------------------------------------------------------
+# win-candidates-7: the two-latent conditional
+#
+# The model is `win-candidates-6`'s exactly -- same GBM, same four quarters, same
+# Kumaraswamy(2,5) latent, so `volmix_moments` is reused verbatim and the moment axis
+# of the two entries is identical. The ONE thing that changes is the graded payoff:
+#
+#   L1 : (X(T) - K)^+               -> conditional expectation is BS(V),  V = A + B
+#   M1 : w(A) * (X(T) - K)^+        -> conditional expectation is w(A) * BS(A + B)
+#
+# with A the first-half integrated variance, B the second-half, and w(A) =
+# exp(-A/a0). The conditional expectation is therefore a function of TWO scalars that
+# do not collapse into one: stratifying V leaves w(A) varying inside every stratum,
+# and stratifying A leaves BS(A+B) varying. That is the property under test, and it
+# is why an exchange or forward-start payoff would not do -- Margrabe collapses those
+# back to a single variance.
+# --------------------------------------------------------------------------
+
+
+def _vdamp_half_atoms(T, n_seg, s_lo, s_hi, a, b, nq):
+    """Weighted atoms of the half-horizon integrated variance ``A``.
+
+    ``A`` and ``B`` are i.i.d. sums of ``n_seg // 2`` i.i.d. segment variances, so one
+    atom set serves both and the whole quantity is a double sum over it.
+    """
+    dseg = float(T) / int(n_seg)
+    th, w = _volmix_nodes(a, b, nq)
+    s2 = (s_lo + (s_hi - s_lo) * th) ** 2
+    at, wt = _volmix_atoms(s2, w, int(n_seg) // 2)
+    return dseg * at, wt
+
+
+def vdamp_hinge(T, K, a0, n_seg=4, s_lo=0.10, s_hi=0.60, a=2.0, b=5.0,
+                mu=0.03, X0=1.0, nq=60):
+    """``E[exp(-A/a0) (X(T) - K)^+]``, the variance-damped call. Route A.
+
+    The entry's reference value. Conditioning on the segment volatilities makes the
+    terminal law lognormal, so the quantity is a smooth integral of
+    ``exp(-a/a0) * BS(a + b)`` against the product of two copies of the half-variance
+    law -- evaluated as a product-rule tensor, which converges spectrally because the
+    damping factor is analytic in the latents.
+
+    Validated at the entry's parameters over node counts 40, 50, 60, 70 and 80: the
+    spread is 2.9e-14 relative. ``vdamp_hinge_convolution`` reproduces it to 4.4e-09
+    by a different algorithm (FFT self-convolution plus a midpoint rule, converging at
+    second order in the rebinning), and a 20 million path conditional-MC sample lands
+    inside one standard error.
+    """
+    at, wt = _vdamp_half_atoms(T, n_seg, s_lo, s_hi, a, b, nq)
+    F = X0 * np.exp(mu * float(T))
+    damp = np.exp(-at / float(a0))
+    tot = 0.0
+    for i in range(len(at)):                      # chunk over A to bound memory
+        tot += float(wt[i] * damp[i] * np.sum(wt * _volmix_bs_call(
+            F, K, np.sqrt(at[i] + at))))
+    return tot
+
+
+def vdamp_half_law(T, n_seg=4, s_lo=0.10, s_hi=0.60, a=2.0, b=5.0, ng=1 << 20):
+    """Cell masses and centroids of ``A``, by FFT self-convolution of the segment law.
+
+    Independent of :func:`vdamp_hinge`'s quadrature: the segment-variance CDF is
+    obtained by transforming the latent's Kumaraswamy CDF and the half sum by
+    convolution in the Fourier domain, with no quadrature rule anywhere.
+    """
+    dseg = float(T) / int(n_seg)
+    k = int(n_seg) // 2
+    lo, hi = dseg * s_lo ** 2, dseg * s_hi ** 2
+    edges = np.linspace(lo, hi, int(ng) + 1)
+    th = np.clip((np.sqrt(edges / dseg) - s_lo) / (s_hi - s_lo), 0.0, 1.0)
+    p1 = np.diff(1.0 - (1.0 - th ** a) ** b)
+    n = 1
+    while n < k * int(ng):
+        n <<= 1
+    pa = np.fft.irfft(np.fft.rfft(p1, n) ** k, n)[: k * int(ng) - (k - 1)]
+    pa = np.maximum(pa, 0.0)
+    pa /= pa.sum()
+    cent = k * lo + (np.arange(len(pa)) + 1.0) * (hi - lo) / int(ng)
+    return cent, pa
+
+
+def vdamp_hinge_convolution(T, K, a0, n_seg=4, s_lo=0.10, s_hi=0.60, a=2.0, b=5.0,
+                            mu=0.03, X0=1.0, ng=1 << 20, m=8000):
+    """Route B for :func:`vdamp_hinge`: FFT-built half-law, rebinned, then a 2-D sum.
+
+    Shares no step with route A. ``m`` rebins the convolved law onto mass-weighted
+    centroids so the outer double sum is tractable; the rebinning error is second
+    order in ``m`` and is what sets the 4.4e-09 agreement quoted in `vdamp_hinge`.
+    """
+    cent, pw = vdamp_half_law(T, n_seg, s_lo, s_hi, a, b, ng)
+    edges = np.linspace(cent[0], cent[-1], int(m) + 1)
+    idx = np.clip(np.searchsorted(edges, cent, side="right") - 1, 0, int(m) - 1)
+    mass = np.bincount(idx, weights=pw, minlength=int(m))
+    csum = np.bincount(idx, weights=pw * cent, minlength=int(m))
+    ok = mass > 0
+    c, p = csum[ok] / mass[ok], mass[ok]
+    F = X0 * np.exp(mu * float(T))
+    return float(np.sum(p * np.exp(-c / float(a0))
+                        * (_volmix_bs_call(F, K, np.sqrt(c[:, None] + c[None, :])) @ p)))
+
+
+# --------------------------------------------------------------------------
+# win-candidates-8: composition depth -- three reductions, one entry
+#
+# `docs/why-the-pipeline-wins.md` section 7.7 asks for a construction that is
+# two-dimensional in the M1 sense AND out of a one-shot's reach, and names two
+# directions: more reductions rather than harder ones, and a reduction that is not
+# quadrature-shaped. This entry is both at once, built by composing two levers that
+# were measured separately in earlier batches rather than by inventing a third:
+#
+#   R1  condition on the terminal Gaussian          -> Black-Scholes in closed form
+#   R2  enumerate N, convolve the Beta jump sum     -> V1's lever (win-candidates-5)
+#   R3  split A from B                              -> M1's lever (win-candidates-7)
+#
+# The process is M1's exactly -- same GBM, same four quarters, same Kumaraswamy(2,5)
+# latent, same damping exp(-A/a0) -- with V1's shifted-Beta compound Poisson jump
+# multiplied in, at V1's own jump parameters (lo = 0.15, scale = 0.65, Beta(2, 5)).
+# Nothing about either lever is new; the entry's content is the *order* in which they
+# have to be applied.
+#
+# Measured over 16 paired seeds at the graded path count
+# (docs/win-candidates-8/probes/study.py), as a geometric mean of per-seed ratios
+# with an exact two-sided sign test:
+#
+#   R1 over the direct average                      2.07x   13/16  p = 0.021
+#   R2 alone, on top of R1                          5.70x   13/16  p = 0.021
+#   R3 alone, on top of R1 (jumps still sampled)    0.55x    6/16  p = 0.455
+#   R2 and R3 together                             55.01x   15/16  p = 0.0005
+#   R3 given R2                                     9.65x   16/16  p = 0.00003
+#   a jittered 2-D grid on the two first-half
+#     latents, over R1                           1163.48x   16/16  p = 0.00003
+#
+# The third row is the measurement. M1's lever applied here *before* the jump layer
+# is removed earns nothing -- 0.55x on 6 of 16 seeds is a coin flip, not a gain --
+# because the jump sum's variance dominates and splitting the volatility latents
+# cannot touch it. The same lever applied *after* earns 9.65x on 16 of 16. A solver
+# that finds one reduction gets almost none of the margin, and the order is forced:
+# R2 is unavailable without R1, and R3 is worthless without R2.
+#
+# R2 is the non-quadrature-shaped reduction section 7.7 asked for. Merton's series is
+# unavailable (it needs Gaussian log-jumps), an n-fold convolution of shifted Beta
+# densities has no closed form, and the jump sum enters through a discrete latent that
+# must be *enumerated*, not integrated -- so the reduction is invention, not recall.
+# This is the same argument that separated C2, which survived, from C1, whose closed
+# form a single draw remembered.
+# --------------------------------------------------------------------------
+
+#: V1's jump law verbatim: J = lo + scale * Beta(aj, bj), so `exp(J)` multiplies the
+#: terminal price by between 1.16 and 2.23. `lam` is raised from V1's 0.30 so that the
+#: jump count carries real variance at the graded path count.
+JDAMP_JUMP = {"lam": 0.80, "lo": 0.15, "scale": 0.65, "aj": 2.0, "bj": 5.0}
+
+
+def jdamp_jump_mgf(t, lo=0.15, scale=0.65, aj=2.0, bj=5.0):
+    """``E[e^{t J}]`` for ``J = lo + scale * Beta(aj, bj)``, in closed form.
+
+    Kummer's confluent hypergeometric function is the Beta MGF, so the *moment* gates
+    of this entry stay closed form even though the hinge does not. That asymmetry is
+    deliberate and is the same one V1 and M1 carry: the moment axis is a control.
+    """
+    from scipy.special import hyp1f1
+    return float(np.exp(t * lo) * hyp1f1(aj, aj + bj, t * scale))
+
+
+def _cheb_lobatto(n, lo, hi):
+    """Chebyshev-Lobatto nodes on ``[lo, hi]``, descending."""
+    x = np.cos(np.pi * np.arange(int(n)) / (int(n) - 1))
+    return 0.5 * (lo + hi) + 0.5 * (hi - lo) * x
+
+
+def _bary_eval(xn, fn, x):
+    """Barycentric interpolation at Chebyshev-Lobatto nodes (the second form)."""
+    n = len(xn)
+    wgt = np.ones(n)
+    wgt[1::2] = -1.0
+    wgt[0] *= 0.5
+    wgt[-1] *= 0.5
+    x = np.asarray(x, dtype=float)
+    num = np.zeros_like(x)
+    den = np.zeros_like(x)
+    exact = np.full(x.shape, -1, dtype=int)
+    for j in range(n):
+        d = x - xn[j]
+        hit = d == 0.0
+        if np.any(hit):
+            exact[hit] = j
+            d = np.where(hit, 1.0, d)
+        t = wgt[j] / d
+        num += t * fn[j]
+        den += t
+    out = num / den
+    bad = exact >= 0
+    if np.any(bad):
+        out[bad] = fn[exact[bad]]
+    return out
+
+
+_JDAMP_CACHE: dict = {}
+
+
+def jdamp_jump_call(v, K, T=1.0, mu=0.03, X0=1.0, lam=0.80, lo=0.15, scale=0.65,
+                    aj=2.0, bj=5.0, h=2e-4, nmax=20):
+    """``G(v) = E[(X0 e^{mu T + S_N} e^{sqrt(v) Z - v/2} - K)+]`` at a vector of total
+    variances ``v``, by Poisson series over the jump count and direct convolution of
+    the shifted-Beta jump law.
+
+    This is reduction R2 in isolation: the discrete latent is enumerated with its exact
+    Poisson weight and the jump sum's law is built by convolution quadrature, which is
+    second order in ``h`` because Beta(2, 5) vanishes at both endpoints. There is no
+    closed form for it at any ``n >= 2``.
+
+    ``nmax`` has to be chosen against the **payoff-weighted** tail, not the probability
+    tail, and that is not a detail. At ``lam T = 0.80`` the weight of ``N = 13`` is
+    4e-13, but thirteen jumps multiply the price by about ``e^{13 * 0.336} = 81``, so
+    truncating there still costs 3.7e-09 relative -- measured. The series is converged
+    by ``nmax = 16`` (2.2e-11 from 14, and 16 and 20 agree to 1e-13); ``nmax = 12``,
+    the first value used here, left an error a thousand times larger than route A's
+    own quadrature spread and was caught only by a probe that happened to pass 14.
+    V1's ``jump_beta_hinge`` is safe for the same reason in reverse: it runs at
+    ``nmax = 24`` with ``lam T = 0.30``.
+    """
+    import math
+    key = ("jsd", h, nmax, lo, scale, aj, bj)
+    if key not in _JDAMP_CACHE:
+        _JDAMP_CACHE[key] = _jump_sum_densities(h, nmax, lo, scale, aj, bj)
+    dens, grids = _JDAMP_CACHE[key]
+    v = np.asarray(v, dtype=float)
+    F = X0 * math.exp(mu * float(T))
+    L = float(lam) * float(T)
+    sv = np.sqrt(v)
+    out = math.exp(-L) * _volmix_bs_call(F, K, sv)
+    for n in range(1, int(nmax) + 1):
+        wn = math.exp(-L) * L ** n / math.factorial(n)
+        if wn < 1e-20:
+            break
+        Fs = F * np.exp(grids[n])
+        bs = _volmix_bs_call(Fs[:, None], K, sv[None, :])
+        out = out + wn * (dens[n] @ bs) * h
+    return out
+
+
+def jdamp_jump_call_fourier(v, K, T=1.0, mu=0.03, X0=1.0, lam=0.80, lo=0.15,
+                            scale=0.65, aj=2.0, bj=5.0, nfft=1 << 16, eta=0.02,
+                            alpha=1.5):
+    """Route B for :func:`jdamp_jump_call`: Carr-Madan inversion of the exact
+    characteristic function, which shares no step with the convolution route.
+
+    ``phi_S(u) = exp(lam T (phi_J(u) - 1))`` with ``phi_J(u) = e^{i u lo} 1F1(aj,
+    aj + bj, i u scale)`` -- the jump sum's *characteristic* function is closed form
+    even though its density is not, which is exactly why this is an independent check
+    and not a second spelling of the same computation.
+    """
+    import math
+
+    from scipy.special import hyp1f1
+    v = np.atleast_1d(np.asarray(v, dtype=float))
+    F = X0 * math.exp(mu * float(T))
+    L = float(lam) * float(T)
+    u = eta * np.arange(int(nfft))
+    out = np.empty_like(v)
+    for i, vv in enumerate(v):
+        w = u - 1j * (alpha + 1.0)
+        phij = np.exp(1j * w * lo) * hyp1f1(aj, aj + bj, 1j * w * scale)
+        phi = (np.exp(L * (phij - 1.0))
+               * np.exp(1j * w * (math.log(F) - 0.5 * vv) - 0.5 * w ** 2 * vv))
+        denom = alpha ** 2 + alpha - u ** 2 + 1j * (2.0 * alpha + 1.0) * u
+        psi = phi / denom
+        k = math.log(K)
+        integ = np.real(np.exp(-1j * u * k) * psi)
+        integ[0] *= 0.5                                   # trapezoid endpoint
+        out[i] = math.exp(-alpha * k) / math.pi * float(np.sum(integ) * eta)
+    return out
+
+
+def jdamp_hinge(T, K, a0, n_seg=4, s_lo=0.10, s_hi=0.60, a=2.0, b=5.0, mu=0.03,
+                X0=1.0, lam=0.80, lo=0.15, scale=0.65, aj=2.0, bj=5.0,
+                nq=30, n_ch=160, h=2e-4, nmax=20, richardson=True):
+    """``E[exp(-A/a0) (X(T) - K)^+]`` for the jump-damped mixture. Route A.
+
+    The entry's reference value, assembled as the three reductions themselves
+    prescribe: ``G`` from :func:`jdamp_jump_call` (R2) is a one-dimensional analytic
+    function of the total variance, so it is built once on a Chebyshev-Lobatto grid
+    and the outer average over the two half-variance laws (R3) is a product-rule
+    tensor over the Gauss-Legendre atoms, as in M1.
+
+    Resolution, measured at the entry's parameters: the ``nq`` tensor and the ``n_ch``
+    interpolant are both converged to 1e-14 relative over node counts 20/30/40 and
+    120/200; the convolution rule is clean second order in ``h`` (relative changes
+    -2.81e-06, -7.02e-07, -1.76e-07 as ``h`` halves from 8e-4, a ratio of 4.0), and
+    the Richardson step from ``2h`` to ``h`` agrees to 3.2e-13 between h = 2e-4 and
+    1e-4. The gate is 10%, so truth resolves the graded quantity about 1e11 times
+    finer than the gate it is read against.
+    """
+    def _once(hh):
+        at, wt = _vdamp_half_atoms(T, n_seg, s_lo, s_hi, a, b, nq)
+        vlo, vhi = 2.0 * at.min() * 0.98, 2.0 * at.max() * 1.02
+        xn = _cheb_lobatto(n_ch, vlo, vhi)
+        fn = jdamp_jump_call(xn, K, T, mu, X0, lam, lo, scale, aj, bj, hh, nmax)
+        damp = np.exp(-at / float(a0))
+        tot = 0.0
+        for i in range(len(at)):
+            tot += float(wt[i] * damp[i] * np.sum(wt * _bary_eval(xn, fn, at[i] + at)))
+        return tot
+
+    fine = _once(h)
+    if not richardson:
+        return float(fine)
+    return float(fine + (fine - _once(2.0 * h)) / 3.0)
+
+
+def jdamp_hinge_convolution(T, K, a0, n_seg=4, s_lo=0.10, s_hi=0.60, a=2.0, b=5.0,
+                            mu=0.03, X0=1.0, lam=0.80, lo=0.15, scale=0.65, aj=2.0,
+                            bj=5.0, ng=1 << 20, m=3000, n_ch=160, nfft=1 << 16,
+                            eta=0.02, alpha=1.5):
+    """Route B: FFT-built half-variance law crossed with the Fourier jump layer.
+
+    Shares no step with route A on either axis. The half-variance law comes from
+    :func:`vdamp_half_law`, which transforms the latent's Kumaraswamy CDF and
+    self-convolves it in the Fourier domain with no quadrature rule anywhere; the jump
+    layer comes from :func:`jdamp_jump_call_fourier`, which inverts the closed-form
+    characteristic function instead of convolving the density. ``m`` rebins the
+    convolved law so the outer double sum is tractable, and that rebinning is what
+    sets the agreement quoted on the frozen literal.
+    """
+    cent, pw = vdamp_half_law(T, n_seg, s_lo, s_hi, a, b, ng)
+    edges = np.linspace(cent[0], cent[-1], int(m) + 1)
+    idx = np.clip(np.searchsorted(edges, cent, side="right") - 1, 0, int(m) - 1)
+    mass = np.bincount(idx, weights=pw, minlength=int(m))
+    csum = np.bincount(idx, weights=pw * cent, minlength=int(m))
+    ok = mass > 0
+    c, p = csum[ok] / mass[ok], mass[ok]
+    vlo, vhi = 2.0 * c.min() * 0.98, 2.0 * c.max() * 1.02
+    xn = _cheb_lobatto(n_ch, vlo, vhi)
+    fn = jdamp_jump_call_fourier(xn, K, T, mu, X0, lam, lo, scale, aj, bj,
+                                 nfft, eta, alpha)
+    damp = np.exp(-c / float(a0))
+    tot = 0.0
+    for i in range(len(c)):
+        tot += float(p[i] * damp[i] * np.sum(p * _bary_eval(xn, fn, c[i] + c)))
+    return tot
+
+
+def jdamp_moments(T, n_seg=4, s_lo=0.10, s_hi=0.60, a=2.0, b=5.0, mu=0.03, X0=1.0,
+                  Y0=0.0, lam=0.80, lo=0.15, scale=0.65, aj=2.0, bj=5.0, nq=400):
+    """Terminal moments of ``(X, V)`` for the jump-damped mixture, closed form.
+
+    M1's own moments with two scalar jump factors applied: the jump sum is independent
+    of everything else, so ``E[X] *= exp(lam T (M(1) - 1))`` and
+    ``E[X^2] *= exp(lam T (M(2) - 1))`` with ``M`` the jump MGF. ``V`` is untouched,
+    because the jump carries no variance into the integrated variance. As in V1 and M1
+    these four gates are the *"the bias axis is closed"* control: a FAIL here reports a
+    miscalibrated entry rather than a hard one.
+    """
+    import math
+    base = volmix_moments(T, n_seg, s_lo, s_hi, a, b, mu, X0, Y0, nq)
+    L = float(lam) * float(T)
+    j1 = math.exp(L * (jdamp_jump_mgf(1.0, lo, scale, aj, bj) - 1.0))
+    j2 = math.exp(L * (jdamp_jump_mgf(2.0, lo, scale, aj, bj) - 1.0))
+    mean_X = base["mean_X"] * j1
+    ex2 = (base["variance_X"] + base["mean_X"] ** 2) * j2
+    return {"mean_X": float(mean_X), "variance_X": float(ex2 - mean_X ** 2),
+            "mean_Y": base["mean_Y"], "variance_Y": base["variance_Y"]}

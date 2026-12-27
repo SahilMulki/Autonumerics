@@ -403,9 +403,33 @@ def test_no_problem_outside_the_anchored_suite_is_changed_by_any_of_this():
     for prob in P.PROBLEMS:
         # ~~`== "benchop"`~~ -- `sciml` joined in step 6 and its weak entry carries a
         # `functional_truth` too, so it opts into the second call on the same terms.
+        # `win-candidates-5` joined on 2026-12-12 for a reason peculiar to it: its
+        # entries are graded on the *variance of the estimator* a solver chooses for
+        # a terminal functional, so the second call is not an extra check on them,
+        # it is half of what makes U2 measurable at all -- the two-count band is the
+        # only thing standing between a deep-strike gate and a solver reporting a
+        # deterministic constant.
+        # `win-candidates-7` joined on 2026-12-26 with batch 6's hazard in two
+        # dimensions: its entry reduces to a deterministic *two*-dimensional
+        # quadrature over the two half-variances, so the two-count band is again the
+        # only thing between a correct deterministic answer and a silent pass.
+        # `win-candidates-8` joined on 2026-12-26 with that same hazard once the
+        # jump layer is removed as well: its entry reduces to a deterministic
+        # four-latent quadrature, and the reference solver that takes it is correct
+        # to 4.5e-07 and fails as a `constant` -- measured through the real harness
+        # before the column ran (docs/win-candidates-8/solvers/grade.json), which is
+        # the point of keeping the hazard in the reference list.
+        # `win-candidates-6` joined on 2026-12-25 for the sharpest version of
+        # batch 4's reason. Its entry reduces to a deterministic one-dimensional
+        # quadrature over the integrated variance, so without the two-count band a
+        # solver returning that number -- correct to 7.9e-16, measured -- would pass
+        # every other check in the module. With it, that solver fails as a
+        # `constant`. The gate is what makes the entry's own hazard visible rather
+        # than silent, and the hazard is recorded in the entry's `challenge`.
         if prob["type"] != "sde" or prob.get("suite") in (
                 "benchop", "sciml", "notable", "notable-hardened",
-                "win-candidates", "win-candidates-2"):
+                "win-candidates", "win-candidates-2", "win-candidates-5",
+                "win-candidates-6", "win-candidates-7", "win-candidates-8"):
             continue
         md = S.contract_footer(prob)
         assert "called **once**" in md, prob["slug"]
@@ -434,6 +458,8 @@ def test_the_sde_problems_that_carry_a_functional_are_exactly_the_anchored_suite
     # gate and visible only here.
     assert sde and all(p.get("suite") in ("benchop", "sciml", "notable",
                                           "win-candidates", "win-candidates-2",
+                                          "win-candidates-5", "win-candidates-6",
+                                          "win-candidates-7", "win-candidates-8",
                                           "notable-hardened") for p in sde)
     # +4 again for the `notable-hardened` restatements, which carry their
     # originals' functionals unchanged (§19); +5 for the `win-candidates` entries
@@ -442,7 +468,31 @@ def test_the_sde_problems_that_carry_a_functional_are_exactly_the_anchored_suite
     # lognormal and so samplable in one draw: the time-average functional is the gate
     # that cannot be answered without building a path at all
     # (docs/sde-win-candidates-2.md SS19).
-    assert len(sde) == len(P.benchop_problems()) + 1 + 4 + 4 + 5 + 1
+    # ...and +3 for `win-candidates-5` (2026-12-12), all three of them. Batches 2
+    # and 3 carry no functional at all -- their discriminators are in the terminal
+    # moments -- and batch 4 inverts that: its moment gates are a *control* that
+    # every correct solver passes and the whole discriminating content is the
+    # functional, because an estimator's variance is not visible in a moment the
+    # harness recomputes from the sample it was handed.
+    # ...and +1 for `win-candidates-6` (2026-12-25), on batch 4's terms exactly: its
+    # moment gates are the bias-axis control and the functional is the whole entry.
+    # ...and +1 for `win-candidates-7` (2026-12-26), which shares batch 6's moment
+    # engine verbatim -- so its moment axis is not merely a control, it is the *same*
+    # control, and the only difference between the two entries is the functional.
+    # ...and +1 for `win-candidates-8` (2026-12-26), which is batch 7's entry with a
+    # jump layer multiplied in: the moment engine is batch 7's with two closed-form
+    # jump factors applied and V untouched, so the moment axis is a control for the
+    # third batch running and all three reductions live in the functional.
+    assert len(sde) == len(P.benchop_problems()) + 1 + 4 + 4 + 5 + 1 + 3 + 1 + 1 + 1
+    assert [p["slug"] for p in sde if p.get("suite") == "win-candidates-5"] == \
+        ["sde_jump_series_moderate", "sde_jump_series_common",
+         "sde_jump_series_subfloor"]
+    assert [p["slug"] for p in sde if p.get("suite") == "win-candidates-6"] == \
+        ["sde_vol_mixture_quarters"]
+    assert [p["slug"] for p in sde if p.get("suite") == "win-candidates-7"] == \
+        ["sde_variance_damped_call"]
+    assert [p["slug"] for p in sde if p.get("suite") == "win-candidates-8"] == \
+        ["sde_jump_damped_call"]
     assert [p["slug"] for p in sde if p.get("suite") == "sciml"] == \
         ["sde_sciml_weak_noncommutative"]
     assert [p["slug"] for p in sde if p.get("suite") == "notable"] == \

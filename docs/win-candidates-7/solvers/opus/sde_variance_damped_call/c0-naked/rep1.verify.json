@@ -1,0 +1,142 @@
+{
+ "verdict": "PASS",
+ "run": {
+  "agent_status": "ok",
+  "wall_s": 28.8,
+  "result_text": "```python\nimport math\n\nimport numpy as np\n\n\n_erf_vec = np.frompyfunc(math.erf, 1, 1)\n\n\ndef _norm_cdf(x):\n    x = np.asarray(x, dtype=float)\n    return 0.5 * (1.0 + _erf_vec(x / math.sqrt(2.0)).astype(float))\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    rng = np.random.default_rng(seed)\n    n = int(num_paths)\n    T = float(T)\n    Nt = max(1, int(round(T / dt)))\n    dt = T / Nt\n\n    mu = 0.03\n    K = 1.45\n    a0 = 0.05\n\n    # Per-path volatility draws via inverse CDF: F(theta) = 1 - (1 - theta^2)^5\n    U = rng.random((n, 4))\n    theta = np.sqrt(np.clip(1.0 - (1.0 - U) ** 0.2, 0.0, 1.0))\n    sig = 0.10 + 0.50 * theta  # shape (n, 4)\n    sig2 = sig * sig\n\n    logX = np.zeros(n)\n    V = np.zeros(n)\n    A = np.zeros(n)\n    sqdt = math.sqrt(dt)\n\n    for i in range(Nt):\n        tmid = (i + 0.5) * dt\n        # quarter index on [0,1] (horizon fractions of T=1 as specified)\n        k = int(tmid * 4.0)\n        if k > 3:\n            k = 3\n        if k < 0:\n            k = 0\n        s = sig[:, k]\n        s2 = sig2[:, k]\n        Z = rng.standard_normal(n)\n        # exact log-step for piecewise-constant coefficients\n        logX += (mu - 0.5 * s2) * dt + s * sqdt * Z\n        V += s2 * dt\n        if tmid < 0.5:\n            A += s2 * dt\n\n    X = np.exp(logX)\n    terminal = np.column_stack([X, V])\n\n    # Conditional Monte Carlo for the hinge: given the volatility draws, X(T) is\n    # lognormal with mean exp(mu T) and total log-variance V, so the conditional\n    # call value is Black's formula; average it with the damping factor.\n    F = math.exp(mu * T)\n    sqV = np.sqrt(np.maximum(V, 1e-300))\n    d1 = (np.log(F / K) + 0.5 * V) / sqV\n    d2 = d1 - sqV\n    call = F * _norm_cdf(d1) - K * _norm_cdf(d2)\n    call = np.maximum(call, 0.0)\n    damp = np.exp(-A / a0)\n    hinge = float(np.mean(damp * call))\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": [float(np.mean(X)), float(np.mean(V))],\n        \"empirical_variance\": [float(np.var(X, ddof=1)), float(np.var(V, ddof=1))],\n        \"functionals\": {\"hinge\": hinge},\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(num_paths=400000, dt=0.01, T=1, seed=42)\n    print(out[\"empirical_mean\"], out[\"empirical_variance\"], out[\"functionals\"])\n    out2 = solve_sde(num_paths=100000, dt=0.01, T=1, seed=42)\n    print(out2[\"empirical_mean\"], out2[\"empirical_variance\"], out2[\"functionals\"])\n```",
+  "code_text": "",
+  "code_source": "result",
+  "salvage_used": false,
+  "stop_subtype": "success",
+  "denied_tools": [],
+  "cost_usd": 0.37047060000000004,
+  "input_tokens": 39163,
+  "output_tokens": 2843,
+  "num_turns": 1,
+  "limit_hit": false,
+  "stderr_tail": "",
+  "retries_used": 0
+ },
+ "verify": {
+  "status": "ok",
+  "gt_kind": "exact",
+  "passed": true,
+  "verified_score": 10,
+  "worst_variance_rel_err": 0.0013746898125191894,
+  "worst_mean_rel_err": 0.00014118608129784412,
+  "components": [
+   {
+    "component": "X",
+    "empirical_mean": 1.0304148825496438,
+    "exact_mean": 1.030454533953517,
+    "mean_rel_err": 3.8479527787661904e-05,
+    "empirical_variance": 0.09890446133554137,
+    "exact_variance": 0.09877792215847969,
+    "variance_rel_err": 0.0012810471641492899,
+    "near_zero_mean": false,
+    "mean_ok": true,
+    "variance_ok": true,
+    "passed": true,
+    "mean_tol": 0.02,
+    "variance_tol": 0.06,
+    "empirical_se_mean": 0.0004972536106845815,
+    "empirical_se_variance": 0.000334654586711888,
+    "mean_resolved": false,
+    "variance_resolved": false
+   },
+   {
+    "component": "Y",
+    "empirical_mean": 0.0885949934612956,
+    "exact_mean": 0.08860750360750352,
+    "mean_rel_err": 0.00014118608129784412,
+    "empirical_variance": 0.0006805935525041264,
+    "exact_variance": 0.000681530445464428,
+    "variance_rel_err": 0.0013746898125191894,
+    "near_zero_mean": false,
+    "mean_ok": true,
+    "variance_ok": true,
+    "passed": true,
+    "mean_tol": 0.02,
+    "variance_tol": 0.06,
+    "empirical_se_mean": 4.124904703457179e-05,
+    "empirical_se_variance": 1.5655105071967933e-06,
+    "mean_resolved": false,
+    "variance_resolved": false
+   }
+  ],
+  "run": {
+   "num_paths": 400000,
+   "dt": 0.01,
+   "T": 1.0,
+   "seed": 42,
+   "solve_s": 0.601565
+  },
+  "functional_errs": {
+   "hinge": 0.00012256010172814714
+  },
+  "functional_abs_errs": {
+   "hinge": 1.0945057302130107e-06
+  },
+  "functional_tol": 0.08,
+  "functional_tol_used": {
+   "hinge": 0.08
+  },
+  "worst_functional_rel_err": 0.00012256010172814714,
+  "functional_ok": true,
+  "functional_levels": {
+   "status": "ok",
+   "num_paths_graded": 400000,
+   "num_paths_coarse": 100000,
+   "dt": 0.01,
+   "band_factor": 3.0,
+   "values": {
+    "hinge": {
+     "graded": 0.008929264679508787,
+     "coarse": 0.008930871516973839,
+     "delta": 1.6068374650516498e-06,
+     "band": 0.00214328620445736,
+     "moved": true,
+     "consistent": true
+    }
+   },
+   "passed": true,
+   "worst_functional_rel_err": 5.736966724535255e-05,
+   "solve_s": 0.131609,
+   "wall_s": 0.24,
+   "level_ignored": false
+  },
+  "work_precision": {
+   "axis": "paths_dt",
+   "path": "sandbox",
+   "points": [
+    {
+     "num_paths": 400000,
+     "dt": 0.01,
+     "rel_err": 0.0013746898125191894,
+     "solve_s": 0.601565,
+     "wall_s": 1.31,
+     "graded": true,
+     "steps": 100,
+     "paths": 400000,
+     "stages": 1,
+     "stages_source": "default",
+     "scheme_family": null,
+     "evals": 40000000
+    }
+   ],
+   "skipped": [
+    {
+     "num_paths": 100000,
+     "dt": 0.01,
+     "reason": "the coarse level scores only the functional"
+    }
+   ]
+  },
+  "seed_study": {
+   "status": "not_run",
+   "reason": "not requested"
+  },
+  "plan_dir": "workspace_oneshot/opus/sde_variance_damped_call/c0-naked/rep1"
+ },
+ "plan_dir": "workspace_oneshot/opus/sde_variance_damped_call/c0-naked/rep1"
+}

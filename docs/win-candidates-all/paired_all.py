@@ -1,0 +1,209 @@
+"""Paired, seed-resolved head-to-head for EVERY authored win-candidate entry.
+
+Generalises `docs/win-candidates-4/paired_analysis.py` to all six batches. Both
+sides are re-graded at the same 16 seeds (verify.SEED_STUDY_BASE..+16), so each
+comparison is paired seed by seed and the shared Monte-Carlo noise cancels. The
+reported ratio is the GEOMETRIC MEAN of the 16 per-seed ratios (baseline/pipeline,
+>1 favours the pipeline), with a two-sided sign test -- the same reduction the
+recorded D04 = 2.409x headline came from. Baselines reduce the three draws per seed
+as median3 (what drawing 3 times gets) and best3 (an oracle a one-shot cannot run).
+"""
+import json, math, os, statistics as st, sys
+ROOT="/Users/sahilmulki/Autonumerics"; sys.path.insert(0,os.path.join(ROOT,"benchmark")); os.chdir(ROOT)
+import problems as P
+
+PROB={p["slug"]:p for p in P.PROBLEMS if (p.get("suite") or "").startswith("win-candidates")}
+BYID={p["id"]:p for p in PROB.values()}
+SN={"win-candidates":1,"win-candidates-2":2,"win-candidates-3":3,
+    "win-candidates-4":4,"win-candidates-5":5,"win-candidates-6":6,
+    "win-candidates-7":7,"win-candidates-8":8}
+WINNER={"W08":"1-exact-endpoint-bridge","W10":"2-exact-chi2-bessel-bridge-cv",
+        "W15":"2-heun-tau-leap-cv"}
+
+def ps(study):
+    if not study or study.get("status") not in ("ok","partial"): return None
+    # Either spelling: the moment studies key it `frac_tol`, the wc5 baseline
+    # functional study keys it `frac_gate`. Same quantity -- the graded value over
+    # its own gate -- so a reader that knows only one name silently drops a side.
+    out = {}
+    for r in study.get("per_seed") or []:
+        v = r.get("frac_tol", r.get("frac_gate"))
+        if v is not None:
+            out[r["seed"]] = v
+    return out
+
+# ---------- pipeline per-seed (shipped plan / best rep) ----------
+pipe={}
+for fp in ["benchmark/results/pipeline/wc_unrun9.json","benchmark/results/pipeline_wc2_c2.json",
+           "benchmark/results/pipeline/wc2_c2_rep2.json","benchmark/results/pipeline/wc2_c2_rep3.json",
+           "docs/win-candidates-3/pipeline_wc3.json","docs/win-candidates-4/pipeline_wc4.json"]:
+    if not os.path.exists(fp): continue
+    for r in json.load(open(fp))["results"]:
+        if r["slug"] not in PROB: continue
+        d=ps((r.get("verify") or {}).get("seed_study"))
+        if d: pipe.setdefault(r["id"],[]).append((os.path.basename(fp), d))
+for i,plan in WINNER.items():
+    fp=f"docs/win-candidates-unrun/{i.lower()}_functional_study.json"
+    if os.path.exists(fp):
+        d=ps(json.load(open(fp))["studies"].get(f"pipeline/{plan}"))
+        if d: pipe.setdefault(i,[]).append((f"{plan} (shipped)", d))
+
+# wc5: both sides are graded on the FUNCTIONAL axis, by its own two studies. The
+# harness's --seed-study measures `moment_frac_tol`, which on that suite every branch
+# passes, so using it here would compare the two sides on the axis neither loses.
+WC5_BASE="docs/win-candidates-5/fnl_seed_study.json"
+WC5_PIPE="docs/win-candidates-5/fnl_seed_study_pipeline.json"
+if os.path.exists(WC5_PIPE):
+    for r in json.load(open(WC5_PIPE))["rows"]:
+        if r.get("is_winner"):
+            d=ps({"status":"ok","per_seed":r["per_seed"]})
+            if d: pipe.setdefault(r["id"],[]).append((r["plan"]+" (shipped)", d))
+
+# wc6 (L1): same two-study shape as wc5, and for the same reason -- the harness's
+# --seed-study grades `moment_frac_tol`, which on that entry is the control axis every
+# correct solver clears by an order of magnitude (BUILD.md section 6).
+WC6_PIPE="docs/win-candidates-6/fnl_seed_study_pipeline.json"
+if os.path.exists(WC6_PIPE):
+    for r in json.load(open(WC6_PIPE))["rows"]:
+        if r.get("is_winner"):
+            d=ps({"status":"ok","per_seed":r["per_seed"]})
+            if d: pipe.setdefault(r["id"],[]).append((r["plan"]+" (shipped)", d))
+
+# wc7 (M1): same two-study shape again -- M1 carries L1's moment engine verbatim, so the
+# harness's --seed-study grades the one axis every correct solver clears.
+WC7_PIPE="docs/win-candidates-7/fnl_seed_study_pipeline.json"
+if os.path.exists(WC7_PIPE):
+    for r in json.load(open(WC7_PIPE))["rows"]:
+        if r.get("is_winner"):
+            d=ps({"status":"ok","per_seed":r["per_seed"]})
+            if d: pipe.setdefault(r["id"],[]).append((r["plan"]+" (shipped)", d))
+
+# wc8 (N1): same two-study shape -- N1 carries M1's moment engine with two closed-form
+# jump factors applied, so the harness's --seed-study again grades the one axis every
+# correct solver clears. Inert until the pipeline column is studied.
+WC8_PIPE="docs/win-candidates-8/fnl_seed_study_pipeline.json"
+if os.path.exists(WC8_PIPE):
+    for r in json.load(open(WC8_PIPE))["rows"]:
+        if r.get("is_winner"):
+            d=ps({"status":"ok","per_seed":r["per_seed"]})
+            if d: pipe.setdefault(r["id"],[]).append((r["plan"]+" (shipped)", d))
+
+# ---------- baseline per-seed ----------
+base={}   # id -> model -> {rep: {seed: v}}
+def put(i,model,rep,d):
+    if d: base.setdefault(i,{}).setdefault(model,{})[rep]=d
+for k,s in json.load(open("docs/win-candidates-3/candidate_seed_study.json")).items():
+    m,i,rep=k.split("/"); put(i,m,rep,ps(s))
+for k,s in json.load(open("docs/win-candidates-4/baseline_seed_study.json"))["studies"].items():
+    m,i,rep=k.split("/"); put(i,m,rep,ps(s))
+for i in WINNER:
+    fp=f"docs/win-candidates-unrun/{i.lower()}_functional_study.json"
+    if not os.path.exists(fp): continue
+    for k,s in json.load(open(fp))["studies"].items():
+        who,_,rep=k.partition("/")
+        if who in ("opus","sonnet"): put(i,who,rep,ps(s))
+
+if os.path.exists(WC5_BASE):
+    for r in json.load(open(WC5_BASE))["rows"]:
+        # one "rep" per (arm, rep) pair, so median3/best3 reduce over the naked arm
+        # alone -- mixing arms would reduce over six draws where every other row has
+        # three, and `best3` is a count-sensitive statistic.
+        if r.get("manuals") == "naked":
+            put(r["id"], "opus", f"rep{r['rep']}", ps({"status":"ok","per_seed":r["per_seed"]}))
+
+# wc6 (L1) is the same shape: a functional-only entry whose baseline column is
+# resolved by its own `fnl_seed_study.json`. Its pipeline column has not been run, so
+# this fills the baseline cells and leaves the comparison blank.
+WC6_BASE="docs/win-candidates-6/fnl_seed_study.json"
+if os.path.exists(WC6_BASE):
+    for r in json.load(open(WC6_BASE))["rows"]:
+        if r.get("manuals") == "naked":
+            put(r["id"], "opus", f"rep{r['rep']}", ps({"status":"ok","per_seed":r["per_seed"]}))
+
+# wc7 (M1): same shape again. One caveat specific to this entry, recorded here because
+# the table cannot show it: M1 is the first row where the MANUAL arm is the stronger
+# baseline -- its median is 13.7x better than the naked arm's, because one manual rep
+# integrated the second latent out by quadrature while all three naked reps stopped at
+# plain conditional MC. The `naked` convention is kept so this row stays comparable to
+# the other 22, but it understates what a one-shot can do on M1, and any win claim here
+# must be read against the manual arm as well. See win-candidates-7/headroom.py.
+WC7_BASE="docs/win-candidates-7/fnl_seed_study.json"
+if os.path.exists(WC7_BASE):
+    for r in json.load(open(WC7_BASE))["rows"]:
+        if r.get("manuals") == "naked":
+            put(r["id"], "opus", f"rep{r['rep']}", ps({"status":"ok","per_seed":r["per_seed"]}))
+
+# wc8 (N1): same shape, and the same manual-arm caveat as M1 but sharper. The ONLY
+# draw of six that reached past plain conditional MC is in the manual arm
+# (`c0-manual/rep3`, which sums the Poisson count out with its weights), so the
+# manual arm's best-of-3 is 2.7x better than the naked arm's and sits statistically
+# AT the full-jump-layer reference (1.09x, 9/16, p = 0.804). The `naked` convention
+# is kept so this row stays comparable to the other 23, but on N1 it understates the
+# one-shot by that much, and any win claim here must be read against the manual arm
+# too -- M1's 10.102x survived the naked arm and died at 0.545x against the manual
+# best-of-3. See win-candidates-8/README.md and baseline_reductions.json.
+WC8_BASE="docs/win-candidates-8/fnl_seed_study.json"
+if os.path.exists(WC8_BASE):
+    for r in json.load(open(WC8_BASE))["rows"]:
+        if r.get("manuals") == "naked":
+            put(r["id"], "opus", f"rep{r['rep']}", ps({"status":"ok","per_seed":r["per_seed"]}))
+
+def gm(xs): return math.exp(sum(map(math.log,xs))/len(xs))
+def sign_p(w,n):
+    return min(1.0, 2*sum(math.comb(n,i) for i in range(min(w,n-w)+1))/2**n)
+
+def cell(pv, reps, how):
+    """(geomean ratio, wins, n, p) for one baseline reduction."""
+    if not pv or not reps: return None
+    seeds=sorted(set(pv) & set.intersection(*[set(r) for r in reps.values()]))
+    if not seeds: return None
+    red = (lambda s: st.median(r[s] for r in reps.values())) if how=="median3" \
+          else (lambda s: min(r[s] for r in reps.values()))
+    rr=[]
+    for s in seeds:
+        b, p = red(s), pv[s]
+        if p<=0 or b<=0: continue
+        rr.append(b/p)
+    if not rr: return None
+    w=sum(1 for x in rr if x>1)
+    return gm(rr), w, len(rr), sign_p(w,len(rr))
+
+def fmt(c):
+    if c is None: return "—"
+    g,w,n,p = c
+    star = " ✔" if p<0.05 and w>n-w else (" ✗" if p<0.05 and w<n-w else "")
+    return f"{g:.3f}x {w}/{n}{star}"
+
+rows=[]
+for s,p in sorted(PROB.items(), key=lambda kv:(SN[kv[1]["suite"]], kv[1]["id"])):
+    i=p["id"]
+    pvs=pipe.get(i) or []
+    # pipeline's own shipped record: the one with the lowest median (its best rep)
+    pv = min(pvs, key=lambda t: st.median(t[1].values()))[1] if pvs else None
+    o=base.get(i,{}).get("opus"); n=base.get(i,{}).get("sonnet")
+    if i=="C2":      # the record cites BOTH pipeline reps; emit each
+        for tag,d in sorted(pvs, key=lambda t: st.median(t[1].values())):
+            rows.append((i+"/"+("rep2" if "rep2" in tag else "rep1"), s, SN[p["suite"]], d, o, n,
+                         cell(d,o,"median3"), cell(d,o,"best3"),
+                         cell(d,n,"median3"), cell(d,n,"best3")))
+        continue
+    rows.append((i, s, SN[p["suite"]], pv, o, n,
+                 cell(pv,o,"median3"), cell(pv,o,"best3"),
+                 cell(pv,n,"median3"), cell(pv,n,"best3")))
+
+hdr=(f"{'id':4} {'slug':32} {'pipe med':>9} {'O-med3':>9} {'O-best':>9} {'S-med3':>9} {'S-best':>9} "
+     f"{'vs O-med3':>16} {'vs O-best3':>16}")
+print(hdr); print("="*len(hdr))
+cur=None
+for (i,s,sn,pv,o,n,com,cob,csm,csb) in rows:
+    if sn!=cur: cur=sn; print(f"-- batch {cur}")
+    med=lambda d: (f"{st.median([st.median(r[k] for r in d.values()) for k in sorted(set.intersection(*[set(r) for r in d.values()]))]):.4f}" if d else "—")
+    bst=lambda d: (f"{st.median([min(r[k] for r in d.values()) for k in sorted(set.intersection(*[set(r) for r in d.values()]))]):.4f}" if d else "—")
+    print(f"{i:4} {s:32} {(f'{st.median(pv.values()):.4f}' if pv else '—'):>9} "
+          f"{med(o):>9} {bst(o):>9} {med(n):>9} {bst(n):>9} {fmt(com):>16} {fmt(cob):>16}")
+print("\n✔ = pipeline wins the sign test p<0.05   ✗ = baseline wins it   ratio = geomean(baseline/pipeline) over the common seeds")
+print("medians shown are of the per-seed reduced values; all cells are the worst graded quantity as a fraction of its own gate.")
+print("\nSonnet columns, same reduction:")
+print(f"{'id':4} {'vs S-med3':>16} {'vs S-best3':>16}")
+for (i,s,sn,pv,o,n,com,cob,csm,csb) in rows:
+    if csm or csb: print(f"{i:4} {fmt(csm):>16} {fmt(csb):>16}")

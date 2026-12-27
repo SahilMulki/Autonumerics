@@ -1,0 +1,142 @@
+{
+ "verdict": "PASS",
+ "run": {
+  "agent_status": "ok",
+  "wall_s": 22.8,
+  "result_text": "```python\nimport math\nimport numpy as np\n\n\ndef _norm_cdf(x):\n    x = np.asarray(x, dtype=float)\n    erf = np.frompyfunc(math.erf, 1, 1)\n    return 0.5 * (1.0 + erf(x / math.sqrt(2.0)).astype(float))\n\n\ndef _quarter_overlap(a, b):\n    \"\"\"Length of overlap of [a, b] with each quarter [k/4, (k+1)/4); last quarter extends to infinity.\"\"\"\n    edges = [0.0, 0.25, 0.5, 0.75, float(\"inf\")]\n    out = np.zeros(4)\n    for k in range(4):\n        lo = max(a, edges[k])\n        hi = min(b, edges[k + 1])\n        out[k] = max(0.0, hi - lo)\n    return out\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    mu = 0.03\n    K = 1.45\n    a0 = 0.05\n    T = float(T)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n\n    rng = np.random.default_rng(seed)\n\n    # Draw the four quarterly volatilities per path by inversion of F\n    u = rng.random((num_paths, 4))\n    theta = np.sqrt(1.0 - (1.0 - u) ** 0.2)\n    sig = 0.10 + 0.50 * theta  # (num_paths, 4)\n    sig2 = sig * sig\n\n    # Time-stepping: exact log-normal step per dt (sigma constant within each step)\n    logX = np.zeros(num_paths)\n    V = np.zeros(num_paths)\n    sqdt = math.sqrt(dt)\n    for n in range(Nt):\n        t0 = n * dt\n        # quarter of the step's start, using integer arithmetic where possible\n        q = int(math.floor(t0 * 4.0 + 1e-12))\n        q = min(max(q, 0), 3)\n        s = sig[:, q]\n        s2 = sig2[:, q]\n        z = rng.standard_normal(num_paths)\n        logX += (mu - 0.5 * s2) * dt + s * sqdt * z\n        V += s2 * dt\n\n    X = np.exp(logX)\n    terminal = np.column_stack([X, V])\n\n    # Hinge via conditional Monte Carlo on the simulated volatility draws:\n    # given the thetas, X(T) is lognormal with total log-variance Vt (exact),\n    # and A is a deterministic function of the thetas.\n    wA = _quarter_overlap(0.0, min(T, 0.5))\n    wV = _quarter_overlap(0.0, T)\n    A = sig2 @ wA\n    Vt = sig2 @ wV\n    sv = np.sqrt(Vt)\n    fwd = math.exp(mu * T)\n    d1 = (mu * T - math.log(K) + 0.5 * Vt) / sv\n    d2 = d1 - sv\n    call = fwd * _norm_cdf(d1) - K * _norm_cdf(d2)\n    hinge = float(np.mean(np.exp(-A / a0) * call))\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": [float(np.mean(X)), float(np.mean(V))],\n        \"empirical_variance\": [float(np.var(X, ddof=1)), float(np.var(V, ddof=1))],\n        \"functionals\": {\"hinge\": hinge},\n    }\n\n\nif __name__ == \"__main__\":\n    r = solve_sde(num_paths=400000, dt=0.01, T=1, seed=42)\n    print(r[\"empirical_mean\"], r[\"empirical_variance\"], r[\"functionals\"])\n```",
+  "code_text": "",
+  "code_source": "result",
+  "salvage_used": false,
+  "stop_subtype": "success",
+  "denied_tools": [],
+  "cost_usd": 0.15128080000000002,
+  "input_tokens": 39163,
+  "output_tokens": 2256,
+  "num_turns": 1,
+  "limit_hit": false,
+  "stderr_tail": "",
+  "retries_used": 0
+ },
+ "verify": {
+  "status": "ok",
+  "gt_kind": "exact",
+  "passed": true,
+  "verified_score": 10,
+  "worst_variance_rel_err": 0.0013746898125191894,
+  "worst_mean_rel_err": 0.00014118608129784412,
+  "components": [
+   {
+    "component": "X",
+    "empirical_mean": 1.0304148825496438,
+    "exact_mean": 1.030454533953517,
+    "mean_rel_err": 3.8479527787661904e-05,
+    "empirical_variance": 0.09890446133554137,
+    "exact_variance": 0.09877792215847969,
+    "variance_rel_err": 0.0012810471641492899,
+    "near_zero_mean": false,
+    "mean_ok": true,
+    "variance_ok": true,
+    "passed": true,
+    "mean_tol": 0.02,
+    "variance_tol": 0.06,
+    "empirical_se_mean": 0.0004972536106845815,
+    "empirical_se_variance": 0.000334654586711888,
+    "mean_resolved": false,
+    "variance_resolved": false
+   },
+   {
+    "component": "Y",
+    "empirical_mean": 0.0885949934612956,
+    "exact_mean": 0.08860750360750352,
+    "mean_rel_err": 0.00014118608129784412,
+    "empirical_variance": 0.0006805935525041264,
+    "exact_variance": 0.000681530445464428,
+    "variance_rel_err": 0.0013746898125191894,
+    "near_zero_mean": false,
+    "mean_ok": true,
+    "variance_ok": true,
+    "passed": true,
+    "mean_tol": 0.02,
+    "variance_tol": 0.06,
+    "empirical_se_mean": 4.124904703457179e-05,
+    "empirical_se_variance": 1.5655105071967933e-06,
+    "mean_resolved": false,
+    "variance_resolved": false
+   }
+  ],
+  "run": {
+   "num_paths": 400000,
+   "dt": 0.01,
+   "T": 1.0,
+   "seed": 42,
+   "solve_s": 0.565644
+  },
+  "functional_errs": {
+   "hinge": 0.00012256010172814714
+  },
+  "functional_abs_errs": {
+   "hinge": 1.0945057302130107e-06
+  },
+  "functional_tol": 0.08,
+  "functional_tol_used": {
+   "hinge": 0.08
+  },
+  "worst_functional_rel_err": 0.00012256010172814714,
+  "functional_ok": true,
+  "functional_levels": {
+   "status": "ok",
+   "num_paths_graded": 400000,
+   "num_paths_coarse": 100000,
+   "dt": 0.01,
+   "band_factor": 3.0,
+   "values": {
+    "hinge": {
+     "graded": 0.008929264679508787,
+     "coarse": 0.008930871516973839,
+     "delta": 1.6068374650516498e-06,
+     "band": 0.00214328620445736,
+     "moved": true,
+     "consistent": true
+    }
+   },
+   "passed": true,
+   "worst_functional_rel_err": 5.736966724535255e-05,
+   "solve_s": 0.115122,
+   "wall_s": 0.24,
+   "level_ignored": false
+  },
+  "work_precision": {
+   "axis": "paths_dt",
+   "path": "sandbox",
+   "points": [
+    {
+     "num_paths": 400000,
+     "dt": 0.01,
+     "rel_err": 0.0013746898125191894,
+     "solve_s": 0.565644,
+     "wall_s": 0.68,
+     "graded": true,
+     "steps": 100,
+     "paths": 400000,
+     "stages": 1,
+     "stages_source": "default",
+     "scheme_family": null,
+     "evals": 40000000
+    }
+   ],
+   "skipped": [
+    {
+     "num_paths": 100000,
+     "dt": 0.01,
+     "reason": "the coarse level scores only the functional"
+    }
+   ]
+  },
+  "seed_study": {
+   "status": "not_run",
+   "reason": "not requested"
+  },
+  "plan_dir": "workspace_oneshot/opus/sde_variance_damped_call/c0-naked/rep3"
+ },
+ "plan_dir": "workspace_oneshot/opus/sde_variance_damped_call/c0-naked/rep3"
+}

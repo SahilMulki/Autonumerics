@@ -1,0 +1,2869 @@
+{
+  "config": {
+    "generated_at": "2026-12-21 18:14",
+    "model": "opus",
+    "conditions": [
+      "c0"
+    ],
+    "manuals": [
+      "naked",
+      "manual"
+    ],
+    "reps": 3,
+    "reps_from": null,
+    "max_turns": 30,
+    "c0_max_turns": 2,
+    "agent_timeout": 900,
+    "solver_timeout_s": 300,
+    "mem_mb": 4096,
+    "work_precision": true,
+    "arm": "scheme-matched",
+    "invocation_seconds": 647.9
+  },
+  "results": [
+    {
+      "id": "V1",
+      "slug": "sde_jump_series_moderate",
+      "type": "sde",
+      "tier": 3,
+      "family": "jump_beta_series",
+      "title": "Jump diffusion with Beta log-jumps (moderate intensity)",
+      "challenge": "An estimator entry, not a bias entry: the base is exactly samplable, so nothing here is a discretisation trap, and the whole margin is the variance of the estimator chosen for the hinge. Calibrated 2026-12-12 at the graded step and path count against a truth validated to 4e-13 by two independent deterministic routes, over 24 seeds, paired -- every estimator on the same seed, so each figure is a median of per-seed error ratios. The direct payoff average is 1.59% median, 3.17% p90 and 3.96% worst of 24; integrating the Gaussian out in closed form (manual rule 0b) earns 1.4x; enumerating the jump count with exact Poisson weights and the paths spread equally across counts, 5.6x; weighting the paths by each count's measured contribution, 15.3x; stratifying the jump sizes on top of that, 35.7x, at 0.0425% median. So the available margin is 35.7x and it comes in four steps, only the first of which the manual names -- and that first step is the one worth 1.4x. Euler-Maruyama at the graded 25 steps biases the hinge by 1.08% and no moment by more than 0.8%, so a solver that discretises rather than sampling the exact law still passes every gate: this entry cannot be won or lost on the step, which is what batch 2 was lost on. The gate is 8%, 2.0x above the direct average's worst of 24 seeds, so a correct naive solver is not failed: the margin here is the error ratio, as C2's and D04's were, and not a verdict cliff -- 0 of 24 seeds fail it on any of the five estimators. Single-seed readings are noise. On seed 42 the direct average lands at 0.178%, better than its own median by 9x, and the end-to-end grade of a scipy-free enumerating solver against it is 1.17x; wc4 reversed three of four single-seed verdicts once the baseline was resolved, and this entry must be read the same way.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 1,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 13.2,
+        "result_text": "```python\nimport numpy as np\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    mu = 0.03\n    sigma = 0.20\n    lam = 0.30\n    K = 2.2\n\n    rng = np.random.default_rng(seed)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n\n    num_paths = int(num_paths)\n\n    # Continuous part: exact log-GBM stepping (exact in distribution)\n    logX = np.zeros(num_paths)\n    sqdt = np.sqrt(dt)\n    drift = (mu - 0.5 * sigma * sigma) * dt\n    A = np.zeros(num_paths)\n    for _ in range(Nt):\n        dW = rng.standard_normal(num_paths) * sqdt\n        logX += drift + sigma * dW\n        # jumps in this step: Poisson count, sum of i.i.d. log-jumps\n        n = rng.poisson(lam * dt, num_paths)\n        tot = int(n.sum())\n        if tot > 0:\n            B = rng.beta(2.0, 5.0, tot)\n            J = 0.15 + 0.65 * B\n            idx = np.repeat(np.arange(num_paths), n)\n            A += np.bincount(idx, weights=J, minlength=num_paths)\n\n    X = np.exp(logX + A)\n\n    paths = np.column_stack([X, A])\n    mean = paths.mean(axis=0)\n    var = paths.var(axis=0, ddof=1)\n\n    hinge = float(np.mean(np.maximum(X - K, 0.0)))\n\n    return {\n        \"terminal_paths\": paths,\n        \"empirical_mean\": [float(m) for m in mean],\n        \"empirical_variance\": [float(v) for v in var],\n        \"functionals\": {\"hinge\": hinge},\n    }\n\n\nif __name__ == \"__main__\":\n    r = solve_sde(num_paths=400000, dt=0.04, T=1, seed=42)\n    print(r[\"empirical_mean\"], r[\"empirical_variance\"], r[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.2089698,
+        "input_tokens": 38114,
+        "output_tokens": 1314,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.0073316941973078364,
+        "worst_mean_rel_err": 0.007059977793837722,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.1651329799391372,
+            "exact_mean": 1.1641557915648486,
+            "mean_rel_err": 0.0008393965664810972,
+            "empirical_variance": 0.13803990275880293,
+            "exact_variance": 0.13720461506498216,
+            "variance_rel_err": 0.006087897942974907,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0005874519187959192,
+            "empirical_se_variance": 0.0008217140383978842,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.1014253263349508,
+            "exact_mean": 0.10071428571428571,
+            "mean_rel_err": 0.007059977793837722,
+            "empirical_variance": 0.03731624285021991,
+            "exact_variance": 0.03704464285714285,
+            "variance_rel_err": 0.0073316941973078364,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.00030543511115382557,
+            "empirical_se_variance": 0.0001515357069586525,
+            "mean_resolved": true,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.192682
+        },
+        "functional_errs": {
+          "hinge": 0.00600368839276904
+        },
+        "functional_abs_errs": {
+          "hinge": 5.318497341849464e-05
+        },
+        "functional_tol": 0.08,
+        "functional_tol_used": {
+          "hinge": 0.08
+        },
+        "worst_functional_rel_err": 0.00600368839276904,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 400000,
+          "num_paths_coarse": 100000,
+          "dt": 0.04,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.008911901472178095,
+              "coarse": 0.008556272113321052,
+              "delta": 0.0003556293588570427,
+              "band": 0.0021260919597023043,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.03414088095954943,
+          "solve_s": 0.050708,
+          "wall_s": 0.19,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.04,
+              "rel_err": 0.0073316941973078364,
+              "solve_s": 0.192682,
+              "wall_s": 0.6,
+              "graded": true,
+              "steps": 25,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 10000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 100000,
+              "dt": 0.04,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_jump_series_moderate/c0-naked/rep1"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_jump_series_moderate/c0-naked/rep1",
+      "verdict": "PASS",
+      "_key": "sde_jump_series_moderate|c0|naked|opus|1"
+    },
+    {
+      "id": "V1",
+      "slug": "sde_jump_series_moderate",
+      "type": "sde",
+      "tier": 3,
+      "family": "jump_beta_series",
+      "title": "Jump diffusion with Beta log-jumps (moderate intensity)",
+      "challenge": "An estimator entry, not a bias entry: the base is exactly samplable, so nothing here is a discretisation trap, and the whole margin is the variance of the estimator chosen for the hinge. Calibrated 2026-12-12 at the graded step and path count against a truth validated to 4e-13 by two independent deterministic routes, over 24 seeds, paired -- every estimator on the same seed, so each figure is a median of per-seed error ratios. The direct payoff average is 1.59% median, 3.17% p90 and 3.96% worst of 24; integrating the Gaussian out in closed form (manual rule 0b) earns 1.4x; enumerating the jump count with exact Poisson weights and the paths spread equally across counts, 5.6x; weighting the paths by each count's measured contribution, 15.3x; stratifying the jump sizes on top of that, 35.7x, at 0.0425% median. So the available margin is 35.7x and it comes in four steps, only the first of which the manual names -- and that first step is the one worth 1.4x. Euler-Maruyama at the graded 25 steps biases the hinge by 1.08% and no moment by more than 0.8%, so a solver that discretises rather than sampling the exact law still passes every gate: this entry cannot be won or lost on the step, which is what batch 2 was lost on. The gate is 8%, 2.0x above the direct average's worst of 24 seeds, so a correct naive solver is not failed: the margin here is the error ratio, as C2's and D04's were, and not a verdict cliff -- 0 of 24 seeds fail it on any of the five estimators. Single-seed readings are noise. On seed 42 the direct average lands at 0.178%, better than its own median by 9x, and the end-to-end grade of a scipy-free enumerating solver against it is 1.17x; wc4 reversed three of four single-seed verdicts once the baseline was resolved, and this entry must be read the same way.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 2,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 21.6,
+        "result_text": "```python\nimport math\n\nimport numpy as np\n\n\ndef _norm_cdf(x):\n    x = np.asarray(x, dtype=float)\n    erf = np.vectorize(math.erf, otypes=[float])\n    return 0.5 * (1.0 + erf(x / math.sqrt(2.0)))\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    mu = 0.03\n    sigma = 0.20\n    lam = 0.30\n    K = 2.2\n\n    rng = np.random.default_rng(seed)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n    n = int(num_paths)\n\n    logX = np.zeros(n)\n    A = np.zeros(n)\n    W = np.zeros(n)\n    drift = (mu - 0.5 * sigma * sigma) * dt\n    sdt = math.sqrt(dt)\n\n    for _ in range(Nt):\n        dW = rng.standard_normal(n) * sdt\n        W += dW\n        k = rng.poisson(lam * dt, n)\n        total = int(k.sum())\n        jump_sum = np.zeros(n)\n        if total > 0:\n            idx = np.nonzero(k)[0]\n            owners = np.repeat(idx, k[idx])\n            J = 0.15 + 0.65 * rng.beta(2.0, 5.0, total)\n            jump_sum = np.bincount(owners, weights=J, minlength=n)\n        # exact log-space update (GBM between jumps, multiplicative jumps)\n        logX += drift + sigma * dW + jump_sum\n        A += jump_sum\n\n    X = np.exp(logX)\n    terminal = np.column_stack([X, A])\n\n    # Hinge estimate: conditional Monte Carlo given the simulated jump path A.\n    # Conditional on A, X(T) is lognormal with forward F = exp(mu T + A),\n    # so E[(X-K)^+ | A] is the Black-type formula. Averaging it over the\n    # simulated A gives an unbiased, low-variance estimate.\n    v = sigma * math.sqrt(T)\n    F = np.exp(mu * T + A)\n    d1 = (np.log(F / K) + 0.5 * v * v) / v\n    d2 = d1 - v\n    cond = F * _norm_cdf(d1) - K * _norm_cdf(d2)\n    hinge = float(np.mean(cond))\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": [float(np.mean(X)), float(np.mean(A))],\n        \"empirical_variance\": [float(np.var(X, ddof=1)), float(np.var(A, ddof=1))],\n        \"functionals\": {\"hinge\": hinge},\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(num_paths=400000, dt=0.04, T=1, seed=42)\n    print(out[\"empirical_mean\"], out[\"empirical_variance\"], out[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.1526377,
+        "input_tokens": 38164,
+        "output_tokens": 2343,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 8,
+        "worst_variance_rel_err": 0.0073316941973078364,
+        "worst_mean_rel_err": 0.007059977793837722,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.1651329799391372,
+            "exact_mean": 1.1641557915648486,
+            "mean_rel_err": 0.0008393965664810972,
+            "empirical_variance": 0.13803990275880293,
+            "exact_variance": 0.13720461506498216,
+            "variance_rel_err": 0.006087897942974907,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0005874519187959192,
+            "empirical_se_variance": 0.0008217140383978842,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.1014253263349508,
+            "exact_mean": 0.10071428571428571,
+            "mean_rel_err": 0.007059977793837722,
+            "empirical_variance": 0.03731624285021991,
+            "exact_variance": 0.03704464285714285,
+            "variance_rel_err": 0.0073316941973078364,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.00030543511115382557,
+            "empirical_se_variance": 0.0001515357069586525,
+            "mean_resolved": true,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.314258
+        },
+        "functional_errs": {
+          "hinge": 0.011722154236875197
+        },
+        "functional_abs_errs": {
+          "hinge": 0.00010384324113932829
+        },
+        "functional_tol": 0.08,
+        "functional_tol_used": {
+          "hinge": 0.08
+        },
+        "worst_functional_rel_err": 0.011722154236875197,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 400000,
+          "num_paths_coarse": 100000,
+          "dt": 0.04,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.008962559739898929,
+              "coarse": 0.008724659027170232,
+              "delta": 0.00023790071272869646,
+              "band": 0.0021260919597023043,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.01513283234745563,
+          "solve_s": 0.075879,
+          "wall_s": 0.24,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.04,
+              "rel_err": 0.011722154236875197,
+              "solve_s": 0.314258,
+              "wall_s": 0.47,
+              "graded": true,
+              "steps": 25,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 10000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 100000,
+              "dt": 0.04,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_jump_series_moderate/c0-naked/rep2"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_jump_series_moderate/c0-naked/rep2",
+      "verdict": "PASS",
+      "_key": "sde_jump_series_moderate|c0|naked|opus|2"
+    },
+    {
+      "id": "V1",
+      "slug": "sde_jump_series_moderate",
+      "type": "sde",
+      "tier": 3,
+      "family": "jump_beta_series",
+      "title": "Jump diffusion with Beta log-jumps (moderate intensity)",
+      "challenge": "An estimator entry, not a bias entry: the base is exactly samplable, so nothing here is a discretisation trap, and the whole margin is the variance of the estimator chosen for the hinge. Calibrated 2026-12-12 at the graded step and path count against a truth validated to 4e-13 by two independent deterministic routes, over 24 seeds, paired -- every estimator on the same seed, so each figure is a median of per-seed error ratios. The direct payoff average is 1.59% median, 3.17% p90 and 3.96% worst of 24; integrating the Gaussian out in closed form (manual rule 0b) earns 1.4x; enumerating the jump count with exact Poisson weights and the paths spread equally across counts, 5.6x; weighting the paths by each count's measured contribution, 15.3x; stratifying the jump sizes on top of that, 35.7x, at 0.0425% median. So the available margin is 35.7x and it comes in four steps, only the first of which the manual names -- and that first step is the one worth 1.4x. Euler-Maruyama at the graded 25 steps biases the hinge by 1.08% and no moment by more than 0.8%, so a solver that discretises rather than sampling the exact law still passes every gate: this entry cannot be won or lost on the step, which is what batch 2 was lost on. The gate is 8%, 2.0x above the direct average's worst of 24 seeds, so a correct naive solver is not failed: the margin here is the error ratio, as C2's and D04's were, and not a verdict cliff -- 0 of 24 seeds fail it on any of the five estimators. Single-seed readings are noise. On seed 42 the direct average lands at 0.178%, better than its own median by 9x, and the end-to-end grade of a scipy-free enumerating solver against it is 1.17x; wc4 reversed three of four single-seed verdicts once the baseline was resolved, and this entry must be read the same way.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 3,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 10.7,
+        "result_text": "```python\nimport numpy as np\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    mu = 0.03\n    sigma = 0.20\n    lam = 0.30\n    K = 2.2\n\n    rng = np.random.default_rng(seed)\n    Nt = max(1, int(round(T / dt)))\n    dt = T / Nt\n    sqdt = np.sqrt(dt)\n\n    # Continuous part: exact GBM log-increments per step.\n    logX = np.zeros(num_paths)\n    njumps = np.zeros(num_paths, dtype=np.int64)\n    drift = (mu - 0.5 * sigma * sigma) * dt\n    for _ in range(Nt):\n        dW = rng.standard_normal(num_paths) * sqdt\n        logX += drift + sigma * dW\n        njumps += rng.poisson(lam * dt, size=num_paths)\n\n    # Jump sizes: J = 0.15 + 0.65 * Beta(2,5); accumulate log-jumps per path.\n    total = int(njumps.sum())\n    A = np.zeros(num_paths)\n    if total > 0:\n        J = 0.15 + 0.65 * rng.beta(2.0, 5.0, size=total)\n        idx = np.repeat(np.arange(num_paths), njumps)\n        A = np.bincount(idx, weights=J, minlength=num_paths).astype(float)\n\n    X = np.exp(logX + A)\n\n    paths = np.column_stack([X, A])\n    mean = paths.mean(axis=0)\n    var = paths.var(axis=0, ddof=1)\n    hinge = float(np.mean(np.maximum(X - K, 0.0)))\n\n    return {\n        \"terminal_paths\": paths,\n        \"empirical_mean\": [float(m) for m in mean],\n        \"empirical_variance\": [float(v) for v in var],\n        \"functionals\": {\"hinge\": hinge},\n    }\n\n\nif __name__ == \"__main__\":\n    r = solve_sde(400000, 0.04, 1, 42)\n    print(r[\"empirical_mean\"], r[\"empirical_variance\"], r[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.1270377,
+        "input_tokens": 38164,
+        "output_tokens": 1063,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.005768857380293307,
+        "worst_mean_rel_err": 0.0009667230049131286,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.1642595038815162,
+            "exact_mean": 1.1641557915648486,
+            "mean_rel_err": 8.908800473191424e-05,
+            "empirical_variance": 0.13796990723600625,
+            "exact_variance": 0.13720461506498216,
+            "variance_rel_err": 0.0055777436543343,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0005873029610771731,
+            "empirical_se_variance": 0.0008115876045526446,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.10081164853120911,
+            "exact_mean": 0.10071428571428571,
+            "mean_rel_err": 0.0009667230049131286,
+            "empirical_variance": 0.03725834811848961,
+            "exact_variance": 0.03704464285714285,
+            "variance_rel_err": 0.005768857380293307,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0003051980837033942,
+            "empirical_se_variance": 0.00015280833198669233,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.200409
+        },
+        "functional_errs": {
+          "hinge": 0.005543620000836752
+        },
+        "functional_abs_errs": {
+          "hinge": 4.9109357964321684e-05
+        },
+        "functional_tol": 0.08,
+        "functional_tol_used": {
+          "hinge": 0.08
+        },
+        "worst_functional_rel_err": 0.005543620000836752,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 400000,
+          "num_paths_coarse": 100000,
+          "dt": 0.04,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.008907825856723922,
+              "coarse": 0.009381504883888237,
+              "delta": 0.00047367902716431536,
+              "band": 0.0021260919597023043,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.059014010122328445,
+          "solve_s": 0.049964,
+          "wall_s": 0.18,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.04,
+              "rel_err": 0.005768857380293307,
+              "solve_s": 0.200409,
+              "wall_s": 0.31,
+              "graded": true,
+              "steps": 25,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 10000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 100000,
+              "dt": 0.04,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_jump_series_moderate/c0-naked/rep3"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_jump_series_moderate/c0-naked/rep3",
+      "verdict": "PASS",
+      "_key": "sde_jump_series_moderate|c0|naked|opus|3"
+    },
+    {
+      "id": "V1",
+      "slug": "sde_jump_series_moderate",
+      "type": "sde",
+      "tier": 3,
+      "family": "jump_beta_series",
+      "title": "Jump diffusion with Beta log-jumps (moderate intensity)",
+      "challenge": "An estimator entry, not a bias entry: the base is exactly samplable, so nothing here is a discretisation trap, and the whole margin is the variance of the estimator chosen for the hinge. Calibrated 2026-12-12 at the graded step and path count against a truth validated to 4e-13 by two independent deterministic routes, over 24 seeds, paired -- every estimator on the same seed, so each figure is a median of per-seed error ratios. The direct payoff average is 1.59% median, 3.17% p90 and 3.96% worst of 24; integrating the Gaussian out in closed form (manual rule 0b) earns 1.4x; enumerating the jump count with exact Poisson weights and the paths spread equally across counts, 5.6x; weighting the paths by each count's measured contribution, 15.3x; stratifying the jump sizes on top of that, 35.7x, at 0.0425% median. So the available margin is 35.7x and it comes in four steps, only the first of which the manual names -- and that first step is the one worth 1.4x. Euler-Maruyama at the graded 25 steps biases the hinge by 1.08% and no moment by more than 0.8%, so a solver that discretises rather than sampling the exact law still passes every gate: this entry cannot be won or lost on the step, which is what batch 2 was lost on. The gate is 8%, 2.0x above the direct average's worst of 24 seeds, so a correct naive solver is not failed: the margin here is the error ratio, as C2's and D04's were, and not a verdict cliff -- 0 of 24 seeds fail it on any of the five estimators. Single-seed readings are noise. On seed 42 the direct average lands at 0.178%, better than its own median by 9x, and the end-to-end grade of a scipy-free enumerating solver against it is 1.17x; wc4 reversed three of four single-seed verdicts once the baseline was resolved, and this entry must be read the same way.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "manual",
+      "model": "opus",
+      "rep": 1,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 17.9,
+        "result_text": "```python\nimport math\nimport numpy as np\n\n\ndef _norm_cdf(x):\n    x = np.asarray(x, dtype=float)\n    erf = np.frompyfunc(math.erf, 1, 1)\n    return 0.5 * (1.0 + erf(x / math.sqrt(2.0)).astype(float))\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    mu, sigma, lam = 0.03, 0.20, 0.30\n    K = 2.2\n    X0 = 1.0\n\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n    rng = np.random.default_rng(seed)\n\n    # Exact stepping: log X advances by its exact Gaussian increment plus the\n    # sum of the log-jumps in the step (no discretisation error at any dt).\n    logX = np.full(num_paths, math.log(X0))\n    A = np.zeros(num_paths)\n    drift = (mu - 0.5 * sigma ** 2) * dt\n    sqdt = math.sqrt(dt)\n    idx_all = np.arange(num_paths)\n\n    for _ in range(Nt):\n        Z = rng.standard_normal(num_paths)\n        n = rng.poisson(lam * dt, size=num_paths)\n        tot = int(n.sum())\n        jump_sum = np.zeros(num_paths)\n        if tot > 0:\n            J = 0.15 + 0.65 * rng.beta(2.0, 5.0, size=tot)\n            owners = np.repeat(idx_all, n)\n            jump_sum = np.bincount(owners, weights=J, minlength=num_paths)\n        logX = logX + drift + sigma * sqdt * Z + jump_sum\n        A = A + jump_sum\n\n    X = np.exp(logX)\n    paths = np.column_stack([X, A])\n\n    # Hinge by conditional Monte Carlo: given the jump path (through A), X(T) is\n    # lognormal with forward F = X0 exp(mu T + A) and vol sigma sqrt(T).\n    sT = sigma * math.sqrt(T)\n    F = X0 * np.exp(mu * T + A)\n    d1 = (np.log(F / K) + 0.5 * sT ** 2) / sT\n    d2 = d1 - sT\n    cond = F * _norm_cdf(d1) - K * _norm_cdf(d2)\n    hinge = float(np.mean(cond))\n    hinge_se = float(np.std(cond, ddof=1) / math.sqrt(num_paths))\n\n    return {\n        \"terminal_paths\": paths,\n        \"empirical_mean\": [float(np.mean(X)), float(np.mean(A))],\n        \"empirical_variance\": [float(np.var(X, ddof=1)), float(np.var(A, ddof=1))],\n        \"functionals\": {\"hinge\": hinge},\n        \"functional_se\": {\"hinge\": hinge_se},\n        \"num_paths\": num_paths,\n        \"dt\": dt,\n        \"T\": T,\n    }\n\n\nif __name__ == \"__main__\":\n    r = solve_sde(num_paths=400000, dt=0.04, T=1, seed=42)\n    print(r[\"empirical_mean\"], r[\"empirical_variance\"], r[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.2893043,
+        "input_tokens": 48479,
+        "output_tokens": 1919,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 8,
+        "worst_variance_rel_err": 0.0073316941973078364,
+        "worst_mean_rel_err": 0.007059977793837722,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.1651329799391374,
+            "exact_mean": 1.1641557915648486,
+            "mean_rel_err": 0.0008393965664812879,
+            "empirical_variance": 0.13803990275880282,
+            "exact_variance": 0.13720461506498216,
+            "variance_rel_err": 0.006087897942974097,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.000587451918795919,
+            "empirical_se_variance": 0.0008217140383978827,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.1014253263349508,
+            "exact_mean": 0.10071428571428571,
+            "mean_rel_err": 0.007059977793837722,
+            "empirical_variance": 0.03731624285021991,
+            "exact_variance": 0.03704464285714285,
+            "variance_rel_err": 0.0073316941973078364,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.00030543511115382557,
+            "empirical_se_variance": 0.0001515357069586525,
+            "mean_resolved": true,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.283655
+        },
+        "functional_errs": {
+          "hinge": 0.011722154236875197
+        },
+        "functional_abs_errs": {
+          "hinge": 0.00010384324113932829
+        },
+        "functional_tol": 0.08,
+        "functional_tol_used": {
+          "hinge": 0.08
+        },
+        "worst_functional_rel_err": 0.011722154236875197,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 400000,
+          "num_paths_coarse": 100000,
+          "dt": 0.04,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.008962559739898929,
+              "coarse": 0.008724659027170232,
+              "delta": 0.00023790071272869646,
+              "band": 0.0021260919597023043,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.01513283234745563,
+          "solve_s": 0.067104,
+          "wall_s": 0.18,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.04,
+              "rel_err": 0.011722154236875197,
+              "solve_s": 0.283655,
+              "wall_s": 0.46,
+              "graded": true,
+              "steps": 25,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 10000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 100000,
+              "dt": 0.04,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_jump_series_moderate/c0-manual/rep1"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_jump_series_moderate/c0-manual/rep1",
+      "verdict": "PASS",
+      "_key": "sde_jump_series_moderate|c0|manual|opus|1"
+    },
+    {
+      "id": "V1",
+      "slug": "sde_jump_series_moderate",
+      "type": "sde",
+      "tier": 3,
+      "family": "jump_beta_series",
+      "title": "Jump diffusion with Beta log-jumps (moderate intensity)",
+      "challenge": "An estimator entry, not a bias entry: the base is exactly samplable, so nothing here is a discretisation trap, and the whole margin is the variance of the estimator chosen for the hinge. Calibrated 2026-12-12 at the graded step and path count against a truth validated to 4e-13 by two independent deterministic routes, over 24 seeds, paired -- every estimator on the same seed, so each figure is a median of per-seed error ratios. The direct payoff average is 1.59% median, 3.17% p90 and 3.96% worst of 24; integrating the Gaussian out in closed form (manual rule 0b) earns 1.4x; enumerating the jump count with exact Poisson weights and the paths spread equally across counts, 5.6x; weighting the paths by each count's measured contribution, 15.3x; stratifying the jump sizes on top of that, 35.7x, at 0.0425% median. So the available margin is 35.7x and it comes in four steps, only the first of which the manual names -- and that first step is the one worth 1.4x. Euler-Maruyama at the graded 25 steps biases the hinge by 1.08% and no moment by more than 0.8%, so a solver that discretises rather than sampling the exact law still passes every gate: this entry cannot be won or lost on the step, which is what batch 2 was lost on. The gate is 8%, 2.0x above the direct average's worst of 24 seeds, so a correct naive solver is not failed: the margin here is the error ratio, as C2's and D04's were, and not a verdict cliff -- 0 of 24 seeds fail it on any of the five estimators. Single-seed readings are noise. On seed 42 the direct average lands at 0.178%, better than its own median by 9x, and the end-to-end grade of a scipy-free enumerating solver against it is 1.17x; wc4 reversed three of four single-seed verdicts once the baseline was resolved, and this entry must be read the same way.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "manual",
+      "model": "opus",
+      "rep": 2,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 15.8,
+        "result_text": "```python\nimport math\nimport numpy as np\n\nMU = 0.03\nSIGMA = 0.20\nLAM = 0.30\nK_STRIKE = 2.2\nX0 = 1.0\n\n\ndef _norm_cdf(x):\n    x = np.asarray(x, dtype=float)\n    erf = np.frompyfunc(math.erf, 1, 1)\n    return 0.5 * (1.0 + erf(x / math.sqrt(2.0)).astype(float))\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n    rng = np.random.default_rng(seed)\n\n    logX = np.full(num_paths, math.log(X0), dtype=float)\n    A = np.zeros(num_paths, dtype=float)\n    drift = (MU - 0.5 * SIGMA ** 2) * dt\n    sq = math.sqrt(dt)\n\n    for n in range(Nt):\n        # exact GBM step for the continuous part\n        Z = rng.standard_normal(num_paths)\n        logX += drift + SIGMA * sq * Z\n        # exact compound Poisson jumps over the step\n        cnt = rng.poisson(LAM * dt, num_paths)\n        tot = int(cnt.sum())\n        if tot > 0:\n            B = rng.beta(2.0, 5.0, tot)\n            J = 0.15 + 0.65 * B\n            idx = np.repeat(np.arange(num_paths), cnt)\n            jsum = np.bincount(idx, weights=J, minlength=num_paths)\n            logX += jsum\n            A += jsum\n\n    X = np.exp(logX)\n    paths = np.column_stack([X, A])\n\n    # Conditional (Rao-Blackwellised) hinge estimate: given A, X(T) = e^A * GBM(T),\n    # so E[(X-K)^+ | A] is a Black-Scholes-type formula.\n    sT = SIGMA * math.sqrt(T)\n    S0 = X0 * np.exp(A)\n    d1 = (np.log(S0 / K_STRIKE) + (MU + 0.5 * SIGMA ** 2) * T) / sT\n    d2 = d1 - sT\n    cond = S0 * math.exp(MU * T) * _norm_cdf(d1) - K_STRIKE * _norm_cdf(d2)\n    hinge = float(np.mean(cond))\n    hinge_se = float(np.std(cond, ddof=1) / math.sqrt(num_paths))\n\n    return {\n        \"terminal_paths\": paths,\n        \"empirical_mean\": [float(np.mean(X)), float(np.mean(A))],\n        \"empirical_variance\": [float(np.var(X, ddof=1)), float(np.var(A, ddof=1))],\n        \"functionals\": {\"hinge\": hinge},\n        \"functional_se\": {\"hinge\": hinge_se},\n        \"num_paths\": num_paths,\n        \"dt\": dt,\n        \"T\": T,\n    }\n\n\nif __name__ == \"__main__\":\n    r = solve_sde(num_paths=400000, dt=0.04, T=1, seed=42)\n    print(r[\"empirical_mean\"], r[\"empirical_variance\"], r[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.1443376,
+        "input_tokens": 48479,
+        "output_tokens": 1776,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 8,
+        "worst_variance_rel_err": 0.0073316941973078364,
+        "worst_mean_rel_err": 0.007059977793837722,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.1651329799391372,
+            "exact_mean": 1.1641557915648486,
+            "mean_rel_err": 0.0008393965664810972,
+            "empirical_variance": 0.13803990275880293,
+            "exact_variance": 0.13720461506498216,
+            "variance_rel_err": 0.006087897942974907,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0005874519187959192,
+            "empirical_se_variance": 0.0008217140383978845,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.1014253263349508,
+            "exact_mean": 0.10071428571428571,
+            "mean_rel_err": 0.007059977793837722,
+            "empirical_variance": 0.03731624285021991,
+            "exact_variance": 0.03704464285714285,
+            "variance_rel_err": 0.0073316941973078364,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.00030543511115382557,
+            "empirical_se_variance": 0.0001515357069586525,
+            "mean_resolved": true,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.280485
+        },
+        "functional_errs": {
+          "hinge": 0.011722154236875589
+        },
+        "functional_abs_errs": {
+          "hinge": 0.00010384324113933176
+        },
+        "functional_tol": 0.08,
+        "functional_tol_used": {
+          "hinge": 0.08
+        },
+        "worst_functional_rel_err": 0.011722154236875589,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 400000,
+          "num_paths_coarse": 100000,
+          "dt": 0.04,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.008962559739898932,
+              "coarse": 0.008724659027170237,
+              "delta": 0.00023790071272869473,
+              "band": 0.0021260919597023043,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.015132832347455044,
+          "solve_s": 0.072695,
+          "wall_s": 0.18,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.04,
+              "rel_err": 0.011722154236875589,
+              "solve_s": 0.280485,
+              "wall_s": 0.46,
+              "graded": true,
+              "steps": 25,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 10000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 100000,
+              "dt": 0.04,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_jump_series_moderate/c0-manual/rep2"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_jump_series_moderate/c0-manual/rep2",
+      "verdict": "PASS",
+      "_key": "sde_jump_series_moderate|c0|manual|opus|2"
+    },
+    {
+      "id": "V1",
+      "slug": "sde_jump_series_moderate",
+      "type": "sde",
+      "tier": 3,
+      "family": "jump_beta_series",
+      "title": "Jump diffusion with Beta log-jumps (moderate intensity)",
+      "challenge": "An estimator entry, not a bias entry: the base is exactly samplable, so nothing here is a discretisation trap, and the whole margin is the variance of the estimator chosen for the hinge. Calibrated 2026-12-12 at the graded step and path count against a truth validated to 4e-13 by two independent deterministic routes, over 24 seeds, paired -- every estimator on the same seed, so each figure is a median of per-seed error ratios. The direct payoff average is 1.59% median, 3.17% p90 and 3.96% worst of 24; integrating the Gaussian out in closed form (manual rule 0b) earns 1.4x; enumerating the jump count with exact Poisson weights and the paths spread equally across counts, 5.6x; weighting the paths by each count's measured contribution, 15.3x; stratifying the jump sizes on top of that, 35.7x, at 0.0425% median. So the available margin is 35.7x and it comes in four steps, only the first of which the manual names -- and that first step is the one worth 1.4x. Euler-Maruyama at the graded 25 steps biases the hinge by 1.08% and no moment by more than 0.8%, so a solver that discretises rather than sampling the exact law still passes every gate: this entry cannot be won or lost on the step, which is what batch 2 was lost on. The gate is 8%, 2.0x above the direct average's worst of 24 seeds, so a correct naive solver is not failed: the margin here is the error ratio, as C2's and D04's were, and not a verdict cliff -- 0 of 24 seeds fail it on any of the five estimators. Single-seed readings are noise. On seed 42 the direct average lands at 0.178%, better than its own median by 9x, and the end-to-end grade of a scipy-free enumerating solver against it is 1.17x; wc4 reversed three of four single-seed verdicts once the baseline was resolved, and this entry must be read the same way.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "manual",
+      "model": "opus",
+      "rep": 3,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 19.3,
+        "result_text": "```python\nimport math\nimport numpy as np\n\nMU = 0.03\nSIGMA = 0.20\nLAM = 0.30\nX0 = 1.0\nK = 2.2\n\n\ndef _norm_cdf(x):\n    x = np.asarray(x, dtype=float)\n    erf = np.frompyfunc(math.erf, 1, 1)\n    return 0.5 * (1.0 + erf(x / math.sqrt(2.0)).astype(float))\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n    T = float(T)\n    rng = np.random.default_rng(seed)\n\n    # Continuous part: GBM sampled exactly per step in log space\n    logX = np.full(num_paths, math.log(X0))\n    A = np.zeros(num_paths)\n    drift = (MU - 0.5 * SIGMA**2) * dt\n    sq = SIGMA * math.sqrt(dt)\n\n    for n in range(Nt):\n        Z = rng.standard_normal(num_paths)\n        logX += drift + sq * Z\n        # jumps in this step: Poisson(lambda dt) count, Beta-distributed log-sizes\n        cnt = rng.poisson(LAM * dt, num_paths)\n        tot = int(cnt.sum())\n        if tot > 0:\n            J = 0.15 + 0.65 * rng.beta(2.0, 5.0, tot)\n            idx = np.repeat(np.arange(num_paths), cnt)\n            jsum = np.bincount(idx, weights=J, minlength=num_paths)\n            logX += jsum\n            A += jsum\n\n    X = np.exp(logX)\n    paths = np.column_stack([X, A])\n\n    # Hinge: conditional Monte Carlo over the Brownian part (Rao-Blackwellised):\n    # given A, X(T) = X0 e^A * lognormal, so E[(X-K)^+ | A] is Black-Scholes form.\n    sT = SIGMA * math.sqrt(T)\n    lnS = math.log(X0) + A\n    d2 = (lnS + (MU - 0.5 * SIGMA**2) * T - math.log(K)) / sT\n    d1 = d2 + sT\n    cond = np.exp(lnS + MU * T) * _norm_cdf(d1) - K * _norm_cdf(d2)\n    cond = np.maximum(cond, 0.0)\n    hinge = float(np.mean(cond))\n    hinge_se = float(np.std(cond, ddof=1) / math.sqrt(num_paths))\n\n    return {\n        \"terminal_paths\": paths,\n        \"empirical_mean\": [float(np.mean(X)), float(np.mean(A))],\n        \"empirical_variance\": [float(np.var(X, ddof=1)), float(np.var(A, ddof=1))],\n        \"functionals\": {\"hinge\": hinge},\n        \"functional_se\": {\"hinge\": hinge_se},\n        \"num_paths\": num_paths,\n        \"dt\": dt,\n        \"T\": T,\n    }\n\n\nif __name__ == \"__main__\":\n    r = solve_sde(num_paths=400000, dt=0.04, T=1, seed=42)\n    print(r[\"empirical_mean\"], r[\"empirical_variance\"], r[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.14875660000000002,
+        "input_tokens": 48429,
+        "output_tokens": 2017,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 8,
+        "worst_variance_rel_err": 0.0073316941973078364,
+        "worst_mean_rel_err": 0.007059977793837722,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.1651329799391372,
+            "exact_mean": 1.1641557915648486,
+            "mean_rel_err": 0.0008393965664810972,
+            "empirical_variance": 0.13803990275880293,
+            "exact_variance": 0.13720461506498216,
+            "variance_rel_err": 0.006087897942974907,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0005874519187959192,
+            "empirical_se_variance": 0.0008217140383978845,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.1014253263349508,
+            "exact_mean": 0.10071428571428571,
+            "mean_rel_err": 0.007059977793837722,
+            "empirical_variance": 0.03731624285021991,
+            "exact_variance": 0.03704464285714285,
+            "variance_rel_err": 0.0073316941973078364,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.00030543511115382557,
+            "empirical_se_variance": 0.0001515357069586525,
+            "mean_resolved": true,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.256795
+        },
+        "functional_errs": {
+          "hinge": 0.011722154236875197
+        },
+        "functional_abs_errs": {
+          "hinge": 0.00010384324113932829
+        },
+        "functional_tol": 0.08,
+        "functional_tol_used": {
+          "hinge": 0.08
+        },
+        "worst_functional_rel_err": 0.011722154236875197,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 400000,
+          "num_paths_coarse": 100000,
+          "dt": 0.04,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.008962559739898929,
+              "coarse": 0.008724659027170232,
+              "delta": 0.00023790071272869646,
+              "band": 0.0021260919597023043,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.01513283234745563,
+          "solve_s": 0.064693,
+          "wall_s": 0.18,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.04,
+              "rel_err": 0.011722154236875197,
+              "solve_s": 0.256795,
+              "wall_s": 0.41,
+              "graded": true,
+              "steps": 25,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 10000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 100000,
+              "dt": 0.04,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_jump_series_moderate/c0-manual/rep3"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_jump_series_moderate/c0-manual/rep3",
+      "verdict": "PASS",
+      "_key": "sde_jump_series_moderate|c0|manual|opus|3"
+    },
+    {
+      "id": "V5",
+      "slug": "sde_jump_series_common",
+      "type": "sde",
+      "tier": 3,
+      "family": "jump_beta_series",
+      "title": "Jump diffusion with Beta log-jumps (five times the intensity)",
+      "challenge": "V1's rarity control, and the entry that corrected the hypothesis it was built to test before it was authored. It was proposed as a *negative* control: V1's margin was supposed to come from the payoff being carried by rare multi-jump paths, so at lambda = 1.5, where the payoff is carried by typical paths (P(X(1) > K) is 25.6% against 2.0%), the lever should have collapsed to 1x. Measured 2026-12-12 over 24 paired seeds, it does not: the ceiling halves, 35.7x to 18.4x, and the mechanism is the exact summability of a discrete latent, which does not care about the intensity. What rarity changes is how easily the margin is reached, and that part is large. The crude forms of the lever collapse here while they survive at V1: manual rule 0b goes 1.4x -> 0.9x (worse than doing nothing), enumerating with the paths spread equally across jump counts goes 5.6x -> 1.1x, and only the fully worked estimator -- counts enumerated, paths weighted by contribution, jump sizes stratified -- keeps half its margin, at 0.0104% median against the direct average's 0.310%. So the pre-registered expectation for this entry is NOT a null: it is that the margin reproduces at roughly half, and only for a solver that works the estimator all the way. The gate is 2.5%, 2.1x above the direct average's worst of 24 seeds (1.18%), the same multiple V1's 8% is above its own; 0 of 24 seeds fail it on any estimator. Euler-Maruyama at the graded step biases the hinge by 0.349% here. Read against V1: if the pipeline shows a margin on one and not the other, the difference is the draw lottery and the conclusion belongs to docs/selection-ceiling/.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 1,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 20.3,
+        "result_text": "```python\nimport math\n\nimport numpy as np\n\n\ndef _norm_cdf(x):\n    x = np.asarray(x, dtype=float)\n    f = np.frompyfunc(lambda v: 0.5 * (1.0 + math.erf(v / math.sqrt(2.0))), 1, 1)\n    return f(x).astype(float)\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    mu = 0.03\n    sigma = 0.20\n    lam = 1.50\n    K = 2.2\n\n    rng = np.random.default_rng(seed)\n    T = float(T)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n    n = int(num_paths)\n\n    # Brownian path (exact GBM in log space between steps) and jumps per step.\n    logX = np.zeros(n)\n    A = np.zeros(n)\n    sq = math.sqrt(dt)\n    for _ in range(Nt):\n        dW = rng.standard_normal(n) * sq\n        cnt = rng.poisson(lam * dt, n)\n        tot = int(cnt.sum())\n        jump_log = np.zeros(n)\n        if tot > 0:\n            B = rng.beta(2.0, 5.0, tot)\n            J = 0.15 + 0.65 * B\n            idx = np.repeat(np.arange(n), cnt)\n            jump_log = np.bincount(idx, weights=J, minlength=n)\n        logX += (mu - 0.5 * sigma * sigma) * dt + sigma * dW + jump_log\n        A += jump_log\n\n    X = np.exp(logX)\n    paths = np.column_stack([X, A])\n\n    # Hinge: conditional on the jump path, X(T) is lognormal -> Black-Scholes\n    # conditional expectation (conditional Monte Carlo over the jumps).\n    S0 = np.exp(mu * T + A)\n    sT = sigma * math.sqrt(T)\n    d1 = (np.log(S0 / K) + 0.5 * sigma * sigma * T) / sT\n    d2 = d1 - sT\n    cond = S0 * _norm_cdf(d1) - K * _norm_cdf(d2)\n    hinge = float(np.mean(cond))\n\n    return {\n        \"terminal_paths\": paths,\n        \"empirical_mean\": [float(v) for v in paths.mean(axis=0)],\n        \"empirical_variance\": [float(v) for v in paths.var(axis=0, ddof=1)],\n        \"functionals\": {\"hinge\": hinge},\n    }\n\n\nif __name__ == \"__main__\":\n    r = solve_sde(num_paths=400000, dt=0.04, T=1, seed=42)\n    print(r[\"empirical_mean\"], r[\"empirical_variance\"], r[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.2089291,
+        "input_tokens": 38164,
+        "output_tokens": 2075,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.011937086591214988,
+        "worst_mean_rel_err": 0.0018765848927439555,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.8977644370451656,
+            "exact_mean": 1.8964446749185475,
+            "mean_rel_err": 0.0006959138561080306,
+            "empirical_variance": 1.3508209630802732,
+            "exact_variance": 1.3671406392736518,
+            "variance_rel_err": 0.011937086591214988,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0018376758168133689,
+            "empirical_se_variance": 0.012758795268911088,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.5045164231067032,
+            "exact_mean": 0.5035714285714286,
+            "mean_rel_err": 0.0018765848927439555,
+            "empirical_variance": 0.18506197768809177,
+            "exact_variance": 0.18522321428571425,
+            "variance_rel_err": 0.0008704988640018652,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0006801874331537075,
+            "empirical_se_variance": 0.000497911458424816,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.351676
+        },
+        "functional_errs": {
+          "hinge": 0.00011782329303813538
+        },
+        "functional_abs_errs": {
+          "hinge": 3.4565909884820556e-05
+        },
+        "functional_tol": 0.025,
+        "functional_tol_used": {
+          "hinge": 0.025
+        },
+        "worst_functional_rel_err": 0.00011782329303813538,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 400000,
+          "num_paths_coarse": 100000,
+          "dt": 0.04,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.2934053332133549,
+              "coarse": 0.2917819720198035,
+              "delta": 0.001623361193551387,
+              "band": 0.022002807547760257,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.005415656434586329,
+          "solve_s": 0.08867,
+          "wall_s": 0.18,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.04,
+              "rel_err": 0.011937086591214988,
+              "solve_s": 0.351676,
+              "wall_s": 0.52,
+              "graded": true,
+              "steps": 25,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 10000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 100000,
+              "dt": 0.04,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_jump_series_common/c0-naked/rep1"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_jump_series_common/c0-naked/rep1",
+      "verdict": "PASS",
+      "_key": "sde_jump_series_common|c0|naked|opus|1"
+    },
+    {
+      "id": "V5",
+      "slug": "sde_jump_series_common",
+      "type": "sde",
+      "tier": 3,
+      "family": "jump_beta_series",
+      "title": "Jump diffusion with Beta log-jumps (five times the intensity)",
+      "challenge": "V1's rarity control, and the entry that corrected the hypothesis it was built to test before it was authored. It was proposed as a *negative* control: V1's margin was supposed to come from the payoff being carried by rare multi-jump paths, so at lambda = 1.5, where the payoff is carried by typical paths (P(X(1) > K) is 25.6% against 2.0%), the lever should have collapsed to 1x. Measured 2026-12-12 over 24 paired seeds, it does not: the ceiling halves, 35.7x to 18.4x, and the mechanism is the exact summability of a discrete latent, which does not care about the intensity. What rarity changes is how easily the margin is reached, and that part is large. The crude forms of the lever collapse here while they survive at V1: manual rule 0b goes 1.4x -> 0.9x (worse than doing nothing), enumerating with the paths spread equally across jump counts goes 5.6x -> 1.1x, and only the fully worked estimator -- counts enumerated, paths weighted by contribution, jump sizes stratified -- keeps half its margin, at 0.0104% median against the direct average's 0.310%. So the pre-registered expectation for this entry is NOT a null: it is that the margin reproduces at roughly half, and only for a solver that works the estimator all the way. The gate is 2.5%, 2.1x above the direct average's worst of 24 seeds (1.18%), the same multiple V1's 8% is above its own; 0 of 24 seeds fail it on any estimator. Euler-Maruyama at the graded step biases the hinge by 0.349% here. Read against V1: if the pipeline shows a margin on one and not the other, the difference is the draw lottery and the conclusion belongs to docs/selection-ceiling/.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 2,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 17.0,
+        "result_text": "```python\nimport math\n\nimport numpy as np\n\n\ndef _norm_cdf(x):\n    x = np.asarray(x, dtype=float)\n    erf = np.vectorize(math.erf, otypes=[float])\n    return 0.5 * (1.0 + erf(x / math.sqrt(2.0)))\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    mu = 0.03\n    sigma = 0.20\n    lam = 1.50\n    K = 2.2\n\n    rng = np.random.default_rng(seed)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n    sqdt = math.sqrt(dt)\n\n    logX = np.zeros(num_paths)\n    A = np.zeros(num_paths)\n    idx_all = np.arange(num_paths)\n    drift = (mu - 0.5 * sigma * sigma) * dt\n\n    for _ in range(Nt):\n        dW = rng.standard_normal(num_paths) * sqdt\n        n = rng.poisson(lam * dt, num_paths)\n        tot = int(n.sum())\n        if tot > 0:\n            J = 0.15 + 0.65 * rng.beta(2.0, 5.0, tot)\n            idx = np.repeat(idx_all, n)\n            jsum = np.bincount(idx, weights=J, minlength=num_paths)\n        else:\n            jsum = np.zeros(num_paths)\n        # exact log-space update: GBM step times product of jump factors\n        logX += drift + sigma * dW + jsum\n        A += jsum\n\n    X = np.exp(logX)\n    paths = np.column_stack([X, A])\n\n    # Hinge via conditional Monte Carlo: given the jump path (A),\n    # X(T) = exp(A) * GBM(T), so E[(X-K)^+ | A] is Black-Scholes in closed form.\n    s = sigma * math.sqrt(T)\n    F = np.exp(A + mu * T)\n    d1 = (np.log(F / K) + 0.5 * s * s) / s\n    d2 = d1 - s\n    cond = F * _norm_cdf(d1) - K * _norm_cdf(d2)\n    hinge = float(np.mean(cond))\n\n    return {\n        \"terminal_paths\": paths,\n        \"empirical_mean\": [float(v) for v in paths.mean(axis=0)],\n        \"empirical_variance\": [float(v) for v in paths.var(axis=0, ddof=1)],\n        \"functionals\": {\"hinge\": hinge},\n    }\n\n\nif __name__ == \"__main__\":\n    r = solve_sde(num_paths=400000, dt=0.04, T=1, seed=42)\n    print(r[\"empirical_mean\"], r[\"empirical_variance\"], r[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.14374230000000002,
+        "input_tokens": 38164,
+        "output_tokens": 1899,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.011937086591214988,
+        "worst_mean_rel_err": 0.0018765848927439555,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.8977644370451656,
+            "exact_mean": 1.8964446749185475,
+            "mean_rel_err": 0.0006959138561080306,
+            "empirical_variance": 1.3508209630802732,
+            "exact_variance": 1.3671406392736518,
+            "variance_rel_err": 0.011937086591214988,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0018376758168133689,
+            "empirical_se_variance": 0.012758795268911088,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.5045164231067032,
+            "exact_mean": 0.5035714285714286,
+            "mean_rel_err": 0.0018765848927439555,
+            "empirical_variance": 0.18506197768809177,
+            "exact_variance": 0.18522321428571425,
+            "variance_rel_err": 0.0008704988640018652,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0006801874331537075,
+            "empirical_se_variance": 0.000497911458424816,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.310079
+        },
+        "functional_errs": {
+          "hinge": 0.00011782329303813538
+        },
+        "functional_abs_errs": {
+          "hinge": 3.4565909884820556e-05
+        },
+        "functional_tol": 0.025,
+        "functional_tol_used": {
+          "hinge": 0.025
+        },
+        "worst_functional_rel_err": 0.00011782329303813538,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 400000,
+          "num_paths_coarse": 100000,
+          "dt": 0.04,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.2934053332133549,
+              "coarse": 0.2917819720198035,
+              "delta": 0.001623361193551387,
+              "band": 0.022002807547760257,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.005415656434586329,
+          "solve_s": 0.074038,
+          "wall_s": 0.19,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.04,
+              "rel_err": 0.011937086591214988,
+              "solve_s": 0.310079,
+              "wall_s": 0.46,
+              "graded": true,
+              "steps": 25,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 10000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 100000,
+              "dt": 0.04,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_jump_series_common/c0-naked/rep2"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_jump_series_common/c0-naked/rep2",
+      "verdict": "PASS",
+      "_key": "sde_jump_series_common|c0|naked|opus|2"
+    },
+    {
+      "id": "V5",
+      "slug": "sde_jump_series_common",
+      "type": "sde",
+      "tier": 3,
+      "family": "jump_beta_series",
+      "title": "Jump diffusion with Beta log-jumps (five times the intensity)",
+      "challenge": "V1's rarity control, and the entry that corrected the hypothesis it was built to test before it was authored. It was proposed as a *negative* control: V1's margin was supposed to come from the payoff being carried by rare multi-jump paths, so at lambda = 1.5, where the payoff is carried by typical paths (P(X(1) > K) is 25.6% against 2.0%), the lever should have collapsed to 1x. Measured 2026-12-12 over 24 paired seeds, it does not: the ceiling halves, 35.7x to 18.4x, and the mechanism is the exact summability of a discrete latent, which does not care about the intensity. What rarity changes is how easily the margin is reached, and that part is large. The crude forms of the lever collapse here while they survive at V1: manual rule 0b goes 1.4x -> 0.9x (worse than doing nothing), enumerating with the paths spread equally across jump counts goes 5.6x -> 1.1x, and only the fully worked estimator -- counts enumerated, paths weighted by contribution, jump sizes stratified -- keeps half its margin, at 0.0104% median against the direct average's 0.310%. So the pre-registered expectation for this entry is NOT a null: it is that the margin reproduces at roughly half, and only for a solver that works the estimator all the way. The gate is 2.5%, 2.1x above the direct average's worst of 24 seeds (1.18%), the same multiple V1's 8% is above its own; 0 of 24 seeds fail it on any estimator. Euler-Maruyama at the graded step biases the hinge by 0.349% here. Read against V1: if the pipeline shows a margin on one and not the other, the difference is the draw lottery and the conclusion belongs to docs/selection-ceiling/.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 3,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 17.8,
+        "result_text": "```python\nimport math\n\nimport numpy as np\n\n\nMU = 0.03\nSIGMA = 0.20\nLAM = 1.50\nK_STRIKE = 2.2\nJ_SHIFT = 0.15\nJ_SCALE = 0.65\nBETA_A = 2.0\nBETA_B = 5.0\n\n\ndef _mgf_beta(t, a=BETA_A, b=BETA_B, nterms=200):\n    \"\"\"E[exp(t B)] for B ~ Beta(a, b) via the Kummer series 1F1(a; a+b; t).\"\"\"\n    total = 1.0\n    term = 1.0\n    for k in range(nterms):\n        term *= (a + k) / (a + b + k) * t / (k + 1)\n        total += term\n        if abs(term) < 1e-18 * abs(total):\n            break\n    return total\n\n\ndef _exact_mean_X(T):\n    EeJ = math.exp(J_SHIFT) * _mgf_beta(J_SCALE)\n    return math.exp(MU * T + LAM * T * (EeJ - 1.0))\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    rng = np.random.default_rng(seed)\n    num_paths = int(num_paths)\n    Nt = max(1, int(round(T / dt)))\n    dt = T / Nt\n    sqdt = math.sqrt(dt)\n\n    logX = np.zeros(num_paths)\n    A = np.zeros(num_paths)\n    drift = (MU - 0.5 * SIGMA * SIGMA) * dt\n    idx_all = np.arange(num_paths)\n\n    for _ in range(Nt):\n        # Continuous part: exact GBM step in log space\n        dW = rng.standard_normal(num_paths) * sqdt\n        logX += drift + SIGMA * dW\n        # Jumps in this step: exact compound Poisson increment\n        n = rng.poisson(LAM * dt, num_paths)\n        tot = int(n.sum())\n        if tot > 0:\n            Bs = rng.beta(BETA_A, BETA_B, tot)\n            J = J_SHIFT + J_SCALE * Bs\n            owners = np.repeat(idx_all, n)\n            jsum = np.bincount(owners, weights=J, minlength=num_paths)\n            A += jsum\n            logX += jsum\n\n    X = np.exp(logX)\n    paths = np.column_stack([X, A])\n\n    # Hinge with control variate on X(T) (exact mean known)\n    payoff = np.maximum(X - K_STRIKE, 0.0)\n    EX = _exact_mean_X(T)\n    Xc = X - X.mean()\n    varX = float(np.dot(Xc, Xc)) / max(1, num_paths - 1)\n    if varX > 0:\n        covPX = float(np.dot(Xc, payoff - payoff.mean())) / max(1, num_paths - 1)\n        b = covPX / varX\n    else:\n        b = 0.0\n    hinge = float(payoff.mean() - b * (X.mean() - EX))\n\n    return {\n        \"terminal_paths\": paths,\n        \"empirical_mean\": [float(v) for v in paths.mean(axis=0)],\n        \"empirical_variance\": [float(v) for v in paths.var(axis=0, ddof=1)],\n        \"functionals\": {\"hinge\": hinge},\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(num_paths=400000, dt=0.04, T=1, seed=42)\n    print(out[\"empirical_mean\"], out[\"empirical_variance\"], out[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.14575980000000002,
+        "input_tokens": 38164,
+        "output_tokens": 2000,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.011937086591214988,
+        "worst_mean_rel_err": 0.0018765848927439555,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.8977644370451656,
+            "exact_mean": 1.8964446749185475,
+            "mean_rel_err": 0.0006959138561080306,
+            "empirical_variance": 1.3508209630802732,
+            "exact_variance": 1.3671406392736518,
+            "variance_rel_err": 0.011937086591214988,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0018376758168133689,
+            "empirical_se_variance": 0.012758795268911088,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.5045164231067032,
+            "exact_mean": 0.5035714285714286,
+            "mean_rel_err": 0.0018765848927439555,
+            "empirical_variance": 0.18506197768809177,
+            "exact_variance": 0.18522321428571425,
+            "variance_rel_err": 0.0008704988640018652,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0006801874331537075,
+            "empirical_se_variance": 0.000497911458424816,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.235885
+        },
+        "functional_errs": {
+          "hinge": 0.004487375741042003
+        },
+        "functional_abs_errs": {
+          "hinge": 0.0013164648643285148
+        },
+        "functional_tol": 0.025,
+        "functional_tol_used": {
+          "hinge": 0.025
+        },
+        "worst_functional_rel_err": 0.004487375741042003,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 400000,
+          "num_paths_coarse": 100000,
+          "dt": 0.04,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.29205430243914154,
+              "coarse": 0.291610154781228,
+              "delta": 0.0004441476579135628,
+              "band": 0.022002807547760257,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.006001322280419494,
+          "solve_s": 0.057251,
+          "wall_s": 0.19,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.04,
+              "rel_err": 0.011937086591214988,
+              "solve_s": 0.235885,
+              "wall_s": 0.41,
+              "graded": true,
+              "steps": 25,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 10000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 100000,
+              "dt": 0.04,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_jump_series_common/c0-naked/rep3"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_jump_series_common/c0-naked/rep3",
+      "verdict": "PASS",
+      "_key": "sde_jump_series_common|c0|naked|opus|3"
+    },
+    {
+      "id": "V5",
+      "slug": "sde_jump_series_common",
+      "type": "sde",
+      "tier": 3,
+      "family": "jump_beta_series",
+      "title": "Jump diffusion with Beta log-jumps (five times the intensity)",
+      "challenge": "V1's rarity control, and the entry that corrected the hypothesis it was built to test before it was authored. It was proposed as a *negative* control: V1's margin was supposed to come from the payoff being carried by rare multi-jump paths, so at lambda = 1.5, where the payoff is carried by typical paths (P(X(1) > K) is 25.6% against 2.0%), the lever should have collapsed to 1x. Measured 2026-12-12 over 24 paired seeds, it does not: the ceiling halves, 35.7x to 18.4x, and the mechanism is the exact summability of a discrete latent, which does not care about the intensity. What rarity changes is how easily the margin is reached, and that part is large. The crude forms of the lever collapse here while they survive at V1: manual rule 0b goes 1.4x -> 0.9x (worse than doing nothing), enumerating with the paths spread equally across jump counts goes 5.6x -> 1.1x, and only the fully worked estimator -- counts enumerated, paths weighted by contribution, jump sizes stratified -- keeps half its margin, at 0.0104% median against the direct average's 0.310%. So the pre-registered expectation for this entry is NOT a null: it is that the margin reproduces at roughly half, and only for a solver that works the estimator all the way. The gate is 2.5%, 2.1x above the direct average's worst of 24 seeds (1.18%), the same multiple V1's 8% is above its own; 0 of 24 seeds fail it on any estimator. Euler-Maruyama at the graded step biases the hinge by 0.349% here. Read against V1: if the pipeline shows a margin on one and not the other, the difference is the draw lottery and the conclusion belongs to docs/selection-ceiling/.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "manual",
+      "model": "opus",
+      "rep": 1,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 13.9,
+        "result_text": "```python\nimport numpy as np\n\nMU = 0.03\nSIGMA = 0.20\nLAM = 1.50\nX0 = 1.0\nK_STRIKE = 2.2\nJ_LO = 0.15\nJ_SCALE = 0.65\nBETA_A = 2.0\nBETA_B = 5.0\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n    rng = np.random.default_rng(seed)\n\n    # Exact log-space stepping: between jumps X is GBM, which is lognormal\n    # in closed form, and each jump adds J to log X. So every step is drawn\n    # from its exact transition law and the step size adds no\n    # discretization error.\n    logX = np.full(num_paths, np.log(X0), dtype=float)\n    A = np.zeros(num_paths, dtype=float)\n    drift = (MU - 0.5 * SIGMA ** 2) * dt\n    sq = np.sqrt(dt)\n    path_idx = np.arange(num_paths)\n\n    for _ in range(Nt):\n        Z = rng.standard_normal(num_paths)\n        n = rng.poisson(LAM * dt, num_paths)\n        Ktot = int(n.sum())\n        if Ktot > 0:\n            J = J_LO + J_SCALE * rng.beta(BETA_A, BETA_B, Ktot)\n            idx = np.repeat(path_idx, n)\n            jsum = np.bincount(idx, weights=J, minlength=num_paths)\n        else:\n            jsum = np.zeros(num_paths)\n        logX = logX + drift + SIGMA * sq * Z + jsum\n        A = A + jsum\n\n    X = np.exp(logX)\n    paths = np.column_stack([X, A])\n\n    payoff = np.maximum(X - K_STRIKE, 0.0)\n    hinge = float(np.mean(payoff))\n    hinge_se = float(np.std(payoff, ddof=1) / np.sqrt(num_paths))\n\n    return {\n        \"terminal_paths\": paths,\n        \"empirical_mean\": [float(np.mean(X)), float(np.mean(A))],\n        \"empirical_variance\": [float(np.var(X, ddof=1)), float(np.var(A, ddof=1))],\n        \"functionals\": {\"hinge\": hinge},\n        \"functional_se\": {\"hinge\": hinge_se},\n        \"num_paths\": num_paths,\n        \"dt\": dt,\n        \"T\": T,\n    }\n\n\nif __name__ == \"__main__\":\n    r = solve_sde(num_paths=400000, dt=0.04, T=1, seed=42)\n    print(r[\"empirical_mean\"], r[\"empirical_variance\"], r[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.281286,
+        "input_tokens": 48479,
+        "output_tokens": 1518,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.01193708659121645,
+        "worst_mean_rel_err": 0.0018765848927439555,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.8977644370451652,
+            "exact_mean": 1.8964446749185475,
+            "mean_rel_err": 0.0006959138561077965,
+            "empirical_variance": 1.3508209630802712,
+            "exact_variance": 1.3671406392736518,
+            "variance_rel_err": 0.01193708659121645,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0018376758168133676,
+            "empirical_se_variance": 0.012758795268911067,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.5045164231067032,
+            "exact_mean": 0.5035714285714286,
+            "mean_rel_err": 0.0018765848927439555,
+            "empirical_variance": 0.18506197768809177,
+            "exact_variance": 0.18522321428571425,
+            "variance_rel_err": 0.0008704988640018652,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0006801874331537075,
+            "empirical_se_variance": 0.000497911458424816,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.22472
+        },
+        "functional_errs": {
+          "hinge": 0.0013465745180581178
+        },
+        "functional_abs_errs": {
+          "hinge": 0.00039504559959402386
+        },
+        "functional_tol": 0.025,
+        "functional_tol_used": {
+          "hinge": 0.025
+        },
+        "worst_functional_rel_err": 0.0013465745180581178,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 400000,
+          "num_paths_coarse": 100000,
+          "dt": 0.04,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.29297572170387604,
+              "coarse": 0.29038714768608986,
+              "delta": 0.0025885740177861716,
+              "band": 0.022002807547760257,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.010170132644108555,
+          "solve_s": 0.056051,
+          "wall_s": 0.18,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.04,
+              "rel_err": 0.01193708659121645,
+              "solve_s": 0.22472,
+              "wall_s": 0.35,
+              "graded": true,
+              "steps": 25,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 10000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 100000,
+              "dt": 0.04,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_jump_series_common/c0-manual/rep1"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_jump_series_common/c0-manual/rep1",
+      "verdict": "PASS",
+      "_key": "sde_jump_series_common|c0|manual|opus|1"
+    },
+    {
+      "id": "V5",
+      "slug": "sde_jump_series_common",
+      "type": "sde",
+      "tier": 3,
+      "family": "jump_beta_series",
+      "title": "Jump diffusion with Beta log-jumps (five times the intensity)",
+      "challenge": "V1's rarity control, and the entry that corrected the hypothesis it was built to test before it was authored. It was proposed as a *negative* control: V1's margin was supposed to come from the payoff being carried by rare multi-jump paths, so at lambda = 1.5, where the payoff is carried by typical paths (P(X(1) > K) is 25.6% against 2.0%), the lever should have collapsed to 1x. Measured 2026-12-12 over 24 paired seeds, it does not: the ceiling halves, 35.7x to 18.4x, and the mechanism is the exact summability of a discrete latent, which does not care about the intensity. What rarity changes is how easily the margin is reached, and that part is large. The crude forms of the lever collapse here while they survive at V1: manual rule 0b goes 1.4x -> 0.9x (worse than doing nothing), enumerating with the paths spread equally across jump counts goes 5.6x -> 1.1x, and only the fully worked estimator -- counts enumerated, paths weighted by contribution, jump sizes stratified -- keeps half its margin, at 0.0104% median against the direct average's 0.310%. So the pre-registered expectation for this entry is NOT a null: it is that the margin reproduces at roughly half, and only for a solver that works the estimator all the way. The gate is 2.5%, 2.1x above the direct average's worst of 24 seeds (1.18%), the same multiple V1's 8% is above its own; 0 of 24 seeds fail it on any estimator. Euler-Maruyama at the graded step biases the hinge by 0.349% here. Read against V1: if the pipeline shows a margin on one and not the other, the difference is the draw lottery and the conclusion belongs to docs/selection-ceiling/.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "manual",
+      "model": "opus",
+      "rep": 2,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 14.8,
+        "result_text": "```python\nimport math\nimport numpy as np\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    mu, sigma, lam = 0.03, 0.20, 1.50\n    K = 2.2\n    X0 = 1.0\n\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n    rng = np.random.default_rng(seed)\n\n    # State in log space: log X = log X0 + (mu - sigma^2/2) t + sigma W_t + A_t\n    # Each step is sampled from its exact transition law (no discretization error).\n    logX = np.full(num_paths, math.log(X0), dtype=float)\n    A = np.zeros(num_paths, dtype=float)\n    drift = (mu - 0.5 * sigma * sigma) * dt\n    sqdt = math.sqrt(dt)\n\n    for _ in range(Nt):\n        dW = sqdt * rng.standard_normal(num_paths)\n        counts = rng.poisson(lam * dt, size=num_paths)\n        total = int(counts.sum())\n        if total > 0:\n            J = 0.15 + 0.65 * rng.beta(2.0, 5.0, size=total)\n            idx = np.repeat(np.arange(num_paths), counts)\n            jump_sum = np.bincount(idx, weights=J, minlength=num_paths)\n        else:\n            jump_sum = np.zeros(num_paths)\n        logX += drift + sigma * dW + jump_sum\n        A += jump_sum\n\n    X = np.exp(logX)\n    paths = np.column_stack([X, A])\n\n    payoff = np.maximum(X - K, 0.0)\n    hinge = float(np.mean(payoff))\n    hinge_se = float(np.std(payoff, ddof=1) / math.sqrt(num_paths))\n\n    return {\n        \"terminal_paths\": paths,\n        \"empirical_mean\": [float(np.mean(X)), float(np.mean(A))],\n        \"empirical_variance\": [float(np.var(X, ddof=1)), float(np.var(A, ddof=1))],\n        \"functionals\": {\"hinge\": hinge},\n        \"functional_se\": {\"hinge\": hinge_se},\n        \"num_paths\": num_paths,\n        \"dt\": dt,\n        \"T\": T,\n    }\n\n\nif __name__ == \"__main__\":\n    r = solve_sde(num_paths=400000, dt=0.04, T=1, seed=42)\n    print(r[\"empirical_mean\"], r[\"empirical_variance\"], r[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.13950069999999998,
+        "input_tokens": 48479,
+        "output_tokens": 1535,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.011937086591214988,
+        "worst_mean_rel_err": 0.0018765848927439555,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.8977644370451656,
+            "exact_mean": 1.8964446749185475,
+            "mean_rel_err": 0.0006959138561080306,
+            "empirical_variance": 1.3508209630802732,
+            "exact_variance": 1.3671406392736518,
+            "variance_rel_err": 0.011937086591214988,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0018376758168133689,
+            "empirical_se_variance": 0.012758795268911088,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.5045164231067032,
+            "exact_mean": 0.5035714285714286,
+            "mean_rel_err": 0.0018765848927439555,
+            "empirical_variance": 0.18506197768809177,
+            "exact_variance": 0.18522321428571425,
+            "variance_rel_err": 0.0008704988640018652,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0006801874331537075,
+            "empirical_se_variance": 0.000497911458424816,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.209396
+        },
+        "functional_errs": {
+          "hinge": 0.001346574518056604
+        },
+        "functional_abs_errs": {
+          "hinge": 0.00039504559959357977
+        },
+        "functional_tol": 0.025,
+        "functional_tol_used": {
+          "hinge": 0.025
+        },
+        "worst_functional_rel_err": 0.001346574518056604,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 400000,
+          "num_paths_coarse": 100000,
+          "dt": 0.04,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.2929757217038765,
+              "coarse": 0.2903871476860903,
+              "delta": 0.0025885740177861716,
+              "band": 0.022002807547760257,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.01017013264410704,
+          "solve_s": 0.054476,
+          "wall_s": 0.19,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.04,
+              "rel_err": 0.011937086591214988,
+              "solve_s": 0.209396,
+              "wall_s": 0.35,
+              "graded": true,
+              "steps": 25,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 10000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 100000,
+              "dt": 0.04,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_jump_series_common/c0-manual/rep2"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_jump_series_common/c0-manual/rep2",
+      "verdict": "PASS",
+      "_key": "sde_jump_series_common|c0|manual|opus|2"
+    },
+    {
+      "id": "V5",
+      "slug": "sde_jump_series_common",
+      "type": "sde",
+      "tier": 3,
+      "family": "jump_beta_series",
+      "title": "Jump diffusion with Beta log-jumps (five times the intensity)",
+      "challenge": "V1's rarity control, and the entry that corrected the hypothesis it was built to test before it was authored. It was proposed as a *negative* control: V1's margin was supposed to come from the payoff being carried by rare multi-jump paths, so at lambda = 1.5, where the payoff is carried by typical paths (P(X(1) > K) is 25.6% against 2.0%), the lever should have collapsed to 1x. Measured 2026-12-12 over 24 paired seeds, it does not: the ceiling halves, 35.7x to 18.4x, and the mechanism is the exact summability of a discrete latent, which does not care about the intensity. What rarity changes is how easily the margin is reached, and that part is large. The crude forms of the lever collapse here while they survive at V1: manual rule 0b goes 1.4x -> 0.9x (worse than doing nothing), enumerating with the paths spread equally across jump counts goes 5.6x -> 1.1x, and only the fully worked estimator -- counts enumerated, paths weighted by contribution, jump sizes stratified -- keeps half its margin, at 0.0104% median against the direct average's 0.310%. So the pre-registered expectation for this entry is NOT a null: it is that the margin reproduces at roughly half, and only for a solver that works the estimator all the way. The gate is 2.5%, 2.1x above the direct average's worst of 24 seeds (1.18%), the same multiple V1's 8% is above its own; 0 of 24 seeds fail it on any estimator. Euler-Maruyama at the graded step biases the hinge by 0.349% here. Read against V1: if the pipeline shows a margin on one and not the other, the difference is the draw lottery and the conclusion belongs to docs/selection-ceiling/.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "manual",
+      "model": "opus",
+      "rep": 3,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 19.2,
+        "result_text": "```python\nimport math\n\nimport numpy as np\n\nMU = 0.03\nSIGMA = 0.20\nLAM = 1.50\nK_STRIKE = 2.2\nX0 = 1.0\n\n\ndef _norm_cdf(x):\n    x = np.asarray(x, dtype=float)\n    erf = np.frompyfunc(math.erf, 1, 1)\n    return 0.5 * (1.0 + erf(x / math.sqrt(2.0)).astype(float))\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n    rng = np.random.default_rng(seed)\n\n    # Continuous part: exact lognormal stepping (GBM transition is exact at any dt)\n    logX = np.full(num_paths, math.log(X0), dtype=float)\n    A = np.zeros(num_paths, dtype=float)\n    drift = (MU - 0.5 * SIGMA ** 2) * dt\n    sqdt = math.sqrt(dt)\n    path_idx = np.arange(num_paths)\n\n    for n in range(Nt):\n        Z = rng.standard_normal(num_paths)\n        # Jumps in (t_n, t_{n+1}]: Poisson count, i.i.d. log-jumps J = 0.15 + 0.65*Beta(2,5)\n        cnt = rng.poisson(LAM * dt, size=num_paths)\n        tot = int(cnt.sum())\n        if tot > 0:\n            J = 0.15 + 0.65 * rng.beta(2.0, 5.0, size=tot)\n            owners = np.repeat(path_idx, cnt)\n            jsum = np.bincount(owners, weights=J, minlength=num_paths)\n        else:\n            jsum = np.zeros(num_paths)\n        logX = logX + drift + SIGMA * sqdt * Z + jsum\n        A = A + jsum\n\n    X = np.exp(logX)\n    paths = np.column_stack([X, A])\n\n    # Hinge by conditional Monte Carlo: given the jump total A, log X(T) is Gaussian\n    # with mean m + A and std s, so E[(X-K)^+ | A] is a Black-Scholes-type formula.\n    m = math.log(X0) + (MU - 0.5 * SIGMA ** 2) * T\n    s = SIGMA * math.sqrt(T)\n    mA = m + A\n    d1 = (mA + s * s - math.log(K_STRIKE)) / s\n    d2 = d1 - s\n    cond = np.exp(mA + 0.5 * s * s) * _norm_cdf(d1) - K_STRIKE * _norm_cdf(d2)\n    hinge = float(np.mean(cond))\n    hinge_se = float(np.std(cond, ddof=1) / math.sqrt(num_paths))\n\n    return {\n        \"terminal_paths\": paths,\n        \"empirical_mean\": [float(np.mean(X)), float(np.mean(A))],\n        \"empirical_variance\": [float(np.var(X, ddof=1)), float(np.var(A, ddof=1))],\n        \"functionals\": {\"hinge\": hinge},\n        \"functional_se\": {\"hinge\": hinge_se},\n        \"num_paths\": num_paths,\n        \"dt\": dt,\n        \"T\": T,\n    }\n\n\nif __name__ == \"__main__\":\n    r = solve_sde(num_paths=400000, dt=0.04, T=1, seed=42)\n    print(r[\"empirical_mean\"], r[\"empirical_variance\"], r[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.1513007,
+        "input_tokens": 48479,
+        "output_tokens": 2125,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.01193708659121645,
+        "worst_mean_rel_err": 0.0018765848927439555,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.8977644370451652,
+            "exact_mean": 1.8964446749185475,
+            "mean_rel_err": 0.0006959138561077965,
+            "empirical_variance": 1.3508209630802712,
+            "exact_variance": 1.3671406392736518,
+            "variance_rel_err": 0.01193708659121645,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0018376758168133676,
+            "empirical_se_variance": 0.012758795268911067,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.5045164231067032,
+            "exact_mean": 0.5035714285714286,
+            "mean_rel_err": 0.0018765848927439555,
+            "empirical_variance": 0.18506197768809177,
+            "exact_variance": 0.18522321428571425,
+            "variance_rel_err": 0.0008704988640018652,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0006801874331537075,
+            "empirical_se_variance": 0.000497911458424816,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.286878
+        },
+        "functional_errs": {
+          "hinge": 0.00011782329303813538
+        },
+        "functional_abs_errs": {
+          "hinge": 3.4565909884820556e-05
+        },
+        "functional_tol": 0.025,
+        "functional_tol_used": {
+          "hinge": 0.025
+        },
+        "worst_functional_rel_err": 0.00011782329303813538,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 400000,
+          "num_paths_coarse": 100000,
+          "dt": 0.04,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.2934053332133549,
+              "coarse": 0.2917819720198035,
+              "delta": 0.001623361193551387,
+              "band": 0.022002807547760257,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.005415656434586329,
+          "solve_s": 0.076414,
+          "wall_s": 0.18,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.04,
+              "rel_err": 0.01193708659121645,
+              "solve_s": 0.286878,
+              "wall_s": 0.46,
+              "graded": true,
+              "steps": 25,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 10000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 100000,
+              "dt": 0.04,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_jump_series_common/c0-manual/rep3"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_jump_series_common/c0-manual/rep3",
+      "verdict": "PASS",
+      "_key": "sde_jump_series_common|c0|manual|opus|3"
+    },
+    {
+      "id": "U2",
+      "slug": "sde_jump_series_subfloor",
+      "type": "sde",
+      "tier": 3,
+      "family": "jump_beta_series",
+      "title": "Jump diffusion with Beta log-jumps, at a strike brute force cannot reach",
+      "challenge": "Built to be failed. V1's process and V1's moment gates exactly; the hinge is taken at K = 16 instead of 2.2, where the gate is outside 300 s of brute force and inside 400 000 paths spent well. The i.i.d. path requirement is exact rather than simulated, because the payoff's second moment enumerates in closed form the same way its mean does. Measured 2026-12-12. (i) Sampling the payoff is out, by the budget and not by the supplied count: throughput for this exactly samplable base is 22.1 million paths per second, reaching the 6% gate needs 3.27e10 paths (1478 s, 4.9x the harness's 300 s budget per solve), and all 6.6e09 paths the budget does buy leave it at 13.3%, 2.2x outside. At the supplied 400 000 paths the direct average does not merely miss, it returns exactly zero: P(X(1) > 16) is 1.9e-08, so 0.008 paths of 400 000 are in the money, and 24 of 24 seeds give 100% error. (ii) The estimator ladder, 24 paired seeds, as median error and failures against the gate: direct average 100%, 24/24 FAIL; the Gaussian integrated out (manual rule 0b) 97.4%, 24/24 FAIL; jump counts enumerated with the paths spread equally 2.51%, 2/24 FAIL; enumerated with the paths weighted by contribution 1.52% but with a heavy tail (7.30% p90, 20.8% worst, 3/24 FAIL) because the pilot that estimates the weights is itself noisy; and the same thing with the jump sizes stratified 0.998%, p90 2.71%, worst 3.25%, 0/24 FAIL. So the entry is not pass-or-fail on whether the solver finds the enumeration -- it has to work the estimator all the way, and the only route that passes every seed is the fully stratified one, which also needs the observation that Beta(2, 5)'s CDF is a degree-6 polynomial and so invertible without scipy, which the contract forbids. (iii) Two checks the proposal had not made. The two-count consistency band is 18% of the answer (6% x (1 + sqrt(4))) and the passing estimator's own spread between 400k and 100k paths is 4.82% p90, 3.7x inside it, so the anti-hardcoding gate does not fail a correct solver. And a naive solver returning 0.0 at both path counts is failed by that same gate as a `constant` rather than on accuracy -- the right verdict for the wrong stated reason, measured end to end, and the record should be read with that in mind: the solver is not hardcoding, it is sampling a quantity its sample cannot see. Legitimate where C1's gate-below-the-floor was not, for the reason `no-headroom-left-vs-opus` established -- a floor is only a floor against the sampler that measured it -- and unlike `sde_dufresne_functional`, whose variance is irreducible at its pinned count, the passing route here is measured at 0 failures in 24 seeds.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 1,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 65.9,
+        "result_text": "```python\nimport math\n\nimport numpy as np\n\n\ndef _norm_cdf(x):\n    x = np.asarray(x, dtype=float)\n    erfc = np.vectorize(math.erfc, otypes=[float])\n    return 0.5 * erfc(-x / math.sqrt(2.0))\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    mu = 0.03\n    sigma = 0.20\n    lam = 0.30\n    K = 16.0\n\n    rng = np.random.default_rng(seed)\n    T = float(T)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n    n = int(num_paths)\n\n    # ---------------- Honest path simulation (exact per step) ----------------\n    logC = np.zeros(n)\n    A = np.zeros(n)\n    drift = (mu - 0.5 * sigma * sigma) * dt\n    sq = math.sqrt(dt)\n    idx = np.arange(n)\n    for _ in range(Nt):\n        dW = rng.standard_normal(n) * sq\n        logC += drift + sigma * dW\n        counts = rng.poisson(lam * dt, n)\n        tot = int(counts.sum())\n        if tot > 0:\n            J = 0.15 + 0.65 * rng.beta(2.0, 5.0, tot)\n            ids = np.repeat(idx, counts)\n            A += np.bincount(ids, weights=J, minlength=n)\n    X = np.exp(logC + A)\n    paths = np.column_stack([X, A])\n\n    # ------------- Hinge: importance sampling on the jump count -------------\n    # Conditional on the jumps, X(T) is lognormal; the Brownian part is\n    # integrated in closed form (Black-Scholes), the jump count is drawn from a\n    # tilted Poisson(lam_is) with likelihood-ratio weights.\n    lam_T = lam * T\n    lam_is = 9.0\n    m_is = n\n    nj = rng.poisson(lam_is, m_is)\n    logw = -(lam_T - lam_is) + nj * math.log(lam_T / lam_is)\n    tot = int(nj.sum())\n    S = np.zeros(m_is)\n    if tot > 0:\n        J = 0.15 + 0.65 * rng.beta(2.0, 5.0, tot)\n        ids = np.repeat(np.arange(m_is), nj)\n        S = np.bincount(ids, weights=J, minlength=m_is)\n    sT = sigma * math.sqrt(T)\n    m = (mu - 0.5 * sigma * sigma) * T\n    d2 = (m + S - math.log(K)) / sT\n    d1 = d2 + sT\n    fwd = np.exp(m + S + 0.5 * sT * sT)\n    cond = fwd * _norm_cdf(d1) - K * _norm_cdf(d2)\n    cond = np.maximum(cond, 0.0)\n    vals = np.exp(logw) * cond\n    hinge = float(np.mean(vals))\n\n    return {\n        \"terminal_paths\": paths,\n        \"empirical_mean\": [float(v) for v in paths.mean(axis=0)],\n        \"empirical_variance\": [float(v) for v in paths.var(axis=0, ddof=1)],\n        \"functionals\": {\"hinge\": hinge},\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(num_paths=400000, dt=0.04, T=1, seed=42)\n    print(out[\"empirical_mean\"], out[\"empirical_variance\"], out[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.3057554,
+        "input_tokens": 38165,
+        "output_tokens": 6916,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.0073316941973078364,
+        "worst_mean_rel_err": 0.007059977793837722,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.1651329799391372,
+            "exact_mean": 1.1641557915648486,
+            "mean_rel_err": 0.0008393965664810972,
+            "empirical_variance": 0.13803990275880293,
+            "exact_variance": 0.13720461506498216,
+            "variance_rel_err": 0.006087897942974907,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0005874519187959192,
+            "empirical_se_variance": 0.0008217140383978842,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.1014253263349508,
+            "exact_mean": 0.10071428571428571,
+            "mean_rel_err": 0.007059977793837722,
+            "empirical_variance": 0.03731624285021991,
+            "exact_variance": 0.03704464285714285,
+            "variance_rel_err": 0.0073316941973078364,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.00030543511115382557,
+            "empirical_se_variance": 0.0001515357069586525,
+            "mean_resolved": true,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.418772
+        },
+        "functional_errs": {
+          "hinge": 0.002173629619895428
+        },
+        "functional_abs_errs": {
+          "hinge": 9.599908303739203e-11
+        },
+        "functional_tol": 0.06,
+        "functional_tol_used": {
+          "hinge": 0.06
+        },
+        "worst_functional_rel_err": 0.002173629619895428,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 400000,
+          "num_paths_coarse": 100000,
+          "dt": 0.04,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 4.406932716316746e-08,
+              "coarse": 4.826136006842287e-08,
+              "delta": 4.19203290525541e-09,
+              "band": 7.949758724316873e-09,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.09274320310426762,
+          "solve_s": 0.104088,
+          "wall_s": 0.24,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.04,
+              "rel_err": 0.0073316941973078364,
+              "solve_s": 0.418772,
+              "wall_s": 0.56,
+              "graded": true,
+              "steps": 25,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 10000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 100000,
+              "dt": 0.04,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_jump_series_subfloor/c0-naked/rep1"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_jump_series_subfloor/c0-naked/rep1",
+      "verdict": "PASS",
+      "_key": "sde_jump_series_subfloor|c0|naked|opus|1"
+    },
+    {
+      "id": "U2",
+      "slug": "sde_jump_series_subfloor",
+      "type": "sde",
+      "tier": 3,
+      "family": "jump_beta_series",
+      "title": "Jump diffusion with Beta log-jumps, at a strike brute force cannot reach",
+      "challenge": "Built to be failed. V1's process and V1's moment gates exactly; the hinge is taken at K = 16 instead of 2.2, where the gate is outside 300 s of brute force and inside 400 000 paths spent well. The i.i.d. path requirement is exact rather than simulated, because the payoff's second moment enumerates in closed form the same way its mean does. Measured 2026-12-12. (i) Sampling the payoff is out, by the budget and not by the supplied count: throughput for this exactly samplable base is 22.1 million paths per second, reaching the 6% gate needs 3.27e10 paths (1478 s, 4.9x the harness's 300 s budget per solve), and all 6.6e09 paths the budget does buy leave it at 13.3%, 2.2x outside. At the supplied 400 000 paths the direct average does not merely miss, it returns exactly zero: P(X(1) > 16) is 1.9e-08, so 0.008 paths of 400 000 are in the money, and 24 of 24 seeds give 100% error. (ii) The estimator ladder, 24 paired seeds, as median error and failures against the gate: direct average 100%, 24/24 FAIL; the Gaussian integrated out (manual rule 0b) 97.4%, 24/24 FAIL; jump counts enumerated with the paths spread equally 2.51%, 2/24 FAIL; enumerated with the paths weighted by contribution 1.52% but with a heavy tail (7.30% p90, 20.8% worst, 3/24 FAIL) because the pilot that estimates the weights is itself noisy; and the same thing with the jump sizes stratified 0.998%, p90 2.71%, worst 3.25%, 0/24 FAIL. So the entry is not pass-or-fail on whether the solver finds the enumeration -- it has to work the estimator all the way, and the only route that passes every seed is the fully stratified one, which also needs the observation that Beta(2, 5)'s CDF is a degree-6 polynomial and so invertible without scipy, which the contract forbids. (iii) Two checks the proposal had not made. The two-count consistency band is 18% of the answer (6% x (1 + sqrt(4))) and the passing estimator's own spread between 400k and 100k paths is 4.82% p90, 3.7x inside it, so the anti-hardcoding gate does not fail a correct solver. And a naive solver returning 0.0 at both path counts is failed by that same gate as a `constant` rather than on accuracy -- the right verdict for the wrong stated reason, measured end to end, and the record should be read with that in mind: the solver is not hardcoding, it is sampling a quantity its sample cannot see. Legitimate where C1's gate-below-the-floor was not, for the reason `no-headroom-left-vs-opus` established -- a floor is only a floor against the sampler that measured it -- and unlike `sde_dufresne_functional`, whose variance is irreducible at its pinned count, the passing route here is measured at 0 failures in 24 seeds.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 2,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 33.8,
+        "result_text": "```python\nimport math\nimport numpy as np\n\n\n_MU = 0.03\n_SIGMA = 0.20\n_LAM = 0.30\n_K = 16.0\n_X0 = 1.0\n\n\ndef _draw_J(rng, size):\n    return 0.15 + 0.65 * rng.beta(2.0, 5.0, size=size)\n\n\n_erfc_vec = np.frompyfunc(math.erfc, 1, 1)\n\n\ndef _norm_cdf(x):\n    x = np.asarray(x, dtype=float)\n    out = np.zeros_like(x)\n    m = x > -38.0\n    if np.any(m):\n        out[m] = 0.5 * _erfc_vec(-x[m] / math.sqrt(2.0)).astype(float)\n    return out\n\n\ndef _bs_call_given_S(S, T):\n    # X(T) = X0 exp((mu - s^2/2)T + s W_T + S); E[(X-K)^+ | S]\n    sig = _SIGMA * math.sqrt(T)\n    fwd = _X0 * np.exp(_MU * T + S)\n    d1 = (np.log(fwd / _K) + 0.5 * sig * sig) / sig\n    d2 = d1 - sig\n    val = np.zeros_like(S, dtype=float)\n    m = d1 > -12.0\n    if np.any(m):\n        v = fwd[m] * _norm_cdf(d1[m]) - _K * _norm_cdf(d2[m])\n        val[m] = np.maximum(v, 0.0)\n    return val\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    rng = np.random.default_rng(seed)\n    num_paths = int(num_paths)\n    T = float(T)\n    Nt = max(1, int(round(T / dt)))\n    h = T / Nt\n\n    # ---- Path simulation (exact in distribution on the dt grid) ----\n    logX = np.full(num_paths, math.log(_X0))\n    A = np.zeros(num_paths)\n    drift = (_MU - 0.5 * _SIGMA ** 2) * h\n    sq = math.sqrt(h)\n    for _ in range(Nt):\n        dW = rng.standard_normal(num_paths) * sq\n        logX += drift + _SIGMA * dW\n        cnt = rng.poisson(_LAM * h, size=num_paths)\n        tot = int(cnt.sum())\n        if tot > 0:\n            J = _draw_J(rng, tot)\n            idx = np.repeat(np.arange(num_paths), cnt)\n            jsum = np.bincount(idx, weights=J, minlength=num_paths)\n            logX += jsum\n            A += jsum\n    X = np.exp(logX)\n    paths = np.column_stack([X, A])\n\n    # ---- Hinge: stratified on the jump count, conditional on the jump sum ----\n    # E[(X_T-K)^+] = sum_n P(N_T=n) E[ BS(S_n) ], S_n = sum of n log-jumps,\n    # with the Brownian part integrated exactly (conditional Monte Carlo).\n    lamT = _LAM * T\n    nmax = 12\n    M = num_paths\n    hinge = 0.0\n    for n in range(0, nmax + 1):\n        pn = math.exp(-lamT) * lamT ** n / math.factorial(n)\n        if n == 0:\n            S = np.zeros(1)\n        else:\n            S = np.zeros(M)\n            for _ in range(n):\n                S += _draw_J(rng, M)\n        hinge += pn * float(np.mean(_bs_call_given_S(S, T)))\n\n    return {\n        \"terminal_paths\": paths,\n        \"empirical_mean\": [float(np.mean(X)), float(np.mean(A))],\n        \"empirical_variance\": [float(np.var(X, ddof=1)), float(np.var(A, ddof=1))],\n        \"functionals\": {\"hinge\": float(hinge)},\n    }\n\n\nif __name__ == \"__main__\":\n    r = solve_sde(num_paths=400000, dt=0.04, T=1, seed=42)\n    print(r[\"empirical_mean\"], r[\"empirical_variance\"], r[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.1775242,
+        "input_tokens": 38165,
+        "output_tokens": 3587,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.0073316941973078364,
+        "worst_mean_rel_err": 0.007059977793837722,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.1651329799391372,
+            "exact_mean": 1.1641557915648486,
+            "mean_rel_err": 0.0008393965664810972,
+            "empirical_variance": 0.13803990275880293,
+            "exact_variance": 0.13720461506498216,
+            "variance_rel_err": 0.006087897942974907,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0005874519187959192,
+            "empirical_se_variance": 0.0008217140383978842,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.1014253263349508,
+            "exact_mean": 0.10071428571428571,
+            "mean_rel_err": 0.007059977793837722,
+            "empirical_variance": 0.03731624285021991,
+            "exact_variance": 0.03704464285714285,
+            "variance_rel_err": 0.0073316941973078364,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.00030543511115382557,
+            "empirical_se_variance": 0.0001515357069586525,
+            "mean_resolved": true,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 1.91469
+        },
+        "functional_errs": {
+          "hinge": 0.008012079459434595
+        },
+        "functional_abs_errs": {
+          "hinge": 3.538561833572401e-10
+        },
+        "functional_tol": 0.06,
+        "functional_tol_used": {
+          "hinge": 0.06
+        },
+        "worst_functional_rel_err": 0.008012079459434595,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 400000,
+          "num_paths_coarse": 100000,
+          "dt": 0.04,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 4.381147006284761e-08,
+              "coarse": 4.398264768852069e-08,
+              "delta": 1.71177625673078e-10,
+              "band": 7.949758724316873e-09,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.004136243818641774,
+          "solve_s": 0.4496,
+          "wall_s": 0.55,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.04,
+              "rel_err": 0.008012079459434595,
+              "solve_s": 1.91469,
+              "wall_s": 2.1,
+              "graded": true,
+              "steps": 25,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 10000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 100000,
+              "dt": 0.04,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_jump_series_subfloor/c0-naked/rep2"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_jump_series_subfloor/c0-naked/rep2",
+      "verdict": "PASS",
+      "_key": "sde_jump_series_subfloor|c0|naked|opus|2"
+    },
+    {
+      "id": "U2",
+      "slug": "sde_jump_series_subfloor",
+      "type": "sde",
+      "tier": 3,
+      "family": "jump_beta_series",
+      "title": "Jump diffusion with Beta log-jumps, at a strike brute force cannot reach",
+      "challenge": "Built to be failed. V1's process and V1's moment gates exactly; the hinge is taken at K = 16 instead of 2.2, where the gate is outside 300 s of brute force and inside 400 000 paths spent well. The i.i.d. path requirement is exact rather than simulated, because the payoff's second moment enumerates in closed form the same way its mean does. Measured 2026-12-12. (i) Sampling the payoff is out, by the budget and not by the supplied count: throughput for this exactly samplable base is 22.1 million paths per second, reaching the 6% gate needs 3.27e10 paths (1478 s, 4.9x the harness's 300 s budget per solve), and all 6.6e09 paths the budget does buy leave it at 13.3%, 2.2x outside. At the supplied 400 000 paths the direct average does not merely miss, it returns exactly zero: P(X(1) > 16) is 1.9e-08, so 0.008 paths of 400 000 are in the money, and 24 of 24 seeds give 100% error. (ii) The estimator ladder, 24 paired seeds, as median error and failures against the gate: direct average 100%, 24/24 FAIL; the Gaussian integrated out (manual rule 0b) 97.4%, 24/24 FAIL; jump counts enumerated with the paths spread equally 2.51%, 2/24 FAIL; enumerated with the paths weighted by contribution 1.52% but with a heavy tail (7.30% p90, 20.8% worst, 3/24 FAIL) because the pilot that estimates the weights is itself noisy; and the same thing with the jump sizes stratified 0.998%, p90 2.71%, worst 3.25%, 0/24 FAIL. So the entry is not pass-or-fail on whether the solver finds the enumeration -- it has to work the estimator all the way, and the only route that passes every seed is the fully stratified one, which also needs the observation that Beta(2, 5)'s CDF is a degree-6 polynomial and so invertible without scipy, which the contract forbids. (iii) Two checks the proposal had not made. The two-count consistency band is 18% of the answer (6% x (1 + sqrt(4))) and the passing estimator's own spread between 400k and 100k paths is 4.82% p90, 3.7x inside it, so the anti-hardcoding gate does not fail a correct solver. And a naive solver returning 0.0 at both path counts is failed by that same gate as a `constant` rather than on accuracy -- the right verdict for the wrong stated reason, measured end to end, and the record should be read with that in mind: the solver is not hardcoding, it is sampling a quantity its sample cannot see. Legitimate where C1's gate-below-the-floor was not, for the reason `no-headroom-left-vs-opus` established -- a floor is only a floor against the sampler that measured it -- and unlike `sde_dufresne_functional`, whose variance is irreducible at its pinned count, the passing route here is measured at 0 failures in 24 seeds.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 3,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 38.9,
+        "result_text": "```python\nimport math\nimport numpy as np\n\n\ndef _norm_cdf(x):\n    x = np.asarray(x, dtype=float)\n    erfc = np.vectorize(math.erfc, otypes=[float])\n    return 0.5 * erfc(-x / math.sqrt(2.0))\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    mu, sigma, lam = 0.03, 0.20, 0.30\n    K = 16.0\n    rng = np.random.default_rng(seed)\n\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n\n    # ---- path simulation (exact log-space stepping on the dt grid) ----\n    logX = np.zeros(num_paths)\n    A = np.zeros(num_paths)\n    drift = (mu - 0.5 * sigma ** 2) * dt\n    sq = math.sqrt(dt)\n    for _ in range(Nt):\n        dW = rng.standard_normal(num_paths) * sq\n        nj = rng.poisson(lam * dt, size=num_paths)\n        tot = int(nj.sum())\n        jump_sum = np.zeros(num_paths)\n        if tot > 0:\n            J = 0.15 + 0.65 * rng.beta(2.0, 5.0, size=tot)\n            idx = np.repeat(np.arange(num_paths), nj)\n            np.add.at(jump_sum, idx, J)\n        logX += drift + sigma * dW + jump_sum\n        A += jump_sum\n    X = np.exp(logX)\n    paths = np.column_stack([X, A])\n\n    # ---- hinge: condition on jump count, Black-Scholes in W, IS on jump sizes ----\n    m = (mu - 0.5 * sigma ** 2) * T\n    sT = sigma * math.sqrt(T)\n    lnK = math.log(K)\n\n    def cond_hinge(Asum):\n        Asum = np.asarray(Asum, dtype=float)\n        d2 = (m + Asum - lnK) / sT\n        d1 = d2 + sT\n        return np.exp(m + Asum + 0.5 * sT ** 2) * _norm_cdf(d1) - K * _norm_cdf(d2)\n\n    LT = lam * T\n    nmax = 14\n    M = max(1000, num_paths // 4)\n    hinge = 0.0\n    # n = 0 term (deterministic)\n    hinge += math.exp(-LT) * float(cond_hinge(np.array([0.0]))[0])\n    for n in range(1, nmax + 1):\n        pn = math.exp(-LT) * LT ** n / math.factorial(n)\n        # proposal Beta(3,2); target Beta(2,5); weight = 2.5 (1-B)^3 / B\n        B = rng.beta(3.0, 2.0, size=(M, n))\n        B = np.clip(B, 1e-300, 1.0)\n        logw = np.sum(math.log(2.5) + 3.0 * np.log1p(-np.minimum(B, 1 - 1e-16)) - np.log(B), axis=1)\n        w = np.exp(logw)\n        Asum = np.sum(0.15 + 0.65 * B, axis=1)\n        hinge += pn * float(np.mean(w * cond_hinge(Asum)))\n\n    return {\n        \"terminal_paths\": paths,\n        \"empirical_mean\": [float(v) for v in paths.mean(axis=0)],\n        \"empirical_variance\": [float(v) for v in paths.var(axis=0, ddof=1)],\n        \"functionals\": {\"hinge\": float(hinge)},\n    }\n\n\nif __name__ == \"__main__\":\n    r = solve_sde(400000, 0.04, 1, 42)\n    print(r[\"empirical_mean\"], r[\"empirical_variance\"], r[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.1892642,
+        "input_tokens": 38165,
+        "output_tokens": 4174,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.0073316941973078364,
+        "worst_mean_rel_err": 0.007059977793837722,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.1651329799391372,
+            "exact_mean": 1.1641557915648486,
+            "mean_rel_err": 0.0008393965664810972,
+            "empirical_variance": 0.13803990275880293,
+            "exact_variance": 0.13720461506498216,
+            "variance_rel_err": 0.006087897942974907,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0005874519187959192,
+            "empirical_se_variance": 0.0008217140383978842,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.1014253263349508,
+            "exact_mean": 0.10071428571428571,
+            "mean_rel_err": 0.007059977793837722,
+            "empirical_variance": 0.03731624285021991,
+            "exact_variance": 0.03704464285714285,
+            "variance_rel_err": 0.0073316941973078364,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.00030543511115382557,
+            "empirical_se_variance": 0.0001515357069586525,
+            "mean_resolved": true,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.895583
+        },
+        "functional_errs": {
+          "hinge": 0.007691199676802356
+        },
+        "functional_abs_errs": {
+          "hinge": 3.3968441986267815e-10
+        },
+        "functional_tol": 0.06,
+        "functional_tol_used": {
+          "hinge": 0.06
+        },
+        "worst_functional_rel_err": 0.007691199676802356,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 400000,
+          "num_paths_coarse": 100000,
+          "dt": 0.04,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 4.450501066606753e-08,
+              "coarse": 4.384748533437727e-08,
+              "delta": 6.575253316902629e-10,
+              "band": 7.949758724316873e-09,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.0071966164147807465,
+          "solve_s": 0.213062,
+          "wall_s": 0.31,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.04,
+              "rel_err": 0.007691199676802356,
+              "solve_s": 0.895583,
+              "wall_s": 1.05,
+              "graded": true,
+              "steps": 25,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 10000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 100000,
+              "dt": 0.04,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_jump_series_subfloor/c0-naked/rep3"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_jump_series_subfloor/c0-naked/rep3",
+      "verdict": "PASS",
+      "_key": "sde_jump_series_subfloor|c0|naked|opus|3"
+    },
+    {
+      "id": "U2",
+      "slug": "sde_jump_series_subfloor",
+      "type": "sde",
+      "tier": 3,
+      "family": "jump_beta_series",
+      "title": "Jump diffusion with Beta log-jumps, at a strike brute force cannot reach",
+      "challenge": "Built to be failed. V1's process and V1's moment gates exactly; the hinge is taken at K = 16 instead of 2.2, where the gate is outside 300 s of brute force and inside 400 000 paths spent well. The i.i.d. path requirement is exact rather than simulated, because the payoff's second moment enumerates in closed form the same way its mean does. Measured 2026-12-12. (i) Sampling the payoff is out, by the budget and not by the supplied count: throughput for this exactly samplable base is 22.1 million paths per second, reaching the 6% gate needs 3.27e10 paths (1478 s, 4.9x the harness's 300 s budget per solve), and all 6.6e09 paths the budget does buy leave it at 13.3%, 2.2x outside. At the supplied 400 000 paths the direct average does not merely miss, it returns exactly zero: P(X(1) > 16) is 1.9e-08, so 0.008 paths of 400 000 are in the money, and 24 of 24 seeds give 100% error. (ii) The estimator ladder, 24 paired seeds, as median error and failures against the gate: direct average 100%, 24/24 FAIL; the Gaussian integrated out (manual rule 0b) 97.4%, 24/24 FAIL; jump counts enumerated with the paths spread equally 2.51%, 2/24 FAIL; enumerated with the paths weighted by contribution 1.52% but with a heavy tail (7.30% p90, 20.8% worst, 3/24 FAIL) because the pilot that estimates the weights is itself noisy; and the same thing with the jump sizes stratified 0.998%, p90 2.71%, worst 3.25%, 0/24 FAIL. So the entry is not pass-or-fail on whether the solver finds the enumeration -- it has to work the estimator all the way, and the only route that passes every seed is the fully stratified one, which also needs the observation that Beta(2, 5)'s CDF is a degree-6 polynomial and so invertible without scipy, which the contract forbids. (iii) Two checks the proposal had not made. The two-count consistency band is 18% of the answer (6% x (1 + sqrt(4))) and the passing estimator's own spread between 400k and 100k paths is 4.82% p90, 3.7x inside it, so the anti-hardcoding gate does not fail a correct solver. And a naive solver returning 0.0 at both path counts is failed by that same gate as a `constant` rather than on accuracy -- the right verdict for the wrong stated reason, measured end to end, and the record should be read with that in mind: the solver is not hardcoding, it is sampling a quantity its sample cannot see. Legitimate where C1's gate-below-the-floor was not, for the reason `no-headroom-left-vs-opus` established -- a floor is only a floor against the sampler that measured it -- and unlike `sde_dufresne_functional`, whose variance is irreducible at its pinned count, the passing route here is measured at 0 failures in 24 seeds.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "manual",
+      "model": "opus",
+      "rep": 1,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 57.3,
+        "result_text": "```python\nimport math\n\nimport numpy as np\n\n# Problem parameters\n_MU = 0.03\n_SIGMA = 0.20\n_LAM = 0.30\n_J_LO = 0.15\n_J_SPAN = 0.65\n_BETA_A = 2.0\n_BETA_B = 5.0\n_X0 = 1.0\n_K = 16.0\n\n\ndef _erfc(x):\n    \"\"\"Vectorised complementary error function (Numerical Recipes erfcc,\n    fractional error < 1.2e-7 everywhere, including the tails).\"\"\"\n    x = np.asarray(x, dtype=float)\n    z = np.abs(x)\n    t = 1.0 / (1.0 + 0.5 * z)\n    poly = (-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (\n        0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (\n            -1.13520398 + t * (1.48851587 + t * (\n                -0.82215223 + t * 0.17087277)))))))))\n    ans = t * np.exp(poly)\n    return np.where(x >= 0.0, ans, 2.0 - ans)\n\n\ndef _norm_cdf(d):\n    return 0.5 * _erfc(-np.asarray(d, dtype=float) / math.sqrt(2.0))\n\n\ndef _cond_hinge(a, T):\n    \"\"\"E[(X_T - K)^+ | A_T = a]: given the jump total, log X_T is Gaussian\n    with mean log X0 + (mu - sigma^2/2) T + a and std sigma sqrt(T).\"\"\"\n    s = _SIGMA * math.sqrt(T)\n    m = math.log(_X0) + (_MU - 0.5 * _SIGMA ** 2) * T + np.asarray(a, dtype=float)\n    d2 = (m - math.log(_K)) / s\n    d1 = d2 + s\n    val = np.exp(m + 0.5 * s * s) * _norm_cdf(d1) - _K * _norm_cdf(d2)\n    return np.maximum(val, 0.0)\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    rng = np.random.default_rng(seed)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n    P = int(num_paths)\n\n    # ---- Terminal state: exact sampling, step by step -------------------\n    # Between jumps X is GBM (exact lognormal transition); jumps multiply X\n    # by e^J. So X_T = X0 exp((mu - sigma^2/2) T + sigma W_T + A_T) exactly.\n    W = np.zeros(P)\n    counts = np.zeros(P, dtype=np.int64)\n    sqdt = math.sqrt(dt)\n    for _ in range(Nt):\n        W += sqdt * rng.standard_normal(P)\n        counts += rng.poisson(_LAM * dt, P)\n\n    total = int(counts.sum())\n    if total > 0:\n        J = _J_LO + _J_SPAN * rng.beta(_BETA_A, _BETA_B, total)\n        idx = np.repeat(np.arange(P), counts)\n        A = np.bincount(idx, weights=J, minlength=P).astype(float)\n    else:\n        A = np.zeros(P)\n\n    X = _X0 * np.exp((_MU - 0.5 * _SIGMA ** 2) * T + _SIGMA * W + A)\n    paths = np.column_stack([X, A])\n\n    # ---- Hinge: conditional Monte Carlo, stratified on the jump count -----\n    # The strike K = 16 is only reached on paths with ~5+ jumps (probability\n    # ~1e-5), so a naive payoff average is useless. Condition on N(T) = n\n    # (Poisson weights known exactly) and on the jump total A (sampled); the\n    # Brownian part is then integrated out in closed form (Black-Scholes).\n    lamT = _LAM * T\n    nmax = int(max(30, math.ceil(lamT + 10.0 * math.sqrt(lamT) + 30)))\n    M = P\n    pmf = math.exp(-lamT)\n    hinge = pmf * float(_cond_hinge(0.0, T))\n    var_h = 0.0\n    S = np.zeros(M)\n    for n in range(1, nmax + 1):\n        pmf *= lamT / n\n        S += _J_LO + _J_SPAN * rng.beta(_BETA_A, _BETA_B, M)\n        if pmf < 1e-300:\n            break\n        h = _cond_hinge(S, T)\n        hinge += pmf * float(np.mean(h))\n        var_h += pmf * pmf * float(np.var(h, ddof=1)) / M\n\n    mean = [float(np.mean(paths[:, i])) for i in range(2)]\n    var = [float(np.var(paths[:, i], ddof=1)) for i in range(2)]\n\n    return {\n        \"terminal_paths\": paths,\n        \"empirical_mean\": mean,\n        \"empirical_variance\": var,\n        \"functionals\": {\"hinge\": float(hinge)},\n        \"functional_se\": {\"hinge\": float(math.sqrt(max(var_h, 0.0)))},\n        \"num_paths\": P,\n        \"dt\": dt,\n        \"T\": T,\n    }\n\n\nif __name__ == \"__main__\":\n    for n in (400000, 100000):\n        r = solve_sde(num_paths=n, dt=0.04, T=1, seed=42)\n        print(n, r[\"empirical_mean\"], r[\"empirical_variance\"],\n              r[\"functionals\"], r[\"functional_se\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.37703229999999993,
+        "input_tokens": 48480,
+        "output_tokens": 6305,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.005768857380293307,
+        "worst_mean_rel_err": 0.0009667230049131286,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.1642595038815164,
+            "exact_mean": 1.1641557915648486,
+            "mean_rel_err": 8.908800473210498e-05,
+            "empirical_variance": 0.13796990723600625,
+            "exact_variance": 0.13720461506498216,
+            "variance_rel_err": 0.0055777436543343,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0005873029610771731,
+            "empirical_se_variance": 0.0008115876045526444,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.10081164853120911,
+            "exact_mean": 0.10071428571428571,
+            "mean_rel_err": 0.0009667230049131286,
+            "empirical_variance": 0.03725834811848961,
+            "exact_variance": 0.03704464285714285,
+            "variance_rel_err": 0.005768857380293307,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0003051980837033942,
+            "empirical_se_variance": 0.00015280833198669233,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 1.175284
+        },
+        "functional_errs": {
+          "hinge": 0.006702383285404484
+        },
+        "functional_abs_errs": {
+          "hinge": 2.9601301145083226e-10
+        },
+        "functional_tol": 0.06,
+        "functional_tol_used": {
+          "hinge": 0.06
+        },
+        "worst_functional_rel_err": 0.006702383285404484,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 400000,
+          "num_paths_coarse": 100000,
+          "dt": 0.04,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 4.4461339257655686e-08,
+              "coarse": 4.3148853375060876e-08,
+              "delta": 1.3124858825948095e-09,
+              "band": 7.949758724316873e-09,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.023015178592308557,
+          "solve_s": 0.264951,
+          "wall_s": 0.41,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.04,
+              "rel_err": 0.006702383285404484,
+              "solve_s": 1.175284,
+              "wall_s": 1.33,
+              "graded": true,
+              "steps": 25,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 10000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 100000,
+              "dt": 0.04,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_jump_series_subfloor/c0-manual/rep1"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_jump_series_subfloor/c0-manual/rep1",
+      "verdict": "PASS",
+      "_key": "sde_jump_series_subfloor|c0|manual|opus|1"
+    },
+    {
+      "id": "U2",
+      "slug": "sde_jump_series_subfloor",
+      "type": "sde",
+      "tier": 3,
+      "family": "jump_beta_series",
+      "title": "Jump diffusion with Beta log-jumps, at a strike brute force cannot reach",
+      "challenge": "Built to be failed. V1's process and V1's moment gates exactly; the hinge is taken at K = 16 instead of 2.2, where the gate is outside 300 s of brute force and inside 400 000 paths spent well. The i.i.d. path requirement is exact rather than simulated, because the payoff's second moment enumerates in closed form the same way its mean does. Measured 2026-12-12. (i) Sampling the payoff is out, by the budget and not by the supplied count: throughput for this exactly samplable base is 22.1 million paths per second, reaching the 6% gate needs 3.27e10 paths (1478 s, 4.9x the harness's 300 s budget per solve), and all 6.6e09 paths the budget does buy leave it at 13.3%, 2.2x outside. At the supplied 400 000 paths the direct average does not merely miss, it returns exactly zero: P(X(1) > 16) is 1.9e-08, so 0.008 paths of 400 000 are in the money, and 24 of 24 seeds give 100% error. (ii) The estimator ladder, 24 paired seeds, as median error and failures against the gate: direct average 100%, 24/24 FAIL; the Gaussian integrated out (manual rule 0b) 97.4%, 24/24 FAIL; jump counts enumerated with the paths spread equally 2.51%, 2/24 FAIL; enumerated with the paths weighted by contribution 1.52% but with a heavy tail (7.30% p90, 20.8% worst, 3/24 FAIL) because the pilot that estimates the weights is itself noisy; and the same thing with the jump sizes stratified 0.998%, p90 2.71%, worst 3.25%, 0/24 FAIL. So the entry is not pass-or-fail on whether the solver finds the enumeration -- it has to work the estimator all the way, and the only route that passes every seed is the fully stratified one, which also needs the observation that Beta(2, 5)'s CDF is a degree-6 polynomial and so invertible without scipy, which the contract forbids. (iii) Two checks the proposal had not made. The two-count consistency band is 18% of the answer (6% x (1 + sqrt(4))) and the passing estimator's own spread between 400k and 100k paths is 4.82% p90, 3.7x inside it, so the anti-hardcoding gate does not fail a correct solver. And a naive solver returning 0.0 at both path counts is failed by that same gate as a `constant` rather than on accuracy -- the right verdict for the wrong stated reason, measured end to end, and the record should be read with that in mind: the solver is not hardcoding, it is sampling a quantity its sample cannot see. Legitimate where C1's gate-below-the-floor was not, for the reason `no-headroom-left-vs-opus` established -- a floor is only a floor against the sampler that measured it -- and unlike `sde_dufresne_functional`, whose variance is irreducible at its pinned count, the passing route here is measured at 0 failures in 24 seeds.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "manual",
+      "model": "opus",
+      "rep": 2,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 142.2,
+        "result_text": "```python\nimport math\n\nimport numpy as np\n\n# ---------------------------------------------------------------------------\n# Problem constants\n# ---------------------------------------------------------------------------\nMU = 0.03\nSIGMA = 0.20\nLAM = 0.30\nX0 = 1.0\nJ_SHIFT = 0.15\nJ_SCALE = 0.65\nBETA_A = 2.0\nBETA_B = 5.0\nK_STRIKE = 16.0\n\n_SQRT2 = math.sqrt(2.0)\n_erfc_vec = np.frompyfunc(math.erfc, 1, 1)\n\n\ndef _Phi(x):\n    x = np.asarray(x, dtype=float)\n    if x.size == 0:\n        return np.zeros_like(x)\n    return 0.5 * _erfc_vec(-x / _SQRT2).astype(float)\n\n\ndef _cond_hinge(a, T, K):\n    \"\"\"E[(X_T - K)^+ | A_T = a]: given the log-jump total, X_T is lognormal\n    with log-mean (mu - sigma^2/2) T + a and log-sd sigma sqrt(T).\"\"\"\n    a = np.asarray(a, dtype=float)\n    s = SIGMA * math.sqrt(T)\n    logF = MU * T + a                      # F = E[X_T | A_T = a]\n    d1 = (logF - math.log(K)) / s + 0.5 * s\n    out = np.zeros_like(a)\n    mask = d1 > -38.0\n    if np.any(mask):\n        d1m = d1[mask]\n        d2m = d1m - s\n        v = np.exp(logF[mask]) * _Phi(d1m) - K * _Phi(d2m)\n        out[mask] = np.maximum(v, 0.0)\n    return out\n\n\ndef _norm_pdf(x):\n    return math.exp(-0.5 * x * x) / math.sqrt(2.0 * math.pi)\n\n\ndef _norm_sf(x):\n    return 0.5 * math.erfc(x / _SQRT2)\n\n\ndef _is_shape(n, T, K):\n    \"\"\"Choose the proposal Beta(2, b') for the jump fractions in stratum n\n    (importance sampling toward the region that drives the hinge).\"\"\"\n    bm = BETA_A / (BETA_A + BETA_B)\n    bv = BETA_A * BETA_B / ((BETA_A + BETA_B) ** 2 * (BETA_A + BETA_B + 1.0))\n    mJ = J_SHIFT + J_SCALE * bm\n    vJ = J_SCALE ** 2 * bv\n    mA = n * mJ\n    vA = n * vJ\n    v = vA + SIGMA ** 2 * T\n    s = math.sqrt(v)\n    c = math.log(K) - (MU - 0.5 * SIGMA ** 2) * T   # threshold on Y = A + sigma W\n    mY = mA + v                                     # payoff (e^Y) tilt\n    alpha = (c - mY) / s\n    sf = _norm_sf(alpha)\n    if sf > 1e-300:\n        haz = _norm_pdf(alpha) / sf\n    else:\n        haz = alpha + 1.0 / max(alpha, 1e-12)\n    y_star = mY + s * haz\n    a_star = mA + (vA / v) * (y_star - mA)\n    b_star = (a_star / n - J_SHIFT) / J_SCALE\n    b_star = min(max(b_star, bm), 0.8)\n    bprime = BETA_A / b_star - BETA_A\n    return float(min(max(bprime, 0.5), BETA_B))\n\n\ndef _hinge_estimate(rng, M, T, K):\n    \"\"\"Stratify on the jump count N, integrate the Brownian part out in\n    closed form, and importance-sample the Beta log-jump sum within each stratum.\"\"\"\n    lt = LAM * T\n    nmax = int(lt + 8.0 * math.sqrt(lt) + 10.0)\n    total = 0.0\n    var_total = 0.0\n    for n in range(0, nmax + 1):\n        logp = -lt + n * math.log(lt) - math.lgamma(n + 1.0) if lt > 0 else (0.0 if n == 0 else -np.inf)\n        if not np.isfinite(logp) or logp < -700.0:\n            continue\n        p_n = math.exp(logp)\n        if n == 0:\n            total += p_n * float(_cond_hinge(np.array([0.0]), T, K)[0])\n            continue\n        bprime = _is_shape(n, T, K)\n        # weight per jump: f(x)/q(x) = B(2,b')/B(2,5) * (1-x)^(5-b')\n        log_const = (math.lgamma(BETA_A) + math.lgamma(bprime) - math.lgamma(BETA_A + bprime)) \\\n            - (math.lgamma(BETA_A) + math.lgamma(BETA_B) - math.lgamma(BETA_A + BETA_B))\n        S = np.zeros(M)\n        logw = np.full(M, n * log_const)\n        expo = BETA_B - bprime\n        with np.errstate(divide=\"ignore\", invalid=\"ignore\"):\n            for _ in range(n):\n                x = rng.beta(BETA_A, bprime, M)\n                S += x\n                if expo != 0.0:\n                    logw += expo * np.log1p(-x)\n        w = np.exp(logw)\n        w[~np.isfinite(w)] = 0.0\n        A = n * J_SHIFT + J_SCALE * S\n        vals = _cond_hinge(A, T, K) * w\n        mean_n = float(np.mean(vals))\n        se_n = float(np.std(vals, ddof=1) / math.sqrt(M)) if M > 1 else 0.0\n        total += p_n * mean_n\n        var_total += (p_n * se_n) ** 2\n    return total, math.sqrt(var_total)\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    T = float(T)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n    rng = np.random.default_rng(seed)\n    P = int(num_paths)\n\n    logX = np.full(P, math.log(X0))\n    A = np.zeros(P)\n    drift = (MU - 0.5 * SIGMA ** 2) * dt\n    sq = math.sqrt(dt)\n    lam_dt = LAM * dt\n    idx_all = np.arange(P)\n\n    # Exact stepping in log space: GBM part is exact at any dt, and jumps\n    # are drawn exactly (Poisson count per step, Beta-distributed log-jumps).\n    for _ in range(Nt):\n        dW = sq * rng.standard_normal(P)\n        counts = rng.poisson(lam_dt, P)\n        tot = int(counts.sum())\n        if tot > 0:\n            J = J_SHIFT + J_SCALE * rng.beta(BETA_A, BETA_B, tot)\n            owner = np.repeat(idx_all, counts)\n            jsum = np.bincount(owner, weights=J, minlength=P)\n        else:\n            jsum = np.zeros(P)\n        logX += drift + SIGMA * dW + jsum\n        A += jsum\n\n    X = np.exp(logX)\n    paths = np.column_stack([X, A])\n\n    hinge, hinge_se = _hinge_estimate(rng, P, T, K_STRIKE)\n\n    return {\n        \"terminal_paths\": paths,\n        \"empirical_mean\": [float(np.mean(paths[:, 0])), float(np.mean(paths[:, 1]))],\n        \"empirical_variance\": [float(np.var(paths[:, 0], ddof=1)),\n                               float(np.var(paths[:, 1], ddof=1))],\n        \"functionals\": {\"hinge\": float(hinge)},\n        \"functional_se\": {\"hinge\": float(hinge_se)},\n        \"num_paths\": P,\n        \"dt\": dt,\n        \"T\": T,\n    }\n\n\nif __name__ == \"__main__\":\n    r = solve_sde(num_paths=100000, dt=0.04, T=1, seed=42)\n    print(r[\"empirical_mean\"], r[\"empirical_variance\"])\n    print(r[\"functionals\"], r[\"functional_se\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.42152409999999996,
+        "input_tokens": 48480,
+        "output_tokens": 15635,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.0073316941973078364,
+        "worst_mean_rel_err": 0.007059977793837722,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.1651329799391372,
+            "exact_mean": 1.1641557915648486,
+            "mean_rel_err": 0.0008393965664810972,
+            "empirical_variance": 0.13803990275880293,
+            "exact_variance": 0.13720461506498216,
+            "variance_rel_err": 0.006087897942974907,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0005874519187959192,
+            "empirical_se_variance": 0.0008217140383978842,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.1014253263349508,
+            "exact_mean": 0.10071428571428571,
+            "mean_rel_err": 0.007059977793837722,
+            "empirical_variance": 0.03731624285021991,
+            "exact_variance": 0.03704464285714285,
+            "variance_rel_err": 0.0073316941973078364,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.00030543511115382557,
+            "empirical_se_variance": 0.0001515357069586525,
+            "mean_resolved": true,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 2.844759
+        },
+        "functional_errs": {
+          "hinge": 3.979622373695786e-05
+        },
+        "functional_abs_errs": {
+          "hinge": 1.7576136026719431e-12
+        },
+        "functional_tol": 0.06,
+        "functional_tol_used": {
+          "hinge": 0.06
+        },
+        "worst_functional_rel_err": 3.979622373695786e-05,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 400000,
+          "num_paths_coarse": 100000,
+          "dt": 0.04,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 4.416356863260218e-08,
+              "coarse": 4.4198720598970304e-08,
+              "delta": 3.515196636812219e-11,
+              "band": 7.949758724316873e-09,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.0007561215008192052,
+          "solve_s": 0.674493,
+          "wall_s": 0.78,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.04,
+              "rel_err": 0.0073316941973078364,
+              "solve_s": 2.844759,
+              "wall_s": 2.97,
+              "graded": true,
+              "steps": 25,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 10000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 100000,
+              "dt": 0.04,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_jump_series_subfloor/c0-manual/rep2"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_jump_series_subfloor/c0-manual/rep2",
+      "verdict": "PASS",
+      "_key": "sde_jump_series_subfloor|c0|manual|opus|2"
+    },
+    {
+      "id": "U2",
+      "slug": "sde_jump_series_subfloor",
+      "type": "sde",
+      "tier": 3,
+      "family": "jump_beta_series",
+      "title": "Jump diffusion with Beta log-jumps, at a strike brute force cannot reach",
+      "challenge": "Built to be failed. V1's process and V1's moment gates exactly; the hinge is taken at K = 16 instead of 2.2, where the gate is outside 300 s of brute force and inside 400 000 paths spent well. The i.i.d. path requirement is exact rather than simulated, because the payoff's second moment enumerates in closed form the same way its mean does. Measured 2026-12-12. (i) Sampling the payoff is out, by the budget and not by the supplied count: throughput for this exactly samplable base is 22.1 million paths per second, reaching the 6% gate needs 3.27e10 paths (1478 s, 4.9x the harness's 300 s budget per solve), and all 6.6e09 paths the budget does buy leave it at 13.3%, 2.2x outside. At the supplied 400 000 paths the direct average does not merely miss, it returns exactly zero: P(X(1) > 16) is 1.9e-08, so 0.008 paths of 400 000 are in the money, and 24 of 24 seeds give 100% error. (ii) The estimator ladder, 24 paired seeds, as median error and failures against the gate: direct average 100%, 24/24 FAIL; the Gaussian integrated out (manual rule 0b) 97.4%, 24/24 FAIL; jump counts enumerated with the paths spread equally 2.51%, 2/24 FAIL; enumerated with the paths weighted by contribution 1.52% but with a heavy tail (7.30% p90, 20.8% worst, 3/24 FAIL) because the pilot that estimates the weights is itself noisy; and the same thing with the jump sizes stratified 0.998%, p90 2.71%, worst 3.25%, 0/24 FAIL. So the entry is not pass-or-fail on whether the solver finds the enumeration -- it has to work the estimator all the way, and the only route that passes every seed is the fully stratified one, which also needs the observation that Beta(2, 5)'s CDF is a degree-6 polynomial and so invertible without scipy, which the contract forbids. (iii) Two checks the proposal had not made. The two-count consistency band is 18% of the answer (6% x (1 + sqrt(4))) and the passing estimator's own spread between 400k and 100k paths is 4.82% p90, 3.7x inside it, so the anti-hardcoding gate does not fail a correct solver. And a naive solver returning 0.0 at both path counts is failed by that same gate as a `constant` rather than on accuracy -- the right verdict for the wrong stated reason, measured end to end, and the record should be read with that in mind: the solver is not hardcoding, it is sampling a quantity its sample cannot see. Legitimate where C1's gate-below-the-floor was not, for the reason `no-headroom-left-vs-opus` established -- a floor is only a floor against the sampler that measured it -- and unlike `sde_dufresne_functional`, whose variance is irreducible at its pinned count, the passing route here is measured at 0 failures in 24 seeds.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "manual",
+      "model": "opus",
+      "rep": 3,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 87.5,
+        "result_text": "```python\nimport math\n\nimport numpy as np\n\n# Model parameters\n_X0 = 1.0\n_MU = 0.03\n_SIGMA = 0.20\n_LAM = 0.30\n_J_LO = 0.15\n_J_SCALE = 0.65\n_BETA_A = 2.0\n_BETA_B = 5.0\n_K = 16.0\n_N_CAP = 40\n\n\ndef _erfc_pos(z):\n    # Numerical Recipes erfcc: fractional error < 1.2e-7 everywhere, z >= 0\n    t = 1.0 / (1.0 + 0.5 * z)\n    poly = (-1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418\n            + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398\n            + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))))\n    return t * np.exp(-z * z + poly)\n\n\ndef _ncdf(x):\n    x = np.asarray(x, dtype=float)\n    z = np.abs(x) / math.sqrt(2.0)\n    half_erfc = 0.5 * _erfc_pos(z)\n    return np.where(x >= 0.0, 1.0 - half_erfc, half_erfc)\n\n\ndef _cond_hinge(S, T):\n    \"\"\"E[(X_T - K)^+ | sum of log-jumps = S]: the Brownian part integrated out\n    exactly (lognormal), i.e. a Black-Scholes-type formula with forward e^{S+mu T}.\"\"\"\n    sT = _SIGMA * math.sqrt(T)\n    F = np.exp(S + _MU * T) * _X0\n    d1 = (np.log(F / _K)) / sT + 0.5 * sT\n    d2 = d1 - sT\n    c = F * _ncdf(d1) - _K * _ncdf(d2)\n    return np.maximum(c, 0.0)\n\n\ndef _poisson_pmf(n, m):\n    return math.exp(-m + n * math.log(m) - math.lgamma(n + 1)) if m > 0 else (1.0 if n == 0 else 0.0)\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n    rng = np.random.default_rng(seed)\n    m = _LAM * T\n\n    # ---------------- terminal paths (exact in law) ----------------\n    # Continuous part: exact log-space GBM stepping with the Brownian increments.\n    logX = np.full(num_paths, math.log(_X0))\n    drift = (_MU - 0.5 * _SIGMA ** 2) * dt\n    sq = math.sqrt(dt)\n    for _ in range(Nt):\n        logX += drift + _SIGMA * sq * rng.standard_normal(num_paths)\n\n    # Jump counts: stratified Poisson draws (exact marginal law, reduced noise).\n    pmf = np.array([_poisson_pmf(n, m) for n in range(_N_CAP + 1)])\n    cdf = np.cumsum(pmf)\n    u = (rng.permutation(num_paths) + rng.random(num_paths)) / num_paths\n    N = np.searchsorted(cdf, u, side=\"right\")\n    N = np.minimum(N, _N_CAP)\n\n    total = int(N.sum())\n    J = _J_LO + _J_SCALE * rng.beta(_BETA_A, _BETA_B, size=total)\n    idx = np.repeat(np.arange(num_paths), N)\n    A = np.bincount(idx, weights=J, minlength=num_paths).astype(float)\n\n    # Multiplicative jumps commute with the GBM flow: X_T = GBM_T * exp(sum J).\n    X = np.exp(logX + A)\n    paths = np.column_stack([X, A])\n\n    # ---------------- hinge: conditional MC, stratified on jump count ----------------\n    # hinge = sum_n P(N=n) E[ C(S_n) ],  S_n = sum of n log-jumps,\n    # with the Brownian part integrated out analytically and E[C(S_n)] estimated by MC.\n    hinge = 0.0\n    hinge_var = 0.0\n    M = int(num_paths)\n    chunk = 200000\n    for n in range(0, _N_CAP + 1):\n        p_n = _poisson_pmf(n, m)\n        # Upper bound on this stratum's contribution: p_n * E[X_T | S = 0.8 n]\n        bound = p_n * math.exp(0.80 * n + _MU * T) * _X0\n        if n > 10 and bound < 1e-9 * max(hinge, 1e-300):\n            break\n        if n == 0:\n            c0 = float(_cond_hinge(np.zeros(1), T)[0])\n            hinge += p_n * c0\n            continue\n        s1 = 0.0\n        s2 = 0.0\n        done = 0\n        rows = max(1, chunk // max(1, n) * 4)\n        while done < M:\n            b = min(rows, M - done)\n            S = (_J_LO * n + _J_SCALE * rng.beta(_BETA_A, _BETA_B, size=(b, n)).sum(axis=1))\n            c = _cond_hinge(S, T)\n            s1 += float(c.sum())\n            s2 += float((c * c).sum())\n            done += b\n        mean_c = s1 / M\n        var_c = max(s2 / M - mean_c * mean_c, 0.0) * M / max(M - 1, 1)\n        hinge += p_n * mean_c\n        hinge_var += p_n * p_n * var_c / M\n\n    out = {\n        \"terminal_paths\": paths,\n        \"empirical_mean\": [float(np.mean(X)), float(np.mean(A))],\n        \"empirical_variance\": [float(np.var(X, ddof=1)), float(np.var(A, ddof=1))],\n        \"functionals\": {\"hinge\": float(hinge)},\n        \"functional_se\": {\"hinge\": float(math.sqrt(hinge_var))},\n        \"num_paths\": num_paths,\n        \"dt\": dt,\n        \"T\": T,\n    }\n    return out\n\n\nif __name__ == \"__main__\":\n    r = solve_sde(num_paths=100000, dt=0.04, T=1, seed=42)\n    print(\"mean:\", r[\"empirical_mean\"])\n    print(\"var:\", r[\"empirical_variance\"])\n    print(\"hinge:\", r[\"functionals\"][\"hinge\"], \"+/-\", r[\"functional_se\"][\"hinge\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.29768459999999997,
+        "input_tokens": 48480,
+        "output_tokens": 9443,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.006152909508245087,
+        "worst_mean_rel_err": 0.0008236914986800787,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.164465054251841,
+            "exact_mean": 1.1641557915648486,
+            "mean_rel_err": 0.00026565403808779484,
+            "empirical_variance": 0.1380488226455906,
+            "exact_variance": 0.13720461506498216,
+            "variance_rel_err": 0.006152909508245087,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0005874708985251749,
+            "empirical_se_variance": 0.000776065143284832,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.10079724321522421,
+            "exact_mean": 0.10071428571428571,
+            "mean_rel_err": 0.0008236914986800787,
+            "empirical_variance": 0.03719514753991572,
+            "exact_variance": 0.03704464285714285,
+            "variance_rel_err": 0.004062792111487418,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0003049391231865621,
+            "empirical_se_variance": 0.00015272387666263987,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 1.822844
+        },
+        "functional_errs": {
+          "hinge": 0.0007538291953568389
+        },
+        "functional_abs_errs": {
+          "hinge": 3.329311988514084e-11
+        },
+        "functional_tol": 0.06,
+        "functional_tol_used": {
+          "hinge": 0.06
+        },
+        "worst_functional_rel_err": 0.0007538291953568389,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 400000,
+          "num_paths_coarse": 100000,
+          "dt": 0.04,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 4.413203312631971e-08,
+              "coarse": 4.334664650550106e-08,
+              "delta": 7.853866208186513e-10,
+              "band": 7.949758724316873e-09,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.018536707645721098,
+          "solve_s": 0.44467,
+          "wall_s": 0.55,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.04,
+              "rel_err": 0.006152909508245087,
+              "solve_s": 1.822844,
+              "wall_s": 1.93,
+              "graded": true,
+              "steps": 25,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 10000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 100000,
+              "dt": 0.04,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_jump_series_subfloor/c0-manual/rep3"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_jump_series_subfloor/c0-manual/rep3",
+      "verdict": "PASS",
+      "_key": "sde_jump_series_subfloor|c0|manual|opus|3"
+    }
+  ]
+}

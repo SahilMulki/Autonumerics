@@ -671,7 +671,8 @@ def select(only):
 
 SUITES = ("main", "no-closed-form", "benchop", "sciml", "notable",
           "notable-hardened", "win-candidates", "win-candidates-2",
-          "win-candidates-3", "win-candidates-4")
+          "win-candidates-3", "win-candidates-4", "win-candidates-5",
+          "win-candidates-6", "win-candidates-7", "win-candidates-8")
 
 #: The two arms of the SciML comparison, and why they can never be averaged [H10].
 #:

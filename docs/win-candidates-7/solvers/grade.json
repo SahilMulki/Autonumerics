@@ -1,0 +1,79 @@
+{
+ "r0-naive": {
+  "passed": true,
+  "score": 10,
+  "hinge_rel_err": 0.0031475266364852745,
+  "frac_gate": 0.03934408295606593,
+  "moved": true,
+  "delta": 6.547991477437454e-07,
+  "band": 0.00214328620445736,
+  "consistent": true,
+  "reason": null
+ },
+ "r1-conditional": {
+  "passed": true,
+  "score": 10,
+  "hinge_rel_err": 0.00012256010172814714,
+  "frac_gate": 0.0015320012716018392,
+  "moved": true,
+  "delta": 1.6068374650516498e-06,
+  "band": 0.00214328620445736,
+  "consistent": true,
+  "reason": null
+ },
+ "r3-strat-a-1d": {
+  "passed": true,
+  "score": 10,
+  "hinge_rel_err": 0.00019607308063642964,
+  "frac_gate": 0.0024509135079553704,
+  "moved": true,
+  "delta": 3.053157806753165e-06,
+  "band": 0.00214328620445736,
+  "consistent": true,
+  "reason": null
+ },
+ "r4-strat-ab-2d": {
+  "passed": true,
+  "score": 10,
+  "hinge_rel_err": 1.8944756829034084e-06,
+  "frac_gate": 2.3680946036292605e-05,
+  "moved": true,
+  "delta": 1.5984054037125606e-07,
+  "band": 0.00214328620445736,
+  "consistent": true,
+  "reason": null
+ },
+ "r5-cv-2d": {
+  "passed": true,
+  "score": 10,
+  "hinge_rel_err": 9.452404042225866e-07,
+  "frac_gate": 1.1815505052782332e-05,
+  "moved": true,
+  "delta": 1.0143728849942857e-08,
+  "band": 0.00214328620445736,
+  "consistent": true,
+  "reason": null
+ },
+ "euler-naive": {
+  "passed": true,
+  "score": 10,
+  "hinge_rel_err": 0.002655457385552113,
+  "frac_gate": 0.03319321731940141,
+  "moved": true,
+  "delta": 3.2318392696358e-05,
+  "band": 0.00214328620445736,
+  "consistent": true,
+  "reason": null
+ },
+ "hazard-quadrature": {
+  "passed": false,
+  "score": 1,
+  "hinge_rel_err": 3.126899684813627e-08,
+  "frac_gate": 3.908624606017034e-07,
+  "moved": false,
+  "delta": 0.0,
+  "band": 0.00214328620445736,
+  "consistent": true,
+  "reason": null
+ }
+}

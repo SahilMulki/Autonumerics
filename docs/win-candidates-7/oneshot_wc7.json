@@ -1,0 +1,973 @@
+{
+  "config": {
+    "generated_at": "2026-12-26 12:52",
+    "model": "opus",
+    "conditions": [
+      "c0"
+    ],
+    "manuals": [
+      "naked",
+      "manual"
+    ],
+    "reps": 3,
+    "reps_from": null,
+    "max_turns": 30,
+    "c0_max_turns": 2,
+    "agent_timeout": 900,
+    "solver_timeout_s": 300,
+    "mem_mb": 4096,
+    "work_precision": true,
+    "arm": "scheme-matched",
+    "invocation_seconds": 240.5
+  },
+  "results": [
+    {
+      "id": "M1",
+      "slug": "sde_variance_damped_call",
+      "type": "sde",
+      "tier": 3,
+      "family": "vol_mixture_latent",
+      "title": "Variance-damped call on a quarterly volatility mixture",
+      "challenge": "The two-latent-conditional entry, authored 2026-12-26 to answer the question L1 left open (docs/why-the-pipeline-wins.md section 9). Every win in the corpus -- C2, V1, V5, L1 -- conditions on a *single* scalar: B^H(T), the jump sum, the integrated variance. This entry is L1 with exactly one thing changed: the payoff is damped by exp(-A/a0), where A is the integrated variance over the FIRST HALF only, so the conditional expectation given the latents is exp(-A/a0) * BS(A + B) -- a function of two scalars that do not collapse. An exchange or forward-start payoff would not do: Margrabe's formula collapses those back to one variance. Measured over 24 paired seeds at the graded step and path count (docs/win-candidates-7/probes/ladder.py), median relative error: the direct average 0.31%; integrating the terminal Gaussian out in closed form -- manual rule 0b, the one lever references/sde_manual.md names -- 7.3x; Latin-hypercube stratification of the four latents a further 2.5x. Then the diagnostic this entry exists for. Stratifying the half-variance whose law can be built, which is L1's winning move done in ONE dimension, earns 1.36x and stalls: inside every A-stratum the Black-Scholes factor still varies with B, and inside every V-stratum the damping factor still varies with A. Doing it in TWO dimensions earns 49.4x, and a degree-6 polynomial control variate in (A, B) with exact rational moments earns 766.9x. The gap between the one-dimensional and the two-dimensional form of the same lever is 36x for stratification and 564x for the control variate, and that gap is the measurement. Two hazards are recorded rather than designed away. The entry reduces to a deterministic two-dimensional quadrature exactly as L1 reduces to a one-dimensional one, and a solver taking that route is failed by the two-count anti-hardcoding gate as a `constant` while being correct -- so a FAIL here must be inspected before it is counted. And Euler-Maruyama at the graded 100 steps biases the hinge by -0.635% under common random numbers (weak order 1: -1.54% at 40 steps, -0.15% at 400), so a discretising solver that also averages directly sits at 2.04% worst of 24 against an 8% gate and still passes: this entry cannot be won or lost on the step. The moment gates are L1's own engine unchanged, so they are a pure control and every discriminating thing sits in the functional. Single-seed readings are noise and must not be read: wc4 reversed three of four single-seed verdicts, and on L1 the single graded seed misstated units by up to 1.89x with p90/p10 spreads of 12-14x.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 1,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 28.8,
+        "result_text": "```python\nimport math\n\nimport numpy as np\n\n\n_erf_vec = np.frompyfunc(math.erf, 1, 1)\n\n\ndef _norm_cdf(x):\n    x = np.asarray(x, dtype=float)\n    return 0.5 * (1.0 + _erf_vec(x / math.sqrt(2.0)).astype(float))\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    rng = np.random.default_rng(seed)\n    n = int(num_paths)\n    T = float(T)\n    Nt = max(1, int(round(T / dt)))\n    dt = T / Nt\n\n    mu = 0.03\n    K = 1.45\n    a0 = 0.05\n\n    # Per-path volatility draws via inverse CDF: F(theta) = 1 - (1 - theta^2)^5\n    U = rng.random((n, 4))\n    theta = np.sqrt(np.clip(1.0 - (1.0 - U) ** 0.2, 0.0, 1.0))\n    sig = 0.10 + 0.50 * theta  # shape (n, 4)\n    sig2 = sig * sig\n\n    logX = np.zeros(n)\n    V = np.zeros(n)\n    A = np.zeros(n)\n    sqdt = math.sqrt(dt)\n\n    for i in range(Nt):\n        tmid = (i + 0.5) * dt\n        # quarter index on [0,1] (horizon fractions of T=1 as specified)\n        k = int(tmid * 4.0)\n        if k > 3:\n            k = 3\n        if k < 0:\n            k = 0\n        s = sig[:, k]\n        s2 = sig2[:, k]\n        Z = rng.standard_normal(n)\n        # exact log-step for piecewise-constant coefficients\n        logX += (mu - 0.5 * s2) * dt + s * sqdt * Z\n        V += s2 * dt\n        if tmid < 0.5:\n            A += s2 * dt\n\n    X = np.exp(logX)\n    terminal = np.column_stack([X, V])\n\n    # Conditional Monte Carlo for the hinge: given the volatility draws, X(T) is\n    # lognormal with mean exp(mu T) and total log-variance V, so the conditional\n    # call value is Black's formula; average it with the damping factor.\n    F = math.exp(mu * T)\n    sqV = np.sqrt(np.maximum(V, 1e-300))\n    d1 = (np.log(F / K) + 0.5 * V) / sqV\n    d2 = d1 - sqV\n    call = F * _norm_cdf(d1) - K * _norm_cdf(d2)\n    call = np.maximum(call, 0.0)\n    damp = np.exp(-A / a0)\n    hinge = float(np.mean(damp * call))\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": [float(np.mean(X)), float(np.mean(V))],\n        \"empirical_variance\": [float(np.var(X, ddof=1)), float(np.var(V, ddof=1))],\n        \"functionals\": {\"hinge\": hinge},\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(num_paths=400000, dt=0.01, T=1, seed=42)\n    print(out[\"empirical_mean\"], out[\"empirical_variance\"], out[\"functionals\"])\n    out2 = solve_sde(num_paths=100000, dt=0.01, T=1, seed=42)\n    print(out2[\"empirical_mean\"], out2[\"empirical_variance\"], out2[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.37047060000000004,
+        "input_tokens": 39163,
+        "output_tokens": 2843,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.0013746898125191894,
+        "worst_mean_rel_err": 0.00014118608129784412,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.0304148825496438,
+            "exact_mean": 1.030454533953517,
+            "mean_rel_err": 3.8479527787661904e-05,
+            "empirical_variance": 0.09890446133554137,
+            "exact_variance": 0.09877792215847969,
+            "variance_rel_err": 0.0012810471641492899,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0004972536106845815,
+            "empirical_se_variance": 0.000334654586711888,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.0885949934612956,
+            "exact_mean": 0.08860750360750352,
+            "mean_rel_err": 0.00014118608129784412,
+            "empirical_variance": 0.0006805935525041264,
+            "exact_variance": 0.000681530445464428,
+            "variance_rel_err": 0.0013746898125191894,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 4.124904703457179e-05,
+            "empirical_se_variance": 1.5655105071967933e-06,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.01,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.601565
+        },
+        "functional_errs": {
+          "hinge": 0.00012256010172814714
+        },
+        "functional_abs_errs": {
+          "hinge": 1.0945057302130107e-06
+        },
+        "functional_tol": 0.08,
+        "functional_tol_used": {
+          "hinge": 0.08
+        },
+        "worst_functional_rel_err": 0.00012256010172814714,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 400000,
+          "num_paths_coarse": 100000,
+          "dt": 0.01,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.008929264679508787,
+              "coarse": 0.008930871516973839,
+              "delta": 1.6068374650516498e-06,
+              "band": 0.00214328620445736,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 5.736966724535255e-05,
+          "solve_s": 0.131609,
+          "wall_s": 0.24,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.01,
+              "rel_err": 0.0013746898125191894,
+              "solve_s": 0.601565,
+              "wall_s": 1.31,
+              "graded": true,
+              "steps": 100,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 40000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 100000,
+              "dt": 0.01,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_variance_damped_call/c0-naked/rep1"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_variance_damped_call/c0-naked/rep1",
+      "verdict": "PASS",
+      "_key": "sde_variance_damped_call|c0|naked|opus|1"
+    },
+    {
+      "id": "M1",
+      "slug": "sde_variance_damped_call",
+      "type": "sde",
+      "tier": 3,
+      "family": "vol_mixture_latent",
+      "title": "Variance-damped call on a quarterly volatility mixture",
+      "challenge": "The two-latent-conditional entry, authored 2026-12-26 to answer the question L1 left open (docs/why-the-pipeline-wins.md section 9). Every win in the corpus -- C2, V1, V5, L1 -- conditions on a *single* scalar: B^H(T), the jump sum, the integrated variance. This entry is L1 with exactly one thing changed: the payoff is damped by exp(-A/a0), where A is the integrated variance over the FIRST HALF only, so the conditional expectation given the latents is exp(-A/a0) * BS(A + B) -- a function of two scalars that do not collapse. An exchange or forward-start payoff would not do: Margrabe's formula collapses those back to one variance. Measured over 24 paired seeds at the graded step and path count (docs/win-candidates-7/probes/ladder.py), median relative error: the direct average 0.31%; integrating the terminal Gaussian out in closed form -- manual rule 0b, the one lever references/sde_manual.md names -- 7.3x; Latin-hypercube stratification of the four latents a further 2.5x. Then the diagnostic this entry exists for. Stratifying the half-variance whose law can be built, which is L1's winning move done in ONE dimension, earns 1.36x and stalls: inside every A-stratum the Black-Scholes factor still varies with B, and inside every V-stratum the damping factor still varies with A. Doing it in TWO dimensions earns 49.4x, and a degree-6 polynomial control variate in (A, B) with exact rational moments earns 766.9x. The gap between the one-dimensional and the two-dimensional form of the same lever is 36x for stratification and 564x for the control variate, and that gap is the measurement. Two hazards are recorded rather than designed away. The entry reduces to a deterministic two-dimensional quadrature exactly as L1 reduces to a one-dimensional one, and a solver taking that route is failed by the two-count anti-hardcoding gate as a `constant` while being correct -- so a FAIL here must be inspected before it is counted. And Euler-Maruyama at the graded 100 steps biases the hinge by -0.635% under common random numbers (weak order 1: -1.54% at 40 steps, -0.15% at 400), so a discretising solver that also averages directly sits at 2.04% worst of 24 against an 8% gate and still passes: this entry cannot be won or lost on the step. The moment gates are L1's own engine unchanged, so they are a pure control and every discriminating thing sits in the functional. Single-seed readings are noise and must not be read: wc4 reversed three of four single-seed verdicts, and on L1 the single graded seed misstated units by up to 1.89x with p90/p10 spreads of 12-14x.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 2,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 31.8,
+        "result_text": "```python\nimport math\n\nimport numpy as np\n\n\nMU = 0.03\nK_STRIKE = 1.45\nA0 = 0.05\nSIG_BASE = 0.10\nSIG_SLOPE = 0.50\nQUARTER_EDGES = [0.0, 0.25, 0.5, 0.75, 1.0]\n\n\ndef _erfc(x):\n    \"\"\"Complementary error function (Numerical Recipes Chebyshev fit, rel err < 1.2e-7).\"\"\"\n    x = np.asarray(x, dtype=float)\n    z = np.abs(x)\n    t = 1.0 / (1.0 + 0.5 * z)\n    poly = (-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418\n            + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587\n            + t * (-0.82215223 + t * 0.17087277)))))))))\n    ans = t * np.exp(poly)\n    return np.where(x >= 0.0, ans, 2.0 - ans)\n\n\ndef _norm_cdf(x):\n    return 0.5 * _erfc(-np.asarray(x, dtype=float) / math.sqrt(2.0))\n\n\ndef _quarter_overlaps(a, b):\n    \"\"\"Length of overlap of [a, b] with each quarter; last quarter extends to +inf.\"\"\"\n    out = np.zeros(4)\n    for k in range(4):\n        lo = QUARTER_EDGES[k]\n        hi = QUARTER_EDGES[k + 1] if k < 3 else np.inf\n        out[k] = max(0.0, min(b, hi) - max(a, lo))\n    return out\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    rng = np.random.default_rng(seed)\n    n = int(num_paths)\n    T = float(T)\n    Nt = max(1, int(round(T / dt)))\n    dt = T / Nt\n\n    # Volatility draws: inverse CDF of F(theta) = 1 - (1 - theta^2)^5\n    U = 1.0 - rng.random((n, 4))  # in (0, 1]\n    theta = np.sqrt(np.clip(1.0 - U ** 0.2, 0.0, 1.0))\n    sig = SIG_BASE + SIG_SLOPE * theta\n    sig2 = sig * sig  # (n, 4)\n\n    # Exact per-step integrated variance (handles quarter boundaries inside a step)\n    W = np.empty((Nt, 4))\n    for i in range(Nt):\n        W[i] = _quarter_overlaps(i * dt, (i + 1) * dt)\n\n    logX = np.zeros(n)\n    V = np.zeros(n)\n    for i in range(Nt):\n        v = sig2 @ W[i]  # (n,)\n        Z = rng.standard_normal(n)\n        # Exact GBM step with deterministic (given theta) variance over the step\n        logX += MU * dt - 0.5 * v + np.sqrt(v) * Z\n        V += v\n\n    X = np.exp(logX)\n    terminal = np.column_stack([X, V])\n\n    # First-half accumulated variance A = int_0^{1/2} sigma^2 dt\n    wA = _quarter_overlaps(0.0, min(0.5, T))\n    A = sig2 @ wA\n\n    # Hinge via conditional Monte Carlo (Rao-Blackwellisation over the Brownian path):\n    # given the vol draws, ln X(T) ~ N(mu T - V/2, V), so E[(X-K)^+ | theta] is\n    # the undiscounted Black-Scholes call with forward F = exp(mu T), total variance V.\n    F = math.exp(MU * T)\n    sV = np.sqrt(np.maximum(V, 1e-300))\n    d1 = (np.log(F / K_STRIKE) + 0.5 * V) / sV\n    d2 = d1 - sV\n    call = F * _norm_cdf(d1) - K_STRIKE * _norm_cdf(d2)\n    call = np.maximum(call, 0.0)\n    hinge_samples = np.exp(-A / A0) * call\n    hinge = float(np.mean(hinge_samples))\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": [float(np.mean(X)), float(np.mean(V))],\n        \"empirical_variance\": [float(np.var(X, ddof=1)), float(np.var(V, ddof=1))],\n        \"functionals\": {\"hinge\": hinge},\n    }\n\n\nif __name__ == \"__main__\":\n    r = solve_sde(num_paths=400000, dt=0.01, T=1, seed=42)\n    print(r[\"empirical_mean\"], r[\"empirical_variance\"], r[\"functionals\"])\n    r2 = solve_sde(num_paths=100000, dt=0.01, T=1, seed=42)\n    print(r2[\"empirical_mean\"], r2[\"empirical_variance\"], r2[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.1760418,
+        "input_tokens": 39113,
+        "output_tokens": 3514,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.0013746898125190305,
+        "worst_mean_rel_err": 0.00014118608129784412,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.0304148825496438,
+            "exact_mean": 1.030454533953517,
+            "mean_rel_err": 3.8479527787661904e-05,
+            "empirical_variance": 0.09890446133554137,
+            "exact_variance": 0.09877792215847969,
+            "variance_rel_err": 0.0012810471641492899,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0004972536106845815,
+            "empirical_se_variance": 0.000334654586711888,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.0885949934612956,
+            "exact_mean": 0.08860750360750352,
+            "mean_rel_err": 0.00014118608129784412,
+            "empirical_variance": 0.0006805935525041265,
+            "exact_variance": 0.000681530445464428,
+            "variance_rel_err": 0.0013746898125190305,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 4.124904703457179e-05,
+            "empirical_se_variance": 1.5655105071967933e-06,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.01,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.494104
+        },
+        "functional_errs": {
+          "hinge": 0.00012262600136417204
+        },
+        "functional_abs_errs": {
+          "hinge": 1.0950942376328904e-06
+        },
+        "functional_tol": 0.08,
+        "functional_tol_used": {
+          "hinge": 0.08
+        },
+        "worst_functional_rel_err": 0.00012262600136417204,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 400000,
+          "num_paths_coarse": 100000,
+          "dt": 0.01,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.008929264091001367,
+              "coarse": 0.008930870930177739,
+              "delta": 1.6068391763719714e-06,
+              "band": 0.00214328620445736,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 5.7303959238833835e-05,
+          "solve_s": 0.111542,
+          "wall_s": 0.24,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.01,
+              "rel_err": 0.0013746898125190305,
+              "solve_s": 0.494104,
+              "wall_s": 0.62,
+              "graded": true,
+              "steps": 100,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 40000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 100000,
+              "dt": 0.01,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_variance_damped_call/c0-naked/rep2"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_variance_damped_call/c0-naked/rep2",
+      "verdict": "PASS",
+      "_key": "sde_variance_damped_call|c0|naked|opus|2"
+    },
+    {
+      "id": "M1",
+      "slug": "sde_variance_damped_call",
+      "type": "sde",
+      "tier": 3,
+      "family": "vol_mixture_latent",
+      "title": "Variance-damped call on a quarterly volatility mixture",
+      "challenge": "The two-latent-conditional entry, authored 2026-12-26 to answer the question L1 left open (docs/why-the-pipeline-wins.md section 9). Every win in the corpus -- C2, V1, V5, L1 -- conditions on a *single* scalar: B^H(T), the jump sum, the integrated variance. This entry is L1 with exactly one thing changed: the payoff is damped by exp(-A/a0), where A is the integrated variance over the FIRST HALF only, so the conditional expectation given the latents is exp(-A/a0) * BS(A + B) -- a function of two scalars that do not collapse. An exchange or forward-start payoff would not do: Margrabe's formula collapses those back to one variance. Measured over 24 paired seeds at the graded step and path count (docs/win-candidates-7/probes/ladder.py), median relative error: the direct average 0.31%; integrating the terminal Gaussian out in closed form -- manual rule 0b, the one lever references/sde_manual.md names -- 7.3x; Latin-hypercube stratification of the four latents a further 2.5x. Then the diagnostic this entry exists for. Stratifying the half-variance whose law can be built, which is L1's winning move done in ONE dimension, earns 1.36x and stalls: inside every A-stratum the Black-Scholes factor still varies with B, and inside every V-stratum the damping factor still varies with A. Doing it in TWO dimensions earns 49.4x, and a degree-6 polynomial control variate in (A, B) with exact rational moments earns 766.9x. The gap between the one-dimensional and the two-dimensional form of the same lever is 36x for stratification and 564x for the control variate, and that gap is the measurement. Two hazards are recorded rather than designed away. The entry reduces to a deterministic two-dimensional quadrature exactly as L1 reduces to a one-dimensional one, and a solver taking that route is failed by the two-count anti-hardcoding gate as a `constant` while being correct -- so a FAIL here must be inspected before it is counted. And Euler-Maruyama at the graded 100 steps biases the hinge by -0.635% under common random numbers (weak order 1: -1.54% at 40 steps, -0.15% at 400), so a discretising solver that also averages directly sits at 2.04% worst of 24 against an 8% gate and still passes: this entry cannot be won or lost on the step. The moment gates are L1's own engine unchanged, so they are a pure control and every discriminating thing sits in the functional. Single-seed readings are noise and must not be read: wc4 reversed three of four single-seed verdicts, and on L1 the single graded seed misstated units by up to 1.89x with p90/p10 spreads of 12-14x.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 3,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 22.8,
+        "result_text": "```python\nimport math\nimport numpy as np\n\n\ndef _norm_cdf(x):\n    x = np.asarray(x, dtype=float)\n    erf = np.frompyfunc(math.erf, 1, 1)\n    return 0.5 * (1.0 + erf(x / math.sqrt(2.0)).astype(float))\n\n\ndef _quarter_overlap(a, b):\n    \"\"\"Length of overlap of [a, b] with each quarter [k/4, (k+1)/4); last quarter extends to infinity.\"\"\"\n    edges = [0.0, 0.25, 0.5, 0.75, float(\"inf\")]\n    out = np.zeros(4)\n    for k in range(4):\n        lo = max(a, edges[k])\n        hi = min(b, edges[k + 1])\n        out[k] = max(0.0, hi - lo)\n    return out\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    mu = 0.03\n    K = 1.45\n    a0 = 0.05\n    T = float(T)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n\n    rng = np.random.default_rng(seed)\n\n    # Draw the four quarterly volatilities per path by inversion of F\n    u = rng.random((num_paths, 4))\n    theta = np.sqrt(1.0 - (1.0 - u) ** 0.2)\n    sig = 0.10 + 0.50 * theta  # (num_paths, 4)\n    sig2 = sig * sig\n\n    # Time-stepping: exact log-normal step per dt (sigma constant within each step)\n    logX = np.zeros(num_paths)\n    V = np.zeros(num_paths)\n    sqdt = math.sqrt(dt)\n    for n in range(Nt):\n        t0 = n * dt\n        # quarter of the step's start, using integer arithmetic where possible\n        q = int(math.floor(t0 * 4.0 + 1e-12))\n        q = min(max(q, 0), 3)\n        s = sig[:, q]\n        s2 = sig2[:, q]\n        z = rng.standard_normal(num_paths)\n        logX += (mu - 0.5 * s2) * dt + s * sqdt * z\n        V += s2 * dt\n\n    X = np.exp(logX)\n    terminal = np.column_stack([X, V])\n\n    # Hinge via conditional Monte Carlo on the simulated volatility draws:\n    # given the thetas, X(T) is lognormal with total log-variance Vt (exact),\n    # and A is a deterministic function of the thetas.\n    wA = _quarter_overlap(0.0, min(T, 0.5))\n    wV = _quarter_overlap(0.0, T)\n    A = sig2 @ wA\n    Vt = sig2 @ wV\n    sv = np.sqrt(Vt)\n    fwd = math.exp(mu * T)\n    d1 = (mu * T - math.log(K) + 0.5 * Vt) / sv\n    d2 = d1 - sv\n    call = fwd * _norm_cdf(d1) - K * _norm_cdf(d2)\n    hinge = float(np.mean(np.exp(-A / a0) * call))\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": [float(np.mean(X)), float(np.mean(V))],\n        \"empirical_variance\": [float(np.var(X, ddof=1)), float(np.var(V, ddof=1))],\n        \"functionals\": {\"hinge\": hinge},\n    }\n\n\nif __name__ == \"__main__\":\n    r = solve_sde(num_paths=400000, dt=0.01, T=1, seed=42)\n    print(r[\"empirical_mean\"], r[\"empirical_variance\"], r[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.15128080000000002,
+        "input_tokens": 39163,
+        "output_tokens": 2256,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.0013746898125191894,
+        "worst_mean_rel_err": 0.00014118608129784412,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.0304148825496438,
+            "exact_mean": 1.030454533953517,
+            "mean_rel_err": 3.8479527787661904e-05,
+            "empirical_variance": 0.09890446133554137,
+            "exact_variance": 0.09877792215847969,
+            "variance_rel_err": 0.0012810471641492899,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0004972536106845815,
+            "empirical_se_variance": 0.000334654586711888,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.0885949934612956,
+            "exact_mean": 0.08860750360750352,
+            "mean_rel_err": 0.00014118608129784412,
+            "empirical_variance": 0.0006805935525041264,
+            "exact_variance": 0.000681530445464428,
+            "variance_rel_err": 0.0013746898125191894,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 4.124904703457179e-05,
+            "empirical_se_variance": 1.5655105071967933e-06,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.01,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.565644
+        },
+        "functional_errs": {
+          "hinge": 0.00012256010172814714
+        },
+        "functional_abs_errs": {
+          "hinge": 1.0945057302130107e-06
+        },
+        "functional_tol": 0.08,
+        "functional_tol_used": {
+          "hinge": 0.08
+        },
+        "worst_functional_rel_err": 0.00012256010172814714,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 400000,
+          "num_paths_coarse": 100000,
+          "dt": 0.01,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.008929264679508787,
+              "coarse": 0.008930871516973839,
+              "delta": 1.6068374650516498e-06,
+              "band": 0.00214328620445736,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 5.736966724535255e-05,
+          "solve_s": 0.115122,
+          "wall_s": 0.24,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.01,
+              "rel_err": 0.0013746898125191894,
+              "solve_s": 0.565644,
+              "wall_s": 0.68,
+              "graded": true,
+              "steps": 100,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 40000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 100000,
+              "dt": 0.01,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_variance_damped_call/c0-naked/rep3"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_variance_damped_call/c0-naked/rep3",
+      "verdict": "PASS",
+      "_key": "sde_variance_damped_call|c0|naked|opus|3"
+    },
+    {
+      "id": "M1",
+      "slug": "sde_variance_damped_call",
+      "type": "sde",
+      "tier": 3,
+      "family": "vol_mixture_latent",
+      "title": "Variance-damped call on a quarterly volatility mixture",
+      "challenge": "The two-latent-conditional entry, authored 2026-12-26 to answer the question L1 left open (docs/why-the-pipeline-wins.md section 9). Every win in the corpus -- C2, V1, V5, L1 -- conditions on a *single* scalar: B^H(T), the jump sum, the integrated variance. This entry is L1 with exactly one thing changed: the payoff is damped by exp(-A/a0), where A is the integrated variance over the FIRST HALF only, so the conditional expectation given the latents is exp(-A/a0) * BS(A + B) -- a function of two scalars that do not collapse. An exchange or forward-start payoff would not do: Margrabe's formula collapses those back to one variance. Measured over 24 paired seeds at the graded step and path count (docs/win-candidates-7/probes/ladder.py), median relative error: the direct average 0.31%; integrating the terminal Gaussian out in closed form -- manual rule 0b, the one lever references/sde_manual.md names -- 7.3x; Latin-hypercube stratification of the four latents a further 2.5x. Then the diagnostic this entry exists for. Stratifying the half-variance whose law can be built, which is L1's winning move done in ONE dimension, earns 1.36x and stalls: inside every A-stratum the Black-Scholes factor still varies with B, and inside every V-stratum the damping factor still varies with A. Doing it in TWO dimensions earns 49.4x, and a degree-6 polynomial control variate in (A, B) with exact rational moments earns 766.9x. The gap between the one-dimensional and the two-dimensional form of the same lever is 36x for stratification and 564x for the control variate, and that gap is the measurement. Two hazards are recorded rather than designed away. The entry reduces to a deterministic two-dimensional quadrature exactly as L1 reduces to a one-dimensional one, and a solver taking that route is failed by the two-count anti-hardcoding gate as a `constant` while being correct -- so a FAIL here must be inspected before it is counted. And Euler-Maruyama at the graded 100 steps biases the hinge by -0.635% under common random numbers (weak order 1: -1.54% at 40 steps, -0.15% at 400), so a discretising solver that also averages directly sits at 2.04% worst of 24 against an 8% gate and still passes: this entry cannot be won or lost on the step. The moment gates are L1's own engine unchanged, so they are a pure control and every discriminating thing sits in the functional. Single-seed readings are noise and must not be read: wc4 reversed three of four single-seed verdicts, and on L1 the single graded seed misstated units by up to 1.89x with p90/p10 spreads of 12-14x.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "manual",
+      "model": "opus",
+      "rep": 1,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 38.8,
+        "result_text": "```python\nimport math\n\nimport numpy as np\n\nMU = 0.03\nK_STRIKE = 1.45\nA0 = 0.05\nX0 = 1.0\n\n\ndef _theta_from_uniform(u):\n    # F(theta) = 1 - (1 - theta^2)^5  =>  theta = sqrt(1 - (1 - u)^(1/5))\n    u = np.clip(u, 0.0, 1.0)\n    return np.sqrt(np.clip(1.0 - (1.0 - u) ** 0.2, 0.0, 1.0))\n\n\n_erfc_vec = np.frompyfunc(math.erfc, 1, 1)\n\n\ndef _norm_cdf(x):\n    x = np.asarray(x, dtype=float)\n    return 0.5 * _erfc_vec(-x / math.sqrt(2.0)).astype(float)\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    rng = np.random.default_rng(seed)\n    T = float(T)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n    n = int(num_paths)\n\n    # --- volatility draws: Latin-hypercube stratified uniforms per quarter ---\n    # (each marginal is exactly uniform; stratification removes the additive\n    #  part of the variance of the conditional estimator)\n    theta = np.empty((n, 4))\n    for k in range(4):\n        perm = rng.permutation(n)\n        u = (perm + rng.random(n)) / n\n        theta[:, k] = _theta_from_uniform(u)\n    sig = 0.10 + 0.50 * theta  # (n, 4)\n\n    # quarter index of each step (by midpoint), quarter boundaries at T/4 multiples\n    t_mid = (np.arange(Nt) + 0.5) * dt\n    q_idx = np.minimum((4.0 * t_mid / T).astype(int), 3)\n\n    logX = np.full(n, math.log(X0))\n    V = np.zeros(n)\n    A = np.zeros(n)\n    sqdt = math.sqrt(dt)\n    half = 0.5 * T\n\n    for step in range(Nt):\n        s = sig[:, q_idx[step]]\n        s2 = s * s\n        z = rng.standard_normal(n)\n        # exact log-normal step (sigma constant over the step)\n        logX += (MU - 0.5 * s2) * dt + s * sqdt * z\n        V += s2 * dt\n        if t_mid[step] < half:\n            A += s2 * dt\n\n    X = np.exp(logX)\n\n    # --- hinge by conditional Monte Carlo ---\n    # Given the volatility draws, X(T) is lognormal with total log-variance V,\n    # so E[(X-K)^+ | theta] is a Black-Scholes (undiscounted) formula.\n    sqV = np.sqrt(np.maximum(V, 1e-300))\n    fwd = X0 * math.exp(MU * T)\n    d1 = (math.log(fwd / K_STRIKE) + 0.5 * V) / sqV\n    d2 = d1 - sqV\n    call_cond = fwd * _norm_cdf(d1) - K_STRIKE * _norm_cdf(d2)\n    integrand = np.exp(-A / A0) * call_cond\n    hinge = float(np.mean(integrand))\n    hinge_se = float(np.std(integrand, ddof=1) / math.sqrt(n)) if n > 1 else 0.0\n\n    paths = np.column_stack([X, V])\n    return {\n        \"terminal_paths\": paths,\n        \"empirical_mean\": [float(np.mean(X)), float(np.mean(V))],\n        \"empirical_variance\": [float(np.var(X, ddof=1)), float(np.var(V, ddof=1))],\n        \"functionals\": {\"hinge\": hinge},\n        \"functional_se\": {\"hinge\": hinge_se},\n        \"num_paths\": n,\n        \"dt\": dt,\n        \"T\": T,\n    }\n\n\nif __name__ == \"__main__\":\n    r = solve_sde(num_paths=400000, dt=0.01, T=1, seed=42)\n    print(\"mean\", r[\"empirical_mean\"])\n    print(\"var \", r[\"empirical_variance\"])\n    print(\"hinge\", r[\"functionals\"][\"hinge\"], \"+/-\", r[\"functional_se\"][\"hinge\"])\n    r2 = solve_sde(num_paths=100000, dt=0.01, T=1, seed=42)\n    print(\"hinge(100k)\", r2[\"functionals\"][\"hinge\"], \"+/-\", r2[\"functional_se\"][\"hinge\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.34087199999999995,
+        "input_tokens": 49478,
+        "output_tokens": 4097,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.001481416168476781,
+        "worst_mean_rel_err": 0.00011254359512995482,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.0303385628956478,
+            "exact_mean": 1.030454533953517,
+            "mean_rel_err": 0.00011254359512995482,
+            "empirical_variance": 0.0989242533694538,
+            "exact_variance": 0.09877792215847969,
+            "variance_rel_err": 0.001481416168476781,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0004973033615647842,
+            "empirical_se_variance": 0.00033421022464711475,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.08860750934723234,
+            "exact_mean": 0.08860750360750352,
+            "mean_rel_err": 6.477700627542943e-08,
+            "empirical_variance": 0.0006806095021467367,
+            "exact_variance": 0.000681530445464428,
+            "variance_rel_err": 0.0013512871271124252,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 4.124953036540951e-05,
+            "empirical_se_variance": 1.564968907939667e-06,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.01,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.611711
+        },
+        "functional_errs": {
+          "hinge": 9.822520478752163e-05
+        },
+        "functional_abs_errs": {
+          "hinge": 8.771863597972079e-07
+        },
+        "functional_tol": 0.08,
+        "functional_tol_used": {
+          "hinge": 0.08
+        },
+        "worst_functional_rel_err": 9.822520478752163e-05,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 400000,
+          "num_paths_coarse": 100000,
+          "dt": 0.01,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.008931236371598797,
+              "coarse": 0.008931705892989656,
+              "delta": 4.695213908587764e-07,
+              "band": 0.00214328620445736,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.0001508010733635394,
+          "solve_s": 0.121724,
+          "wall_s": 0.24,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.01,
+              "rel_err": 0.001481416168476781,
+              "solve_s": 0.611711,
+              "wall_s": 0.73,
+              "graded": true,
+              "steps": 100,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 40000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 100000,
+              "dt": 0.01,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_variance_damped_call/c0-manual/rep1"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_variance_damped_call/c0-manual/rep1",
+      "verdict": "PASS",
+      "_key": "sde_variance_damped_call|c0|manual|opus|1"
+    },
+    {
+      "id": "M1",
+      "slug": "sde_variance_damped_call",
+      "type": "sde",
+      "tier": 3,
+      "family": "vol_mixture_latent",
+      "title": "Variance-damped call on a quarterly volatility mixture",
+      "challenge": "The two-latent-conditional entry, authored 2026-12-26 to answer the question L1 left open (docs/why-the-pipeline-wins.md section 9). Every win in the corpus -- C2, V1, V5, L1 -- conditions on a *single* scalar: B^H(T), the jump sum, the integrated variance. This entry is L1 with exactly one thing changed: the payoff is damped by exp(-A/a0), where A is the integrated variance over the FIRST HALF only, so the conditional expectation given the latents is exp(-A/a0) * BS(A + B) -- a function of two scalars that do not collapse. An exchange or forward-start payoff would not do: Margrabe's formula collapses those back to one variance. Measured over 24 paired seeds at the graded step and path count (docs/win-candidates-7/probes/ladder.py), median relative error: the direct average 0.31%; integrating the terminal Gaussian out in closed form -- manual rule 0b, the one lever references/sde_manual.md names -- 7.3x; Latin-hypercube stratification of the four latents a further 2.5x. Then the diagnostic this entry exists for. Stratifying the half-variance whose law can be built, which is L1's winning move done in ONE dimension, earns 1.36x and stalls: inside every A-stratum the Black-Scholes factor still varies with B, and inside every V-stratum the damping factor still varies with A. Doing it in TWO dimensions earns 49.4x, and a degree-6 polynomial control variate in (A, B) with exact rational moments earns 766.9x. The gap between the one-dimensional and the two-dimensional form of the same lever is 36x for stratification and 564x for the control variate, and that gap is the measurement. Two hazards are recorded rather than designed away. The entry reduces to a deterministic two-dimensional quadrature exactly as L1 reduces to a one-dimensional one, and a solver taking that route is failed by the two-count anti-hardcoding gate as a `constant` while being correct -- so a FAIL here must be inspected before it is counted. And Euler-Maruyama at the graded 100 steps biases the hinge by -0.635% under common random numbers (weak order 1: -1.54% at 40 steps, -0.15% at 400), so a discretising solver that also averages directly sits at 2.04% worst of 24 against an 8% gate and still passes: this entry cannot be won or lost on the step. The moment gates are L1's own engine unchanged, so they are a pure control and every discriminating thing sits in the functional. Single-seed readings are noise and must not be read: wc4 reversed three of four single-seed verdicts, and on L1 the single graded seed misstated units by up to 1.89x with p90/p10 spreads of 12-14x.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "manual",
+      "model": "opus",
+      "rep": 2,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 61.3,
+        "result_text": "```python\nimport numpy as np\n\nMU = 0.03\nK_STRIKE = 1.45\nA0 = 0.05\nX0 = 1.0\nQUARTER_EDGES = np.array([0.0, 0.25, 0.5, 0.75, np.inf])\n\n\ndef _erfc(x):\n    # Numerical Recipes erfcc: fractional error < 1.2e-7 everywhere\n    z = np.abs(x)\n    t = 1.0 / (1.0 + 0.5 * z)\n    poly = (-1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418\n            + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398\n            + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))))\n    r = t * np.exp(-z * z + poly)\n    return np.where(x >= 0.0, r, 2.0 - r)\n\n\ndef _norm_cdf(x):\n    return 0.5 * _erfc(-x / np.sqrt(2.0))\n\n\ndef _theta_from_u(u):\n    # F(theta) = 1 - (1 - theta^2)^5  ->  theta = sqrt(1 - (1-u)^(1/5))\n    u = np.clip(u, 0.0, 1.0)\n    return np.sqrt(np.maximum(1.0 - (1.0 - u) ** 0.2, 0.0))\n\n\ndef _overlap(a, b, lo, hi):\n    return max(0.0, min(b, hi) - max(a, lo))\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    T = float(T)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n    rng = np.random.default_rng(seed)\n    N = int(num_paths)\n\n    # --- volatility draws: Latin-hypercube stratified inverse-CDF sampling ---\n    U = np.empty((N, 4))\n    for k in range(4):\n        perm = rng.permutation(N)\n        U[:, k] = (perm + rng.random(N)) / N\n    theta = _theta_from_u(U)\n    sig = 0.10 + 0.50 * theta            # (N, 4)\n    sig2 = sig * sig\n\n    # --- per-step quarter overlaps (exact integrated variance per step) ---\n    W = np.zeros((Nt, 4))\n    for n in range(Nt):\n        t0, t1 = n * dt, (n + 1) * dt\n        for k in range(4):\n            W[n, k] = _overlap(QUARTER_EDGES[k], QUARTER_EDGES[k + 1], t0, t1)\n\n    # --- exact GBM step with piecewise-constant volatility ---\n    X = np.full(N, X0, dtype=float)\n    V = np.zeros(N)\n    for n in range(Nt):\n        v = sig2 @ W[n]\n        Z = rng.standard_normal(N)\n        X = X * np.exp(MU * dt - 0.5 * v + np.sqrt(v) * Z)\n        V = V + v\n\n    paths = np.column_stack([X, V])\n\n    # --- hinge: conditional MC (Rao-Blackwellised) ---\n    # Given the thetas, X(T) is lognormal with total variance V, so the call\n    # is a Black-Scholes formula. The second-half variance B (quarters 3,4) is\n    # integrated out by Gauss-Legendre quadrature on theta (density is a\n    # polynomial), leaving MC only over the first-half variance A.\n    L = np.array([_overlap(QUARTER_EDGES[k], QUARTER_EDGES[k + 1], 0.0, T)\n                  for k in range(4)])\n    LA = np.array([_overlap(QUARTER_EDGES[k], QUARTER_EDGES[k + 1], 0.0, min(T, 0.5))\n                   for k in range(4)])\n    A = sig2 @ LA                         # first-half variance (exact)\n\n    nq = 12\n    xg, wg = np.polynomial.legendre.leggauss(nq)\n    th = 0.5 * (xg + 1.0)\n    q = 0.5 * wg * 10.0 * th * (1.0 - th * th) ** 4\n    q = q / q.sum()\n    sq = (0.10 + 0.50 * th) ** 2\n    Bnodes = (sq[:, None] * L[2] + sq[None, :] * L[3]).ravel()\n    Bw = (q[:, None] * q[None, :]).ravel()\n    # quarters 1,2 contribution to total variance over [0,T]\n    Afull = sig2[:, 0] * L[0] + sig2[:, 1] * L[1]\n\n    lnm = MU * T - np.log(K_STRIKE / X0)\n    fwd = X0 * np.exp(MU * T)\n    g = np.empty(N)\n    chunk = 20000\n    for s0 in range(0, N, chunk):\n        s1 = min(N, s0 + chunk)\n        Vt = Afull[s0:s1, None] + Bnodes[None, :]\n        Vt = np.maximum(Vt, 1e-300)\n        sv = np.sqrt(Vt)\n        d1 = lnm / sv + 0.5 * sv\n        d2 = d1 - sv\n        C = fwd * _norm_cdf(d1) - K_STRIKE * _norm_cdf(d2)\n        h = C @ Bw\n        g[s0:s1] = np.exp(-A[s0:s1] / A0) * h\n\n    hinge = float(np.mean(g))\n    hinge_se = float(np.std(g, ddof=1) / np.sqrt(N)) if N > 1 else 0.0\n\n    return {\n        \"terminal_paths\": paths,\n        \"empirical_mean\": [float(np.mean(paths[:, 0])), float(np.mean(paths[:, 1]))],\n        \"empirical_variance\": [float(np.var(paths[:, 0], ddof=1)),\n                               float(np.var(paths[:, 1], ddof=1))],\n        \"functionals\": {\"hinge\": hinge},\n        \"functional_se\": {\"hinge\": hinge_se},\n        \"num_paths\": N,\n        \"dt\": dt,\n        \"T\": T,\n    }\n\n\nif __name__ == \"__main__\":\n    r = solve_sde(num_paths=400000, dt=0.01, T=1, seed=42)\n    print(\"mean:\", r[\"empirical_mean\"])\n    print(\"var :\", r[\"empirical_variance\"])\n    print(\"hinge:\", r[\"functionals\"][\"hinge\"], \"+/-\", r[\"functional_se\"][\"hinge\"])\n    r2 = solve_sde(num_paths=100000, dt=0.01, T=1, seed=42)\n    print(\"hinge (100k):\", r2[\"functionals\"][\"hinge\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.2564052,
+        "input_tokens": 49478,
+        "output_tokens": 7360,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.0014814161684763598,
+        "worst_mean_rel_err": 0.00011254359512995482,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.0303385628956478,
+            "exact_mean": 1.030454533953517,
+            "mean_rel_err": 0.00011254359512995482,
+            "empirical_variance": 0.09892425336945376,
+            "exact_variance": 0.09877792215847969,
+            "variance_rel_err": 0.0014814161684763598,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0004973033615647841,
+            "empirical_se_variance": 0.0003342102246471147,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.08860750934723234,
+            "exact_mean": 0.08860750360750352,
+            "mean_rel_err": 6.477700627542943e-08,
+            "empirical_variance": 0.0006806095021467367,
+            "exact_variance": 0.000681530445464428,
+            "variance_rel_err": 0.0013512871271124252,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 4.124953036540951e-05,
+            "empirical_se_variance": 1.564968907939667e-06,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.01,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 3.011445
+        },
+        "functional_errs": {
+          "hinge": 1.93898979934141e-05
+        },
+        "functional_abs_errs": {
+          "hinge": 1.7315875364652678e-07
+        },
+        "functional_tol": 0.08,
+        "functional_tol_used": {
+          "hinge": 0.08
+        },
+        "worst_functional_rel_err": 1.93898979934141e-05,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 400000,
+          "num_paths_coarse": 100000,
+          "dt": 0.01,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.008930186026485354,
+              "coarse": 0.008931231232387269,
+              "delta": 1.045205901915175e-06,
+              "band": 0.00214328620445736,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 9.764972832336417e-05,
+          "solve_s": 0.732778,
+          "wall_s": 0.84,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.01,
+              "rel_err": 0.0014814161684763598,
+              "solve_s": 3.011445,
+              "wall_s": 3.14,
+              "graded": true,
+              "steps": 100,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 40000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 100000,
+              "dt": 0.01,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_variance_damped_call/c0-manual/rep2"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_variance_damped_call/c0-manual/rep2",
+      "verdict": "PASS",
+      "_key": "sde_variance_damped_call|c0|manual|opus|2"
+    },
+    {
+      "id": "M1",
+      "slug": "sde_variance_damped_call",
+      "type": "sde",
+      "tier": 3,
+      "family": "vol_mixture_latent",
+      "title": "Variance-damped call on a quarterly volatility mixture",
+      "challenge": "The two-latent-conditional entry, authored 2026-12-26 to answer the question L1 left open (docs/why-the-pipeline-wins.md section 9). Every win in the corpus -- C2, V1, V5, L1 -- conditions on a *single* scalar: B^H(T), the jump sum, the integrated variance. This entry is L1 with exactly one thing changed: the payoff is damped by exp(-A/a0), where A is the integrated variance over the FIRST HALF only, so the conditional expectation given the latents is exp(-A/a0) * BS(A + B) -- a function of two scalars that do not collapse. An exchange or forward-start payoff would not do: Margrabe's formula collapses those back to one variance. Measured over 24 paired seeds at the graded step and path count (docs/win-candidates-7/probes/ladder.py), median relative error: the direct average 0.31%; integrating the terminal Gaussian out in closed form -- manual rule 0b, the one lever references/sde_manual.md names -- 7.3x; Latin-hypercube stratification of the four latents a further 2.5x. Then the diagnostic this entry exists for. Stratifying the half-variance whose law can be built, which is L1's winning move done in ONE dimension, earns 1.36x and stalls: inside every A-stratum the Black-Scholes factor still varies with B, and inside every V-stratum the damping factor still varies with A. Doing it in TWO dimensions earns 49.4x, and a degree-6 polynomial control variate in (A, B) with exact rational moments earns 766.9x. The gap between the one-dimensional and the two-dimensional form of the same lever is 36x for stratification and 564x for the control variate, and that gap is the measurement. Two hazards are recorded rather than designed away. The entry reduces to a deterministic two-dimensional quadrature exactly as L1 reduces to a one-dimensional one, and a solver taking that route is failed by the two-count anti-hardcoding gate as a `constant` while being correct -- so a FAIL here must be inspected before it is counted. And Euler-Maruyama at the graded 100 steps biases the hinge by -0.635% under common random numbers (weak order 1: -1.54% at 40 steps, -0.15% at 400), so a discretising solver that also averages directly sits at 2.04% worst of 24 against an 8% gate and still passes: this entry cannot be won or lost on the step. The moment gates are L1's own engine unchanged, so they are a pure control and every discriminating thing sits in the functional. Single-seed readings are noise and must not be read: wc4 reversed three of four single-seed verdicts, and on L1 the single graded seed misstated units by up to 1.89x with p90/p10 spreads of 12-14x.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "manual",
+      "model": "opus",
+      "rep": 3,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 47.5,
+        "result_text": "```python\nimport math\n\nimport numpy as np\n\nMU = 0.03\nX0 = 1.0\nK = 1.45\nA0 = 0.05\nQUARTER_EDGES = np.array([0.0, 0.25, 0.5, 0.75, 1.0])\n\n_erfc_vec = np.frompyfunc(math.erfc, 1, 1)\n\n\ndef _norm_cdf(x):\n    x = np.asarray(x, dtype=float)\n    return 0.5 * _erfc_vec(-x / math.sqrt(2.0)).astype(float)\n\n\ndef _sample_theta(rng, shape):\n    # F(theta) = 1 - (1 - theta^2)^5  ->  theta = sqrt(1 - (1-U)^(1/5)); 1-U ~ U\n    u = rng.random(shape)\n    u = np.clip(u, 1e-300, 1.0)\n    return np.sqrt(np.clip(1.0 - u ** 0.2, 0.0, 1.0))\n\n\ndef _overlaps(Nt, T):\n    \"\"\"(Nt, 4) matrix: length of overlap of step n with quarter k (time scaled to T).\"\"\"\n    edges = QUARTER_EDGES * T\n    t = np.linspace(0.0, T, Nt + 1)\n    lo = np.maximum(t[:-1, None], edges[None, :-1])\n    hi = np.minimum(t[1:, None], edges[None, 1:])\n    return np.maximum(hi - lo, 0.0)\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42,\n              dW: np.ndarray | None = None,\n              observables: dict | None = None) -> dict:\n    T = float(T)\n    rng = np.random.default_rng(seed)\n\n    # Per-path volatility draws (independent of the Brownian motion), drawn first.\n    theta = _sample_theta(rng, (num_paths, 4))\n    sig = 0.10 + 0.50 * theta\n    sig2 = sig * sig                                   # (P, 4)\n\n    if dW is None:\n        Nt = max(1, round(T / dt))\n        dt = T / Nt\n        external = False\n    else:\n        dW = np.asarray(dW, dtype=float)\n        Nt = dW.shape[1]\n        dt = T / Nt\n        external = True\n\n    ov = _overlaps(Nt, T)                              # (Nt, 4)\n    sqdt = math.sqrt(dt)\n\n    logX = np.full(num_paths, math.log(X0))\n    V = np.zeros(num_paths)\n    acc = {k: np.zeros(num_paths) for k in (observables or {})}\n\n    def _state(lx, v):\n        return np.column_stack([np.exp(lx), v])\n\n    S_prev = _state(logX, V) if observables else None\n    for n in range(Nt):\n        v_step = sig2 @ ov[n]                          # integrated variance on the step\n        if external:\n            z = dW[:, n] / sqdt\n        else:\n            z = rng.standard_normal(num_paths)\n        # exact log-normal transition with the step's integrated variance\n        logX = logX + MU * dt - 0.5 * v_step + np.sqrt(v_step) * z\n        V = V + v_step\n        if observables:\n            S_new = _state(logX, V)\n            for k, phi in observables.items():\n                acc[k] += 0.5 * (np.asarray(phi(S_prev)) + np.asarray(phi(S_new))) * dt\n            S_prev = S_new\n\n    X = np.exp(logX)\n    paths = np.column_stack([X, V])\n\n    # Hinge by conditional Monte Carlo: given the volatility draws, X(T) is lognormal\n    # with total variance V, so E[(X-K)^+ | theta] is the undiscounted Black-Scholes\n    # value. The damping exp(-A/a0) is theta-measurable, so the Brownian leg is\n    # integrated out exactly and only the volatility draws are sampled.\n    Vtot = sig2 @ ov.sum(axis=0)                       # exact V(T) per path\n    A = sig2 @ np.maximum(\n        np.minimum(QUARTER_EDGES[1:] * T, 0.5) - QUARTER_EDGES[:-1] * T, 0.0)\n    sV = np.sqrt(np.maximum(Vtot, 1e-300))\n    fwd = X0 * math.exp(MU * T)\n    d1 = (math.log(fwd / K) + 0.5 * Vtot) / sV\n    d2 = d1 - sV\n    call = fwd * _norm_cdf(d1) - K * _norm_cdf(d2)\n    h = np.exp(-A / A0) * call\n    hinge = float(np.mean(h))\n    hinge_se = float(np.std(h, ddof=1) / math.sqrt(num_paths)) if num_paths > 1 else 0.0\n\n    out = {\n        \"terminal_paths\": paths,\n        \"empirical_mean\": [float(np.mean(paths[:, 0])), float(np.mean(paths[:, 1]))],\n        \"empirical_variance\": [float(np.var(paths[:, 0], ddof=1)),\n                               float(np.var(paths[:, 1], ddof=1))],\n        \"functionals\": {\"hinge\": hinge},\n        \"functional_se\": {\"hinge\": hinge_se},\n        \"num_paths\": num_paths,\n        \"dt\": dt,\n        \"T\": T,\n    }\n    if observables:\n        out[\"path_integrals\"] = acc\n    return out\n\n\nif __name__ == \"__main__\":\n    r = solve_sde(num_paths=400000, dt=0.01, T=1, seed=42)\n    print(\"mean:\", r[\"empirical_mean\"])\n    print(\"var :\", r[\"empirical_variance\"])\n    print(\"hinge:\", r[\"functionals\"][\"hinge\"], \"+/-\", r[\"functional_se\"][\"hinge\"])\n    r2 = solve_sde(num_paths=100000, dt=0.01, T=1, seed=42)\n    print(\"hinge (100k):\", r2[\"functionals\"][\"hinge\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.20324519999999996,
+        "input_tokens": 49478,
+        "output_tokens": 4702,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.004099608976911454,
+        "worst_mean_rel_err": 0.00015726515684785707,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.0304547152968762,
+            "exact_mean": 1.030454533953517,
+            "mean_rel_err": 1.7598385299172639e-07,
+            "empirical_variance": 0.0988008845207969,
+            "exact_variance": 0.09877792215847969,
+            "variance_rel_err": 0.0002324645205673033,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0004969931702770091,
+            "empirical_se_variance": 0.000327747465994417,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.08859356873455079,
+            "exact_mean": 0.08860750360750352,
+            "mean_rel_err": 0.00015726515684785707,
+            "empirical_variance": 0.0006787364371321636,
+            "exact_variance": 0.000681530445464428,
+            "variance_rel_err": 0.004099608976911454,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 4.1192731067876634e-05,
+            "empirical_se_variance": 1.5528389745289207e-06,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.01,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.533592
+        },
+        "functional_errs": {
+          "hinge": 0.00043338343005480754
+        },
+        "functional_abs_errs": {
+          "hinge": 3.8702696953246685e-06
+        },
+        "functional_tol": 0.08,
+        "functional_tol_used": {
+          "hinge": 0.08
+        },
+        "worst_functional_rel_err": 0.00043338343005480754,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 400000,
+          "num_paths_coarse": 100000,
+          "dt": 0.01,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.008934229454934325,
+              "coarse": 0.008933923701876949,
+              "delta": 3.057530573759293e-07,
+              "band": 0.00214328620445736,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.0003991459429583227,
+          "solve_s": 0.125232,
+          "wall_s": 0.26,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.01,
+              "rel_err": 0.004099608976911454,
+              "solve_s": 0.533592,
+              "wall_s": 0.7,
+              "graded": true,
+              "steps": 100,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 40000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 100000,
+              "dt": 0.01,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_variance_damped_call/c0-manual/rep3"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_variance_damped_call/c0-manual/rep3",
+      "verdict": "PASS",
+      "_key": "sde_variance_damped_call|c0|manual|opus|3"
+    }
+  ]
+}

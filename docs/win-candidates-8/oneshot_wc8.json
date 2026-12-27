@@ -1,0 +1,973 @@
+{
+  "config": {
+    "generated_at": "2026-12-26 19:36",
+    "model": "opus",
+    "conditions": [
+      "c0"
+    ],
+    "manuals": [
+      "naked",
+      "manual"
+    ],
+    "reps": 3,
+    "reps_from": null,
+    "max_turns": 30,
+    "c0_max_turns": 2,
+    "agent_timeout": 900,
+    "solver_timeout_s": 300,
+    "mem_mb": 4096,
+    "work_precision": true,
+    "arm": "scheme-matched",
+    "invocation_seconds": 217.3
+  },
+  "results": [
+    {
+      "id": "N1",
+      "slug": "sde_jump_damped_call",
+      "type": "sde",
+      "tier": 3,
+      "family": "vol_mixture_latent",
+      "title": "Jump-damped call on a quarterly volatility mixture",
+      "challenge": "The composition-depth entry, authored 2026-12-26 to answer the question M1 raised (docs/why-the-pipeline-wins.md section 7.7). M1 established that the estimator lever survives a two-latent conditional and that a one-shot takes it about one draw in six, which moved the binding constraint from the SIZE of the lever to how often the baseline finds it. This entry does not invent a third lever: it composes V1's (win-candidates-5) with M1's (win-candidates-7) on M1's own process, at V1's own jump parameters, so that three reductions are needed and the ORDER in which they have to be applied is the content. R1: conditioning on the terminal Gaussian gives Black-Scholes in closed form -- the one lever references/sde_manual.md names. R2: the jump sum's law has no closed form (Merton's series needs Gaussian log-jumps; an n-fold convolution of shifted Beta densities is not elementary), so the discrete jump count must be ENUMERATED with its Poisson weight and the sum's law built by convolution -- the non-quadrature-shaped reduction. R3: the damping factor exp(-A/a0) depends on the first-half integrated variance alone, so the conditional expectation is a function of two scalars that do not collapse, exactly as in M1. Measured over 16 paired seeds at the graded path count as a geometric mean of per-seed ratios with an exact two-sided sign test (docs/win-candidates-8/probes/study.py): R1 over the direct average 2.07x (13/16, p = 0.021); R2 on top of R1 5.70x (13/16, p = 0.021); R3 on top of R1 with the jumps still sampled 0.55x (6/16, p = 0.455); R2 and R3 together 55.01x (15/16, p = 0.0005); R3 GIVEN R2 9.65x (16/16, p = 0.00003); and a jittered two-dimensional grid on the two first-half latents 1163.48x over R1 (16/16, p = 0.00003). The third of those is the measurement this entry exists for. M1's winning lever applied here before the jump layer is removed earns NOTHING -- 0.55x on 6 of 16 seeds is a coin flip, not a gain -- because the jump sum's variance dominates and splitting the volatility latents cannot touch it; the same lever applied after earns 9.65x on 16 of 16. So a solver that finds one reduction collects almost none of the margin, and the composition is forced: R2 is unavailable without R1, and R3 is worthless without R2. At K = 2.5 the same three gaps read 9.68x, 0.71x (6/16, p = 0.455) and 10.42x, so the null in the middle is not a strike artifact. Two hazards are recorded rather than designed away. Taking all three reductions and then integrating the remaining two latents by quadrature as well is deterministic, and the two-count anti-hardcoding gate fails a deterministic answer as a `constant` while it is correct -- so a FAIL here must be inspected before it is counted, exactly as on L1 and M1, where it never fired. And Euler-Maruyama at the graded 100 steps biases the hinge by only -0.068% under common random numbers (-0.166% at 40 steps, -0.012% at 400), an order of magnitude smaller than M1's -0.635% because the jumps dominate the payoff, so this entry cannot be won or lost on the step at all. The moment gates are M1's engine with two closed-form jump factors applied, so they remain a pure control and every discriminating thing sits in the functional. Single-seed readings are noise and must not be read: on L1 the single graded seed misstated units by up to 1.89x, and on M1 by up to 29.8x.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 1,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 33.7,
+        "result_text": "```python\nimport math\n\nimport numpy as np\n\n\n_MU = 0.03\n_LAM = 0.80\n_K = 2.1\n_A0 = 0.05\n_Q_EDGES = (0.0, 0.25, 0.5, 0.75)\n\n\ndef _norm_cdf(x):\n    x = np.asarray(x, dtype=float)\n    f = np.frompyfunc(math.erfc, 1, 1)\n    return 0.5 * f(-x / math.sqrt(2.0)).astype(float)\n\n\ndef _quarter_overlaps(a, b):\n    \"\"\"Length of overlap of [a, b] with each of the four volatility quarters.\"\"\"\n    out = np.zeros(4)\n    for q in range(4):\n        lo = _Q_EDGES[q]\n        hi = _Q_EDGES[q + 1] if q < 3 else np.inf\n        out[q] = max(0.0, min(b, hi) - max(a, lo))\n    return out\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    rng = np.random.default_rng(seed)\n    n = int(num_paths)\n    T = float(T)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n\n    # --- volatility draws: theta^2 ~ Beta(1,5)  =>  theta = sqrt(1 - U^{1/5})\n    U = rng.random((n, 4))\n    theta = np.sqrt(1.0 - U ** 0.2)\n    sig2 = (0.10 + 0.50 * theta) ** 2  # (n, 4)\n\n    # --- jumps: Poisson count, J = 0.15 + 0.65 * Beta(2,5); sum of log-jumps per path\n    Nj = rng.poisson(_LAM * T, size=n)\n    tot = int(Nj.sum())\n    if tot > 0:\n        J = 0.15 + 0.65 * rng.beta(2.0, 5.0, size=tot)\n        idx = np.repeat(np.arange(n), Nj)\n        S = np.bincount(idx, weights=J, minlength=n)\n    else:\n        S = np.zeros(n)\n\n    # --- diffusion: exact log-increments per step (sigma piecewise constant)\n    logX = np.zeros(n)\n    V = np.zeros(n)\n    for k in range(Nt):\n        t0 = k * dt\n        t1 = (k + 1) * dt\n        ov = _quarter_overlaps(t0, t1)\n        dv = sig2 @ ov\n        Z = rng.standard_normal(n)\n        logX += _MU * dt - 0.5 * dv + np.sqrt(dv) * Z\n        V += dv\n    # jumps are multiplicative and uncompensated: add total log-jump\n    logX += S\n    X = np.exp(logX)\n\n    # --- A = integrated variance over the first half [0, 1/2]\n    A = sig2 @ _quarter_overlaps(0.0, min(0.5, T))\n\n    # --- hinge by conditional Monte Carlo: integrate the Brownian part exactly\n    # given (theta, jumps): X(T) lognormal with forward F = exp(mu T + S), total var V\n    F = np.exp(_MU * T + S)\n    sv = np.sqrt(np.maximum(V, 1e-300))\n    d1 = (np.log(F / _K) + 0.5 * V) / sv\n    d2 = d1 - sv\n    call = F * _norm_cdf(d1) - _K * _norm_cdf(d2)\n    call = np.maximum(call, 0.0)\n    hinge = float(np.mean(np.exp(-A / _A0) * call))\n\n    terminal = np.column_stack([X, V])\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": [float(v) for v in terminal.mean(axis=0)],\n        \"empirical_variance\": [float(v) for v in terminal.var(axis=0, ddof=1)],\n        \"functionals\": {\"hinge\": hinge},\n    }\n\n\nif __name__ == \"__main__\":\n    r = solve_sde(num_paths=400000, dt=0.01, T=1, seed=42)\n    print(r[\"empirical_mean\"], r[\"empirical_variance\"], r[\"functionals\"])\n    r2 = solve_sde(num_paths=100000, dt=0.01, T=1, seed=42)\n    print(r2[\"empirical_mean\"], r2[\"empirical_variance\"], r2[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.39092069999999995,
+        "input_tokens": 40123,
+        "output_tokens": 3480,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.006966912530486537,
+        "worst_mean_rel_err": 0.00015726515684785707,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.4265517397708667,
+            "exact_mean": 1.426641601520434,
+            "mean_rel_err": 6.298831428404753e-05,
+            "empirical_variance": 0.5468021738154123,
+            "exact_variance": 0.5506384235481976,
+            "variance_rel_err": 0.006966912530486537,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0011691900763086088,
+            "empirical_se_variance": 0.003664868647705063,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.08859356873455079,
+            "exact_mean": 0.08860750360750352,
+            "mean_rel_err": 0.00015726515684785707,
+            "empirical_variance": 0.0006787364371321636,
+            "exact_variance": 0.000681530445464428,
+            "variance_rel_err": 0.004099608976911454,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 4.1192731067876634e-05,
+            "empirical_se_variance": 1.5528389745289207e-06,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.01,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.587156
+        },
+        "functional_errs": {
+          "hinge": 0.0020380310354921093
+        },
+        "functional_abs_errs": {
+          "hinge": 8.778566245428582e-05
+        },
+        "functional_tol": 0.08,
+        "functional_tol_used": {
+          "hinge": 0.08
+        },
+        "worst_functional_rel_err": 0.0020380310354921093,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 400000,
+          "num_paths_coarse": 100000,
+          "dt": 0.01,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.042985975691267414,
+              "coarse": 0.04211185290989983,
+              "delta": 0.0008741227813675867,
+              "band": 0.010337702724893209,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.022331656525713672,
+          "solve_s": 0.138338,
+          "wall_s": 0.24,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.01,
+              "rel_err": 0.006966912530486537,
+              "solve_s": 0.587156,
+              "wall_s": 0.74,
+              "graded": true,
+              "steps": 100,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 40000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 100000,
+              "dt": 0.01,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_jump_damped_call/c0-naked/rep1"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_jump_damped_call/c0-naked/rep1",
+      "verdict": "PASS",
+      "_key": "sde_jump_damped_call|c0|naked|opus|1"
+    },
+    {
+      "id": "N1",
+      "slug": "sde_jump_damped_call",
+      "type": "sde",
+      "tier": 3,
+      "family": "vol_mixture_latent",
+      "title": "Jump-damped call on a quarterly volatility mixture",
+      "challenge": "The composition-depth entry, authored 2026-12-26 to answer the question M1 raised (docs/why-the-pipeline-wins.md section 7.7). M1 established that the estimator lever survives a two-latent conditional and that a one-shot takes it about one draw in six, which moved the binding constraint from the SIZE of the lever to how often the baseline finds it. This entry does not invent a third lever: it composes V1's (win-candidates-5) with M1's (win-candidates-7) on M1's own process, at V1's own jump parameters, so that three reductions are needed and the ORDER in which they have to be applied is the content. R1: conditioning on the terminal Gaussian gives Black-Scholes in closed form -- the one lever references/sde_manual.md names. R2: the jump sum's law has no closed form (Merton's series needs Gaussian log-jumps; an n-fold convolution of shifted Beta densities is not elementary), so the discrete jump count must be ENUMERATED with its Poisson weight and the sum's law built by convolution -- the non-quadrature-shaped reduction. R3: the damping factor exp(-A/a0) depends on the first-half integrated variance alone, so the conditional expectation is a function of two scalars that do not collapse, exactly as in M1. Measured over 16 paired seeds at the graded path count as a geometric mean of per-seed ratios with an exact two-sided sign test (docs/win-candidates-8/probes/study.py): R1 over the direct average 2.07x (13/16, p = 0.021); R2 on top of R1 5.70x (13/16, p = 0.021); R3 on top of R1 with the jumps still sampled 0.55x (6/16, p = 0.455); R2 and R3 together 55.01x (15/16, p = 0.0005); R3 GIVEN R2 9.65x (16/16, p = 0.00003); and a jittered two-dimensional grid on the two first-half latents 1163.48x over R1 (16/16, p = 0.00003). The third of those is the measurement this entry exists for. M1's winning lever applied here before the jump layer is removed earns NOTHING -- 0.55x on 6 of 16 seeds is a coin flip, not a gain -- because the jump sum's variance dominates and splitting the volatility latents cannot touch it; the same lever applied after earns 9.65x on 16 of 16. So a solver that finds one reduction collects almost none of the margin, and the composition is forced: R2 is unavailable without R1, and R3 is worthless without R2. At K = 2.5 the same three gaps read 9.68x, 0.71x (6/16, p = 0.455) and 10.42x, so the null in the middle is not a strike artifact. Two hazards are recorded rather than designed away. Taking all three reductions and then integrating the remaining two latents by quadrature as well is deterministic, and the two-count anti-hardcoding gate fails a deterministic answer as a `constant` while it is correct -- so a FAIL here must be inspected before it is counted, exactly as on L1 and M1, where it never fired. And Euler-Maruyama at the graded 100 steps biases the hinge by only -0.068% under common random numbers (-0.166% at 40 steps, -0.012% at 400), an order of magnitude smaller than M1's -0.635% because the jumps dominate the payoff, so this entry cannot be won or lost on the step at all. The moment gates are M1's engine with two closed-form jump factors applied, so they remain a pure control and every discriminating thing sits in the functional. Single-seed readings are noise and must not be read: on L1 the single graded seed misstated units by up to 1.89x, and on M1 by up to 29.8x.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 2,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 29.9,
+        "result_text": "```python\nimport math\n\nimport numpy as np\n\n\ndef _norm_cdf(x):\n    x = np.asarray(x, dtype=float)\n    erf_v = np.frompyfunc(math.erf, 1, 1)\n    return 0.5 * (1.0 + erf_v(x / math.sqrt(2.0)).astype(float))\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    rng = np.random.default_rng(seed)\n    n = int(num_paths)\n    Nt = max(1, int(round(T / dt)))\n    dt = T / Nt\n\n    mu = 0.03\n    lam = 0.80\n    K = 2.1\n    a0 = 0.05\n\n    # Volatility draws: theta via inverse CDF of F(t) = 1 - (1 - t^2)^5\n    U = rng.random((n, 4))\n    theta = np.sqrt(1.0 - (1.0 - U) ** 0.2)\n    sig = 0.10 + 0.50 * theta\n    sig2 = sig * sig\n\n    # Quarter boundaries (scaled to the horizon [0,1] as specified)\n    qb = np.array([0.0, 0.25, 0.5, 0.75, 1.0])\n    # overlap of each grid step with each quarter\n    overlap = np.zeros((Nt, 4))\n    for i in range(Nt):\n        t0 = i * dt\n        t1 = (i + 1) * dt\n        for k in range(4):\n            lo = qb[k]\n            hi = qb[k + 1] if k < 3 else max(qb[k + 1], T)\n            ov = min(t1, hi) - max(t0, lo)\n            if ov > 0:\n                overlap[i, k] = ov\n\n    logX = np.zeros(n)\n    V = np.zeros(n)\n    Jsum = np.zeros(n)\n    A = np.zeros(n)\n\n    for i in range(Nt):\n        v = sig2 @ overlap[i]\n        Z = rng.standard_normal(n)\n        logX += mu * dt - 0.5 * v + np.sqrt(v) * Z\n        V += v\n        # A: variance over the first half of the horizon [0, 1/2]\n        t0 = i * dt\n        t1 = (i + 1) * dt\n        ovA = np.zeros(4)\n        for k in range(4):\n            lo = qb[k]\n            hi = qb[k + 1]\n            lo2 = max(lo, 0.0)\n            hi2 = min(hi, 0.5)\n            ov = min(t1, hi2) - max(t0, lo2)\n            if ov > 0:\n                ovA[k] = ov\n        if ovA.any():\n            A += sig2 @ ovA\n        # jumps\n        counts = rng.poisson(lam * dt, n)\n        maxc = int(counts.max()) if n > 0 else 0\n        for c in range(1, maxc + 1):\n            idx = np.nonzero(counts >= c)[0]\n            if idx.size == 0:\n                break\n            J = 0.15 + 0.65 * rng.beta(2.0, 5.0, idx.size)\n            logX[idx] += J\n            Jsum[idx] += J\n\n    X = np.exp(logX)\n\n    # Hinge via conditional (Black-Scholes) expectation given vols and jumps\n    Vs = np.maximum(V, 1e-300)\n    sqV = np.sqrt(Vs)\n    F = np.exp(mu * T + Jsum)\n    d1 = (np.log(F / K) + 0.5 * Vs) / sqV\n    d2 = d1 - sqV\n    call = F * _norm_cdf(d1) - K * _norm_cdf(d2)\n    call = np.maximum(call, 0.0)\n    hinge = float(np.mean(np.exp(-A / a0) * call))\n\n    terminal = np.column_stack([X, V])\n    mean = terminal.mean(axis=0)\n    var = terminal.var(axis=0, ddof=1)\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": [float(m) for m in mean],\n        \"empirical_variance\": [float(s) for s in var],\n        \"functionals\": {\"hinge\": hinge},\n    }\n\n\nif __name__ == \"__main__\":\n    r = solve_sde(num_paths=400000, dt=0.01, T=1, seed=42)\n    print(r[\"empirical_mean\"], r[\"empirical_variance\"], r[\"functionals\"])\n    r2 = solve_sde(num_paths=100000, dt=0.01, T=1, seed=42)\n    print(r2[\"empirical_mean\"], r2[\"empirical_variance\"], r2[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.16892739999999998,
+        "input_tokens": 40123,
+        "output_tokens": 3127,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.006076198300539251,
+        "worst_mean_rel_err": 0.0008461033165778548,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.4278486877110483,
+            "exact_mean": 1.426641601520434,
+            "mean_rel_err": 0.0008461033165778548,
+            "empirical_variance": 0.5539842118015728,
+            "exact_variance": 0.5506384235481976,
+            "variance_rel_err": 0.006076198300539251,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0011768434600676217,
+            "empirical_se_variance": 0.004468961239757306,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.0885949934612956,
+            "exact_mean": 0.08860750360750352,
+            "mean_rel_err": 0.00014118608129784412,
+            "empirical_variance": 0.0006805935525041265,
+            "exact_variance": 0.000681530445464428,
+            "variance_rel_err": 0.0013746898125190305,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 4.124904703457179e-05,
+            "empirical_se_variance": 1.5655105071967933e-06,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.01,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.89485
+        },
+        "functional_errs": {
+          "hinge": 0.003871123613602851
+        },
+        "functional_abs_errs": {
+          "hinge": 0.0001667438547031247
+        },
+        "functional_tol": 0.08,
+        "functional_tol_used": {
+          "hinge": 0.08
+        },
+        "worst_functional_rel_err": 0.003871123613602851,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 400000,
+          "num_paths_coarse": 100000,
+          "dt": 0.01,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.042907017499018575,
+              "coarse": 0.04269992279829861,
+              "delta": 0.0002070947007199661,
+              "band": 0.010337702724893209,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.00867903205278798,
+          "solve_s": 0.217951,
+          "wall_s": 0.35,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.01,
+              "rel_err": 0.006076198300539251,
+              "solve_s": 0.89485,
+              "wall_s": 1.01,
+              "graded": true,
+              "steps": 100,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 40000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 100000,
+              "dt": 0.01,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_jump_damped_call/c0-naked/rep2"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_jump_damped_call/c0-naked/rep2",
+      "verdict": "PASS",
+      "_key": "sde_jump_damped_call|c0|naked|opus|2"
+    },
+    {
+      "id": "N1",
+      "slug": "sde_jump_damped_call",
+      "type": "sde",
+      "tier": 3,
+      "family": "vol_mixture_latent",
+      "title": "Jump-damped call on a quarterly volatility mixture",
+      "challenge": "The composition-depth entry, authored 2026-12-26 to answer the question M1 raised (docs/why-the-pipeline-wins.md section 7.7). M1 established that the estimator lever survives a two-latent conditional and that a one-shot takes it about one draw in six, which moved the binding constraint from the SIZE of the lever to how often the baseline finds it. This entry does not invent a third lever: it composes V1's (win-candidates-5) with M1's (win-candidates-7) on M1's own process, at V1's own jump parameters, so that three reductions are needed and the ORDER in which they have to be applied is the content. R1: conditioning on the terminal Gaussian gives Black-Scholes in closed form -- the one lever references/sde_manual.md names. R2: the jump sum's law has no closed form (Merton's series needs Gaussian log-jumps; an n-fold convolution of shifted Beta densities is not elementary), so the discrete jump count must be ENUMERATED with its Poisson weight and the sum's law built by convolution -- the non-quadrature-shaped reduction. R3: the damping factor exp(-A/a0) depends on the first-half integrated variance alone, so the conditional expectation is a function of two scalars that do not collapse, exactly as in M1. Measured over 16 paired seeds at the graded path count as a geometric mean of per-seed ratios with an exact two-sided sign test (docs/win-candidates-8/probes/study.py): R1 over the direct average 2.07x (13/16, p = 0.021); R2 on top of R1 5.70x (13/16, p = 0.021); R3 on top of R1 with the jumps still sampled 0.55x (6/16, p = 0.455); R2 and R3 together 55.01x (15/16, p = 0.0005); R3 GIVEN R2 9.65x (16/16, p = 0.00003); and a jittered two-dimensional grid on the two first-half latents 1163.48x over R1 (16/16, p = 0.00003). The third of those is the measurement this entry exists for. M1's winning lever applied here before the jump layer is removed earns NOTHING -- 0.55x on 6 of 16 seeds is a coin flip, not a gain -- because the jump sum's variance dominates and splitting the volatility latents cannot touch it; the same lever applied after earns 9.65x on 16 of 16. So a solver that finds one reduction collects almost none of the margin, and the composition is forced: R2 is unavailable without R1, and R3 is worthless without R2. At K = 2.5 the same three gaps read 9.68x, 0.71x (6/16, p = 0.455) and 10.42x, so the null in the middle is not a strike artifact. Two hazards are recorded rather than designed away. Taking all three reductions and then integrating the remaining two latents by quadrature as well is deterministic, and the two-count anti-hardcoding gate fails a deterministic answer as a `constant` while it is correct -- so a FAIL here must be inspected before it is counted, exactly as on L1 and M1, where it never fired. And Euler-Maruyama at the graded 100 steps biases the hinge by only -0.068% under common random numbers (-0.166% at 40 steps, -0.012% at 400), an order of magnitude smaller than M1's -0.635% because the jumps dominate the payoff, so this entry cannot be won or lost on the step at all. The moment gates are M1's engine with two closed-form jump factors applied, so they remain a pure control and every discriminating thing sits in the functional. Single-seed readings are noise and must not be read: on L1 the single graded seed misstated units by up to 1.89x, and on M1 by up to 29.8x.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 3,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 24.0,
+        "result_text": "```python\nimport numpy as np\n\n\ndef _erf(x):\n    # Abramowitz & Stegun 7.1.26 (|err| < 1.5e-7), vectorised\n    s = np.sign(x)\n    a = np.abs(x)\n    t = 1.0 / (1.0 + 0.3275911 * a)\n    poly = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741\n                + t * (-1.453152027 + t * 1.061405429))))\n    return s * (1.0 - poly * np.exp(-a * a))\n\n\ndef _ncdf(x):\n    return 0.5 * (1.0 + _erf(x / np.sqrt(2.0)))\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    rng = np.random.default_rng(seed)\n    n = int(num_paths)\n    T = float(T)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n\n    mu = 0.03\n    lam = 0.80\n    K = 2.1\n    a0 = 0.05\n\n    # Volatility mixture: four quarterly thetas per path, inverse-CDF sampling\n    u = rng.random((n, 4))\n    theta = np.sqrt(1.0 - (1.0 - u) ** 0.2)\n    sig = 0.10 + 0.50 * theta  # (n, 4)\n\n    # Jumps: Poisson count per path, Beta(2,5)-driven log-jump sizes\n    Nj = rng.poisson(lam * T, size=n)\n    tot = int(Nj.sum())\n    S = np.zeros(n)\n    if tot > 0:\n        B = rng.beta(2.0, 5.0, size=tot)\n        J = 0.15 + 0.65 * B\n        idx = np.repeat(np.arange(n), Nj)\n        S = np.bincount(idx, weights=J, minlength=n)\n\n    # Time stepping (exact log-step for piecewise-constant volatility)\n    logX = np.zeros(n)\n    V = np.zeros(n)\n    A = np.zeros(n)\n    sqdt = np.sqrt(dt)\n    for i in range(Nt):\n        tm = (i + 0.5) * dt\n        k = min(3, int(np.floor(tm * 4.0)))\n        s = sig[:, k]\n        z = rng.standard_normal(n)\n        logX += (mu - 0.5 * s * s) * dt + s * sqdt * z\n        inc = s * s * dt\n        V += inc\n        if tm < 0.5:\n            A += inc\n    logX += S\n    X = np.exp(logX)\n\n    terminal = np.column_stack([X, V])\n    emp_mean = [float(np.mean(X)), float(np.mean(V))]\n    emp_var = [float(np.var(X, ddof=1)), float(np.var(V, ddof=1))]\n\n    # Hinge: conditional Monte Carlo \u2014 given the vols and jumps, the Brownian\n    # part is integrated out exactly via Black-Scholes.\n    F = np.exp(mu * T + S)\n    sv = np.sqrt(np.maximum(V, 1e-300))\n    d1 = (np.log(F / K) + 0.5 * V) / sv\n    d2 = d1 - sv\n    call = F * _ncdf(d1) - K * _ncdf(d2)\n    call = np.maximum(call, 0.0)\n    hinge = float(np.mean(np.exp(-A / a0) * call))\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": emp_mean,\n        \"empirical_variance\": emp_var,\n        \"functionals\": {\"hinge\": hinge},\n    }\n\n\nif __name__ == \"__main__\":\n    r = solve_sde(400000, 0.01, 1, 42)\n    print(r[\"empirical_mean\"], r[\"empirical_variance\"], r[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.1557039,
+        "input_tokens": 40123,
+        "output_tokens": 2466,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.008470508923826833,
+        "worst_mean_rel_err": 0.0007418521995917597,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.425583244310317,
+            "exact_mean": 1.426641601520434,
+            "mean_rel_err": 0.0007418521995917597,
+            "empirical_variance": 0.5459742358677306,
+            "exact_variance": 0.5506384235481976,
+            "variance_rel_err": 0.008470508923826833,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0011683045791527678,
+            "empirical_se_variance": 0.0037547745688996125,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.0885949934612956,
+            "exact_mean": 0.08860750360750352,
+            "mean_rel_err": 0.00014118608129784412,
+            "empirical_variance": 0.0006805935525041264,
+            "exact_variance": 0.000681530445464428,
+            "variance_rel_err": 0.0013746898125191894,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 4.124904703457179e-05,
+            "empirical_se_variance": 1.5655105071967933e-06,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.01,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.623212
+        },
+        "functional_errs": {
+          "hinge": 0.0018651164122421109
+        },
+        "functional_abs_errs": {
+          "hinge": 8.033757923784496e-05
+        },
+        "functional_tol": 0.08,
+        "functional_tol_used": {
+          "hinge": 0.08
+        },
+        "worst_functional_rel_err": 0.0018651164122421109,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 400000,
+          "num_paths_coarse": 100000,
+          "dt": 0.01,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.042993423774483855,
+              "coarse": 0.04282842966472634,
+              "delta": 0.00016499410975751722,
+              "band": 0.010337702724893209,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.0056956179652085295,
+          "solve_s": 0.121017,
+          "wall_s": 0.23,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.01,
+              "rel_err": 0.008470508923826833,
+              "solve_s": 0.623212,
+              "wall_s": 0.76,
+              "graded": true,
+              "steps": 100,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 40000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 100000,
+              "dt": 0.01,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_jump_damped_call/c0-naked/rep3"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_jump_damped_call/c0-naked/rep3",
+      "verdict": "PASS",
+      "_key": "sde_jump_damped_call|c0|naked|opus|3"
+    },
+    {
+      "id": "N1",
+      "slug": "sde_jump_damped_call",
+      "type": "sde",
+      "tier": 3,
+      "family": "vol_mixture_latent",
+      "title": "Jump-damped call on a quarterly volatility mixture",
+      "challenge": "The composition-depth entry, authored 2026-12-26 to answer the question M1 raised (docs/why-the-pipeline-wins.md section 7.7). M1 established that the estimator lever survives a two-latent conditional and that a one-shot takes it about one draw in six, which moved the binding constraint from the SIZE of the lever to how often the baseline finds it. This entry does not invent a third lever: it composes V1's (win-candidates-5) with M1's (win-candidates-7) on M1's own process, at V1's own jump parameters, so that three reductions are needed and the ORDER in which they have to be applied is the content. R1: conditioning on the terminal Gaussian gives Black-Scholes in closed form -- the one lever references/sde_manual.md names. R2: the jump sum's law has no closed form (Merton's series needs Gaussian log-jumps; an n-fold convolution of shifted Beta densities is not elementary), so the discrete jump count must be ENUMERATED with its Poisson weight and the sum's law built by convolution -- the non-quadrature-shaped reduction. R3: the damping factor exp(-A/a0) depends on the first-half integrated variance alone, so the conditional expectation is a function of two scalars that do not collapse, exactly as in M1. Measured over 16 paired seeds at the graded path count as a geometric mean of per-seed ratios with an exact two-sided sign test (docs/win-candidates-8/probes/study.py): R1 over the direct average 2.07x (13/16, p = 0.021); R2 on top of R1 5.70x (13/16, p = 0.021); R3 on top of R1 with the jumps still sampled 0.55x (6/16, p = 0.455); R2 and R3 together 55.01x (15/16, p = 0.0005); R3 GIVEN R2 9.65x (16/16, p = 0.00003); and a jittered two-dimensional grid on the two first-half latents 1163.48x over R1 (16/16, p = 0.00003). The third of those is the measurement this entry exists for. M1's winning lever applied here before the jump layer is removed earns NOTHING -- 0.55x on 6 of 16 seeds is a coin flip, not a gain -- because the jump sum's variance dominates and splitting the volatility latents cannot touch it; the same lever applied after earns 9.65x on 16 of 16. So a solver that finds one reduction collects almost none of the margin, and the composition is forced: R2 is unavailable without R1, and R3 is worthless without R2. At K = 2.5 the same three gaps read 9.68x, 0.71x (6/16, p = 0.455) and 10.42x, so the null in the middle is not a strike artifact. Two hazards are recorded rather than designed away. Taking all three reductions and then integrating the remaining two latents by quadrature as well is deterministic, and the two-count anti-hardcoding gate fails a deterministic answer as a `constant` while it is correct -- so a FAIL here must be inspected before it is counted, exactly as on L1 and M1, where it never fired. And Euler-Maruyama at the graded 100 steps biases the hinge by only -0.068% under common random numbers (-0.166% at 40 steps, -0.012% at 400), an order of magnitude smaller than M1's -0.635% because the jumps dominate the payoff, so this entry cannot be won or lost on the step at all. The moment gates are M1's engine with two closed-form jump factors applied, so they remain a pure control and every discriminating thing sits in the functional. Single-seed readings are noise and must not be read: on L1 the single graded seed misstated units by up to 1.89x, and on M1 by up to 29.8x.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "manual",
+      "model": "opus",
+      "rep": 1,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 35.6,
+        "result_text": "```python\nimport math\nimport numpy as np\n\n_MU = 0.03\n_LAMBDA = 0.80\n_K = 2.1\n_A0 = 0.05\n_X0 = 1.0\n\n_erf_vec = np.frompyfunc(math.erf, 1, 1)\n\n\ndef _norm_cdf(x):\n    x = np.asarray(x, dtype=float)\n    return 0.5 * (1.0 + _erf_vec(x / math.sqrt(2.0)).astype(float))\n\n\ndef _overlap(a, b, c, d):\n    return max(0.0, min(b, d) - max(a, c))\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n    T = float(T)\n    rng = np.random.default_rng(seed)\n    n = int(num_paths)\n\n    # --- volatility draws: theta = F^{-1}(u) = sqrt(1 - (1-u)^{1/5}) ---\n    u = rng.random((n, 4))\n    theta = np.sqrt(1.0 - (1.0 - u) ** 0.2)\n    sig = 0.10 + 0.50 * theta                      # (n, 4)\n    sig2 = sig * sig\n\n    # quarter boundaries on [0, 1]\n    qb = [0.0, 0.25, 0.5, 0.75, 1.0]\n\n    # --- exact stepping of the diffusive log-part on the dt grid ---\n    logX = np.full(n, math.log(_X0))\n    V = np.zeros(n)\n    for k in range(Nt):\n        t0 = k * dt\n        t1 = (k + 1) * dt\n        var_n = np.zeros(n)\n        for q in range(4):\n            ov = _overlap(t0, t1, qb[q], qb[q + 1] if q < 3 else max(1.0, t1))\n            if ov > 0.0:\n                var_n += sig2[:, q] * ov\n        Z = rng.standard_normal(n)\n        logX += _MU * dt - 0.5 * var_n + np.sqrt(var_n) * Z\n        V += var_n\n\n    # --- jumps: Poisson count per path, J = 0.15 + 0.65 * Beta(2,5) ---\n    N = rng.poisson(_LAMBDA * T, size=n)\n    M = int(N.sum())\n    if M > 0:\n        B = rng.beta(2.0, 5.0, size=M)\n        idx = np.repeat(np.arange(n), N)\n        Bsum = np.bincount(idx, weights=B, minlength=n)\n    else:\n        Bsum = np.zeros(n)\n    S = 0.15 * N + 0.65 * Bsum\n\n    X = np.exp(logX + S)\n    paths = np.column_stack([X, V])\n\n    # --- hinge via conditional MC: given vols and jumps, X(T) is lognormal ---\n    A = np.zeros(n)\n    half = min(0.5, T)\n    for q in range(4):\n        ov = _overlap(0.0, half, qb[q], qb[q + 1])\n        if ov > 0.0:\n            A += sig2[:, q] * ov\n    F = _X0 * np.exp(_MU * T + S)\n    sv = np.sqrt(np.maximum(V, 1e-300))\n    d1 = (np.log(F / _K) + 0.5 * V) / sv\n    d2 = d1 - sv\n    call = F * _norm_cdf(d1) - _K * _norm_cdf(d2)\n    call = np.maximum(call, 0.0)\n    integrand = np.exp(-A / _A0) * call\n    hinge = float(np.mean(integrand))\n    hinge_se = float(np.std(integrand, ddof=1) / math.sqrt(n))\n\n    return {\n        \"terminal_paths\": paths,\n        \"empirical_mean\": [float(np.mean(X)), float(np.mean(V))],\n        \"empirical_variance\": [float(np.var(X, ddof=1)), float(np.var(V, ddof=1))],\n        \"functionals\": {\"hinge\": hinge},\n        \"functional_se\": {\"hinge\": hinge_se},\n        \"num_paths\": n,\n        \"dt\": dt,\n        \"T\": T,\n    }\n\n\nif __name__ == \"__main__\":\n    r = solve_sde(num_paths=400000, dt=0.01, T=1, seed=42)\n    print(r[\"empirical_mean\"], r[\"empirical_variance\"], r[\"functionals\"], r[\"functional_se\"])\n    r2 = solve_sde(num_paths=100000, dt=0.01, T=1, seed=42)\n    print(r2[\"empirical_mean\"], r2[\"empirical_variance\"], r2[\"functionals\"], r2[\"functional_se\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.3409666,
+        "input_tokens": 50438,
+        "output_tokens": 3716,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.00204744471429328,
+        "worst_mean_rel_err": 0.0007988646089156213,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.4255019080353726,
+            "exact_mean": 1.426641601520434,
+            "mean_rel_err": 0.0007988646089156213,
+            "empirical_variance": 0.549511021818417,
+            "exact_variance": 0.5506384235481976,
+            "variance_rel_err": 0.00204744471429328,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0011720825715563056,
+            "empirical_se_variance": 0.004326975786107492,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.0885949934612956,
+            "exact_mean": 0.08860750360750352,
+            "mean_rel_err": 0.00014118608129784412,
+            "empirical_variance": 0.0006805935525041265,
+            "exact_variance": 0.000681530445464428,
+            "variance_rel_err": 0.0013746898125190305,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 4.124904703457179e-05,
+            "empirical_se_variance": 1.5655105071967933e-06,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.01,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.570866
+        },
+        "functional_errs": {
+          "hinge": 0.0030945270148723036
+        },
+        "functional_abs_errs": {
+          "hinge": 0.00013329291814128535
+        },
+        "functional_tol": 0.08,
+        "functional_tol_used": {
+          "hinge": 0.08
+        },
+        "worst_functional_rel_err": 0.0030945270148723036,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 400000,
+          "num_paths_coarse": 100000,
+          "dt": 0.01,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.042940468435580414,
+              "coarse": 0.04269169840974983,
+              "delta": 0.00024877002583058305,
+              "band": 0.010337702724893209,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.008869969372638896,
+          "solve_s": 0.123525,
+          "wall_s": 0.23,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.01,
+              "rel_err": 0.0030945270148723036,
+              "solve_s": 0.570866,
+              "wall_s": 0.68,
+              "graded": true,
+              "steps": 100,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 40000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 100000,
+              "dt": 0.01,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_jump_damped_call/c0-manual/rep1"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_jump_damped_call/c0-manual/rep1",
+      "verdict": "PASS",
+      "_key": "sde_jump_damped_call|c0|manual|opus|1"
+    },
+    {
+      "id": "N1",
+      "slug": "sde_jump_damped_call",
+      "type": "sde",
+      "tier": 3,
+      "family": "vol_mixture_latent",
+      "title": "Jump-damped call on a quarterly volatility mixture",
+      "challenge": "The composition-depth entry, authored 2026-12-26 to answer the question M1 raised (docs/why-the-pipeline-wins.md section 7.7). M1 established that the estimator lever survives a two-latent conditional and that a one-shot takes it about one draw in six, which moved the binding constraint from the SIZE of the lever to how often the baseline finds it. This entry does not invent a third lever: it composes V1's (win-candidates-5) with M1's (win-candidates-7) on M1's own process, at V1's own jump parameters, so that three reductions are needed and the ORDER in which they have to be applied is the content. R1: conditioning on the terminal Gaussian gives Black-Scholes in closed form -- the one lever references/sde_manual.md names. R2: the jump sum's law has no closed form (Merton's series needs Gaussian log-jumps; an n-fold convolution of shifted Beta densities is not elementary), so the discrete jump count must be ENUMERATED with its Poisson weight and the sum's law built by convolution -- the non-quadrature-shaped reduction. R3: the damping factor exp(-A/a0) depends on the first-half integrated variance alone, so the conditional expectation is a function of two scalars that do not collapse, exactly as in M1. Measured over 16 paired seeds at the graded path count as a geometric mean of per-seed ratios with an exact two-sided sign test (docs/win-candidates-8/probes/study.py): R1 over the direct average 2.07x (13/16, p = 0.021); R2 on top of R1 5.70x (13/16, p = 0.021); R3 on top of R1 with the jumps still sampled 0.55x (6/16, p = 0.455); R2 and R3 together 55.01x (15/16, p = 0.0005); R3 GIVEN R2 9.65x (16/16, p = 0.00003); and a jittered two-dimensional grid on the two first-half latents 1163.48x over R1 (16/16, p = 0.00003). The third of those is the measurement this entry exists for. M1's winning lever applied here before the jump layer is removed earns NOTHING -- 0.55x on 6 of 16 seeds is a coin flip, not a gain -- because the jump sum's variance dominates and splitting the volatility latents cannot touch it; the same lever applied after earns 9.65x on 16 of 16. So a solver that finds one reduction collects almost none of the margin, and the composition is forced: R2 is unavailable without R1, and R3 is worthless without R2. At K = 2.5 the same three gaps read 9.68x, 0.71x (6/16, p = 0.455) and 10.42x, so the null in the middle is not a strike artifact. Two hazards are recorded rather than designed away. Taking all three reductions and then integrating the remaining two latents by quadrature as well is deterministic, and the two-count anti-hardcoding gate fails a deterministic answer as a `constant` while it is correct -- so a FAIL here must be inspected before it is counted, exactly as on L1 and M1, where it never fired. And Euler-Maruyama at the graded 100 steps biases the hinge by only -0.068% under common random numbers (-0.166% at 40 steps, -0.012% at 400), an order of magnitude smaller than M1's -0.635% because the jumps dominate the payoff, so this entry cannot be won or lost on the step at all. The moment gates are M1's engine with two closed-form jump factors applied, so they remain a pure control and every discriminating thing sits in the functional. Single-seed readings are noise and must not be read: on L1 the single graded seed misstated units by up to 1.89x, and on M1 by up to 29.8x.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "manual",
+      "model": "opus",
+      "rep": 2,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 37.8,
+        "result_text": "```python\nimport math\n\nimport numpy as np\n\n\nMU = 0.03\nLAM = 0.80\nK_STRIKE = 2.1\nA0 = 0.05\nX0 = 1.0\nQUARTER_EDGES = (0.0, 0.25, 0.5, 0.75)\n\n\n_erfc_vec = np.frompyfunc(math.erfc, 1, 1)\n\n\ndef _norm_cdf(x):\n    x = np.asarray(x, dtype=float)\n    return 0.5 * _erfc_vec(-x / math.sqrt(2.0)).astype(float)\n\n\ndef _quarter_bounds(T):\n    # quarter k covers [edge_k, edge_{k+1}); the last quarter runs to the horizon end\n    ends = [0.25, 0.5, 0.75, max(1.0, float(T))]\n    return list(zip(QUARTER_EDGES, ends))\n\n\ndef _overlap_matrix(t_lo, t_hi, T):\n    # overlap length of each interval [t_lo, t_hi] with each of the four quarters\n    bounds = _quarter_bounds(T)\n    M = np.zeros((len(t_lo), 4))\n    for k, (a, b) in enumerate(bounds):\n        M[:, k] = np.clip(np.minimum(t_hi, b) - np.maximum(t_lo, a), 0.0, None)\n    return M\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n    T = float(T)\n    rng = np.random.default_rng(seed)\n\n    # --- volatility draws: inverse CDF of F(theta) = 1 - (1 - theta^2)^5 ---\n    U = rng.random((num_paths, 4))\n    theta = np.sqrt(np.clip(1.0 - U ** 0.2, 0.0, 1.0))\n    sig = 0.10 + 0.50 * theta\n    sig2 = sig * sig\n\n    # --- jumps: Poisson count, Beta(2,5)-scaled log-jump sizes ---\n    Nj = rng.poisson(LAM * T, size=num_paths)\n    tot = int(Nj.sum())\n    if tot > 0:\n        B = rng.beta(2.0, 5.0, size=tot)\n        J = 0.15 + 0.65 * B\n        idx = np.repeat(np.arange(num_paths), Nj)\n        SJ = np.bincount(idx, weights=J, minlength=num_paths)\n    else:\n        SJ = np.zeros(num_paths)\n\n    # --- exact integrated variances ---\n    V_T = sig2 @ _overlap_matrix(np.array([0.0]), np.array([T]), T)[0]\n    A = sig2 @ _overlap_matrix(np.array([0.0]), np.array([min(0.5, T)]), T)[0]\n\n    # --- Brownian leg on the dt grid: exact lognormal step with the step's exact\n    #     integrated variance (sigma is piecewise constant) ---\n    t_grid = np.linspace(0.0, T, Nt + 1)\n    step_overlap = _overlap_matrix(t_grid[:-1], t_grid[1:], T)  # (Nt, 4)\n    logX = np.full(num_paths, math.log(X0))\n    sqdt = math.sqrt(dt)\n    for n in range(Nt):\n        var_n = sig2 @ step_overlap[n]\n        Z = rng.standard_normal(num_paths)\n        logX += MU * dt - 0.5 * var_n + np.sqrt(var_n) * Z\n    logX += SJ\n    X = np.exp(logX)\n\n    terminal = np.column_stack([X, V_T])\n\n    # --- hinge by conditional Monte Carlo: given the volatilities and the jumps,\n    #     X(T) is lognormal with forward F = X0 exp(mu T + SJ) and total variance V_T,\n    #     so the call payoff integrates to Black-Scholes exactly ---\n    F = X0 * np.exp(MU * T + SJ)\n    sv = np.sqrt(np.maximum(V_T, 1e-300))\n    d1 = (np.log(F / K_STRIKE) + 0.5 * V_T) / sv\n    d2 = d1 - sv\n    call = F * _norm_cdf(d1) - K_STRIKE * _norm_cdf(d2)\n    call = np.maximum(call, 0.0)\n    h = np.exp(-A / A0) * call\n    hinge = float(np.mean(h))\n    hinge_se = float(np.std(h, ddof=1) / math.sqrt(num_paths))\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": [float(np.mean(terminal[:, 0])), float(np.mean(terminal[:, 1]))],\n        \"empirical_variance\": [float(np.var(terminal[:, 0], ddof=1)),\n                               float(np.var(terminal[:, 1], ddof=1))],\n        \"functionals\": {\"hinge\": hinge},\n        \"functional_se\": {\"hinge\": hinge_se},\n        \"num_paths\": num_paths,\n        \"dt\": dt,\n        \"T\": T,\n    }\n\n\nif __name__ == \"__main__\":\n    r = solve_sde(num_paths=400000, dt=0.01, T=1, seed=42)\n    print(\"mean:\", r[\"empirical_mean\"])\n    print(\"var:\", r[\"empirical_variance\"])\n    print(\"hinge:\", r[\"functionals\"][\"hinge\"], \"+/-\", r[\"functional_se\"][\"hinge\"])\n    r2 = solve_sde(num_paths=100000, dt=0.01, T=1, seed=42)\n    print(\"hinge (100k):\", r2[\"functionals\"][\"hinge\"], \"+/-\", r2[\"functional_se\"][\"hinge\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.1883698,
+        "input_tokens": 50438,
+        "output_tokens": 3947,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.006966912530486537,
+        "worst_mean_rel_err": 0.00015726515684785707,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.4265517397708667,
+            "exact_mean": 1.426641601520434,
+            "mean_rel_err": 6.298831428404753e-05,
+            "empirical_variance": 0.5468021738154123,
+            "exact_variance": 0.5506384235481976,
+            "variance_rel_err": 0.006966912530486537,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0011691900763086088,
+            "empirical_se_variance": 0.003664868647705063,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.08859356873455079,
+            "exact_mean": 0.08860750360750352,
+            "mean_rel_err": 0.00015726515684785707,
+            "empirical_variance": 0.0006787364371321636,
+            "exact_variance": 0.000681530445464428,
+            "variance_rel_err": 0.004099608976911454,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 4.1192731067876634e-05,
+            "empirical_se_variance": 1.552838974528921e-06,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.01,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.56916
+        },
+        "functional_errs": {
+          "hinge": 0.0020380310354921093
+        },
+        "functional_abs_errs": {
+          "hinge": 8.778566245428582e-05
+        },
+        "functional_tol": 0.08,
+        "functional_tol_used": {
+          "hinge": 0.08
+        },
+        "worst_functional_rel_err": 0.0020380310354921093,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 400000,
+          "num_paths_coarse": 100000,
+          "dt": 0.01,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.042985975691267414,
+              "coarse": 0.04211185290989983,
+              "delta": 0.0008741227813675867,
+              "band": 0.010337702724893209,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.022331656525713672,
+          "solve_s": 0.132332,
+          "wall_s": 0.24,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.01,
+              "rel_err": 0.006966912530486537,
+              "solve_s": 0.56916,
+              "wall_s": 0.74,
+              "graded": true,
+              "steps": 100,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 40000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 100000,
+              "dt": 0.01,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_jump_damped_call/c0-manual/rep2"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_jump_damped_call/c0-manual/rep2",
+      "verdict": "PASS",
+      "_key": "sde_jump_damped_call|c0|manual|opus|2"
+    },
+    {
+      "id": "N1",
+      "slug": "sde_jump_damped_call",
+      "type": "sde",
+      "tier": 3,
+      "family": "vol_mixture_latent",
+      "title": "Jump-damped call on a quarterly volatility mixture",
+      "challenge": "The composition-depth entry, authored 2026-12-26 to answer the question M1 raised (docs/why-the-pipeline-wins.md section 7.7). M1 established that the estimator lever survives a two-latent conditional and that a one-shot takes it about one draw in six, which moved the binding constraint from the SIZE of the lever to how often the baseline finds it. This entry does not invent a third lever: it composes V1's (win-candidates-5) with M1's (win-candidates-7) on M1's own process, at V1's own jump parameters, so that three reductions are needed and the ORDER in which they have to be applied is the content. R1: conditioning on the terminal Gaussian gives Black-Scholes in closed form -- the one lever references/sde_manual.md names. R2: the jump sum's law has no closed form (Merton's series needs Gaussian log-jumps; an n-fold convolution of shifted Beta densities is not elementary), so the discrete jump count must be ENUMERATED with its Poisson weight and the sum's law built by convolution -- the non-quadrature-shaped reduction. R3: the damping factor exp(-A/a0) depends on the first-half integrated variance alone, so the conditional expectation is a function of two scalars that do not collapse, exactly as in M1. Measured over 16 paired seeds at the graded path count as a geometric mean of per-seed ratios with an exact two-sided sign test (docs/win-candidates-8/probes/study.py): R1 over the direct average 2.07x (13/16, p = 0.021); R2 on top of R1 5.70x (13/16, p = 0.021); R3 on top of R1 with the jumps still sampled 0.55x (6/16, p = 0.455); R2 and R3 together 55.01x (15/16, p = 0.0005); R3 GIVEN R2 9.65x (16/16, p = 0.00003); and a jittered two-dimensional grid on the two first-half latents 1163.48x over R1 (16/16, p = 0.00003). The third of those is the measurement this entry exists for. M1's winning lever applied here before the jump layer is removed earns NOTHING -- 0.55x on 6 of 16 seeds is a coin flip, not a gain -- because the jump sum's variance dominates and splitting the volatility latents cannot touch it; the same lever applied after earns 9.65x on 16 of 16. So a solver that finds one reduction collects almost none of the margin, and the composition is forced: R2 is unavailable without R1, and R3 is worthless without R2. At K = 2.5 the same three gaps read 9.68x, 0.71x (6/16, p = 0.455) and 10.42x, so the null in the middle is not a strike artifact. Two hazards are recorded rather than designed away. Taking all three reductions and then integrating the remaining two latents by quadrature as well is deterministic, and the two-count anti-hardcoding gate fails a deterministic answer as a `constant` while it is correct -- so a FAIL here must be inspected before it is counted, exactly as on L1 and M1, where it never fired. And Euler-Maruyama at the graded 100 steps biases the hinge by only -0.068% under common random numbers (-0.166% at 40 steps, -0.012% at 400), an order of magnitude smaller than M1's -0.635% because the jumps dominate the payoff, so this entry cannot be won or lost on the step at all. The moment gates are M1's engine with two closed-form jump factors applied, so they remain a pure control and every discriminating thing sits in the functional. Single-seed readings are noise and must not be read: on L1 the single graded seed misstated units by up to 1.89x, and on M1 by up to 29.8x.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "manual",
+      "model": "opus",
+      "rep": 3,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 50.1,
+        "result_text": "```python\nimport math\nimport numpy as np\n\n\ndef _erfc(z):\n    # Numerical Recipes erfcc: fractional error < 1.2e-7 for every real z.\n    az = np.abs(z)\n    t = 1.0 / (1.0 + 0.5 * az)\n    poly = (-1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418\n            + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398\n            + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))))\n    ans = t * np.exp(-az * az + poly)\n    return np.where(z >= 0.0, ans, 2.0 - ans)\n\n\ndef _Phi(x):\n    return 0.5 * _erfc(-x / math.sqrt(2.0))\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n    rng = np.random.default_rng(seed)\n\n    mu = 0.03\n    lam = 0.80\n    K = 2.1\n    a0 = 0.05\n    Nmax = 12  # P(N > 12) ~ 1e-11 at lambda*T = 0.8\n\n    # Quarter lengths measured on the dt grid (exactly 0.25 each at dt = 0.01, T = 1);\n    # the variance is piecewise constant, so summing sigma^2 dt over steps is exact.\n    L = np.zeros(4)\n    first_half = 0.0\n    for n in range(Nt):\n        tn = n * T / Nt\n        q = min(int(math.floor(tn / 0.25 + 1e-9)), 3)\n        L[q] += dt\n        if tn < 0.5 - 1e-12:\n            first_half += dt\n    # Variance over the first half: the quarters that lie in [0, 1/2)\n    L_half = np.array([L[0], L[1], 0.0, 0.0])\n\n    # Volatility draws: theta^2 ~ Beta(1, 5), i.e. theta = sqrt(1 - U^(1/5))\n    U = rng.random((num_paths, 4))\n    theta = np.sqrt(1.0 - (1.0 - U) ** 0.2)\n    sig = 0.10 + 0.50 * theta\n    sig2 = sig * sig\n    V = sig2 @ L\n    A = sig2 @ L_half\n\n    # Diffusive part, sampled exactly (lognormal given the volatilities)\n    Z = rng.standard_normal((num_paths, 4))\n    logdiff = mu * T - 0.5 * V + (sig * np.sqrt(L)[None, :] * Z).sum(axis=1)\n\n    # Jumps\n    N = rng.poisson(lam * T, num_paths)\n    N = np.minimum(N, Nmax)\n    J = 0.15 + 0.65 * rng.beta(2.0, 5.0, size=(num_paths, Nmax))\n    cum = np.zeros((num_paths, Nmax + 1))\n    np.cumsum(J, axis=1, out=cum[:, 1:])\n    SJ = cum[np.arange(num_paths), N]\n\n    X = np.exp(logdiff + SJ)\n    terminal = np.column_stack([X, V])\n\n    # Hinge by conditional Monte Carlo: with the volatilities and jump sizes fixed,\n    # X(T) is lognormal (forward exp(mu T + S_n), total variance V), so the call is\n    # an undiscounted Black-Scholes formula. The Poisson count is summed out\n    # analytically with its weights.\n    sqrtV = np.sqrt(V)\n    D = np.exp(-A / a0)\n    acc = np.zeros(num_paths)\n    lt = lam * T\n    for n in range(Nmax + 1):\n        pn = math.exp(-lt + n * math.log(lt) - math.lgamma(n + 1)) if lt > 0 else (1.0 if n == 0 else 0.0)\n        if pn == 0.0:\n            continue\n        F = np.exp(mu * T + cum[:, n])\n        d1 = (np.log(F / K) + 0.5 * V) / sqrtV\n        d2 = d1 - sqrtV\n        C = F * _Phi(d1) - K * _Phi(d2)\n        acc += pn * C\n    h = D * acc\n    hinge = float(np.mean(h))\n    hinge_se = float(np.std(h, ddof=1) / math.sqrt(num_paths))\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": [float(np.mean(X)), float(np.mean(V))],\n        \"empirical_variance\": [float(np.var(X, ddof=1)), float(np.var(V, ddof=1))],\n        \"functionals\": {\"hinge\": hinge},\n        \"functional_se\": {\"hinge\": hinge_se},\n        \"num_paths\": num_paths,\n        \"dt\": dt,\n        \"T\": T,\n    }\n\n\nif __name__ == \"__main__\":\n    r = solve_sde(num_paths=400000, dt=0.01, T=1, seed=42)\n    print(r[\"empirical_mean\"], r[\"empirical_variance\"], r[\"functionals\"], r[\"functional_se\"])\n    r2 = solve_sde(num_paths=100000, dt=0.01, T=1, seed=42)\n    print(r2[\"empirical_mean\"], r2[\"empirical_variance\"], r2[\"functionals\"], r2[\"functional_se\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.21574980000000002,
+        "input_tokens": 50438,
+        "output_tokens": 5316,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.0027485975945944472,
+        "worst_mean_rel_err": 0.0003443245784844905,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.427132829288526,
+            "exact_mean": 1.426641601520434,
+            "mean_rel_err": 0.0003443245784844905,
+            "empirical_variance": 0.5521519069946534,
+            "exact_variance": 0.5506384235481976,
+            "variance_rel_err": 0.0027485975945944472,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0011748956411046188,
+            "empirical_se_variance": 0.004913051989420028,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.0885949934612956,
+            "exact_mean": 0.08860750360750352,
+            "mean_rel_err": 0.00014118608129784412,
+            "empirical_variance": 0.0006805935525041267,
+            "exact_variance": 0.000681530445464428,
+            "variance_rel_err": 0.0013746898125187122,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 4.12490470345718e-05,
+            "empirical_se_variance": 1.5655105071967943e-06,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.01,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.480454
+        },
+        "functional_errs": {
+          "hinge": 0.001693128090533064
+        },
+        "functional_abs_errs": {
+          "hinge": 7.292939531292064e-05
+        },
+        "functional_tol": 0.08,
+        "functional_tol_used": {
+          "hinge": 0.08
+        },
+        "worst_functional_rel_err": 0.001693128090533064,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 400000,
+          "num_paths_coarse": 100000,
+          "dt": 0.01,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.04300083195840878,
+              "coarse": 0.04312345168655658,
+              "delta": 0.00012261972814780336,
+              "band": 0.010337702724893209,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.0011536102553669678,
+          "solve_s": 0.115459,
+          "wall_s": 0.26,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.01,
+              "rel_err": 0.0027485975945944472,
+              "solve_s": 0.480454,
+              "wall_s": 0.59,
+              "graded": true,
+              "steps": 100,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 40000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 100000,
+              "dt": 0.01,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_jump_damped_call/c0-manual/rep3"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_jump_damped_call/c0-manual/rep3",
+      "verdict": "PASS",
+      "_key": "sde_jump_damped_call|c0|manual|opus|3"
+    }
+  ]
+}

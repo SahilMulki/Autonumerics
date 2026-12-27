@@ -60,7 +60,11 @@ def test_the_manifest_counts_four_suites_apart(tmp_path):
                                       "win-candidates-3": 3, "win-candidates-4": 4,
                                       "main": 49, "no-closed-form": 7,
                                       "benchop": 10, "sciml": 9, "notable": 9,
-                                      "notable-hardened": 10}
+                                      "notable-hardened": 10,
+                                      "win-candidates-5": 3,
+                                      "win-candidates-6": 1,
+                                      "win-candidates-7": 1,
+                                      "win-candidates-8": 1}
     assert sum(manifest["n_by_suite"].values()) == manifest["n_total"]
 
 
@@ -446,7 +450,26 @@ def test_the_arm_cannot_reach_a_problem_outside_the_pathwise_route(tmp_path):
     # strong-error route. Batch 2's step-size discriminator, by contrast, was
     # measured unenforceable on the moments route and is exactly what the pathwise
     # route would have been needed for (docs/win-candidates-4/PROPOSAL.md).
-    assert len(others) == 81
+    # 84 since `win-candidates-5` added three on 2026-12-12, non-pathwise for a
+    # third reason: their discriminator is the *variance of the estimator* chosen for
+    # a terminal functional, which the strong-error route cannot see at all -- with
+    # the increments supplied and the count pinned, every estimator would be handed
+    # the same paths and the margin the entries are built on would not exist.
+    # 85 since `win-candidates-6` added the continuous-latent entry on 2026-12-25,
+    # non-pathwise for batch 4's reason: its discriminator is the variance of the
+    # estimator chosen for a terminal functional, and with the increments supplied
+    # and the count pinned every estimator would be handed the same paths.
+    # 86 since `win-candidates-7` added the two-latent-conditional entry on
+    # 2026-12-26, non-pathwise for the same reason again: its discriminator is the
+    # variance of the estimator chosen for a terminal functional, and the pathwise
+    # route would hand every estimator the same paths.
+    # 87 since `win-candidates-8` added the composition-depth entry on 2026-12-26,
+    # non-pathwise for the same reason a third time, and more sharply: two of its
+    # three reductions remove sampled randomness outright -- the jump count is
+    # enumerated and the second half's latents are integrated out -- so a route that
+    # supplies the increments and pins the count would delete the entry's content
+    # rather than merely hide it.
+    assert len(others) == 87
     for prob in others:
         assert _brief(prob, "unrestricted", tmp_path / "u") == \
                _brief(prob, "scheme-matched", tmp_path / "s")

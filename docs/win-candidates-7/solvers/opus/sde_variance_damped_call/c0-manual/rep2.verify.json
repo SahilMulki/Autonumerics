@@ -1,0 +1,142 @@
+{
+ "verdict": "PASS",
+ "run": {
+  "agent_status": "ok",
+  "wall_s": 61.3,
+  "result_text": "```python\nimport numpy as np\n\nMU = 0.03\nK_STRIKE = 1.45\nA0 = 0.05\nX0 = 1.0\nQUARTER_EDGES = np.array([0.0, 0.25, 0.5, 0.75, np.inf])\n\n\ndef _erfc(x):\n    # Numerical Recipes erfcc: fractional error < 1.2e-7 everywhere\n    z = np.abs(x)\n    t = 1.0 / (1.0 + 0.5 * z)\n    poly = (-1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418\n            + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398\n            + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))))\n    r = t * np.exp(-z * z + poly)\n    return np.where(x >= 0.0, r, 2.0 - r)\n\n\ndef _norm_cdf(x):\n    return 0.5 * _erfc(-x / np.sqrt(2.0))\n\n\ndef _theta_from_u(u):\n    # F(theta) = 1 - (1 - theta^2)^5  ->  theta = sqrt(1 - (1-u)^(1/5))\n    u = np.clip(u, 0.0, 1.0)\n    return np.sqrt(np.maximum(1.0 - (1.0 - u) ** 0.2, 0.0))\n\n\ndef _overlap(a, b, lo, hi):\n    return max(0.0, min(b, hi) - max(a, lo))\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    T = float(T)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n    rng = np.random.default_rng(seed)\n    N = int(num_paths)\n\n    # --- volatility draws: Latin-hypercube stratified inverse-CDF sampling ---\n    U = np.empty((N, 4))\n    for k in range(4):\n        perm = rng.permutation(N)\n        U[:, k] = (perm + rng.random(N)) / N\n    theta = _theta_from_u(U)\n    sig = 0.10 + 0.50 * theta            # (N, 4)\n    sig2 = sig * sig\n\n    # --- per-step quarter overlaps (exact integrated variance per step) ---\n    W = np.zeros((Nt, 4))\n    for n in range(Nt):\n        t0, t1 = n * dt, (n + 1) * dt\n        for k in range(4):\n            W[n, k] = _overlap(QUARTER_EDGES[k], QUARTER_EDGES[k + 1], t0, t1)\n\n    # --- exact GBM step with piecewise-constant volatility ---\n    X = np.full(N, X0, dtype=float)\n    V = np.zeros(N)\n    for n in range(Nt):\n        v = sig2 @ W[n]\n        Z = rng.standard_normal(N)\n        X = X * np.exp(MU * dt - 0.5 * v + np.sqrt(v) * Z)\n        V = V + v\n\n    paths = np.column_stack([X, V])\n\n    # --- hinge: conditional MC (Rao-Blackwellised) ---\n    # Given the thetas, X(T) is lognormal with total variance V, so the call\n    # is a Black-Scholes formula. The second-half variance B (quarters 3,4) is\n    # integrated out by Gauss-Legendre quadrature on theta (density is a\n    # polynomial), leaving MC only over the first-half variance A.\n    L = np.array([_overlap(QUARTER_EDGES[k], QUARTER_EDGES[k + 1], 0.0, T)\n                  for k in range(4)])\n    LA = np.array([_overlap(QUARTER_EDGES[k], QUARTER_EDGES[k + 1], 0.0, min(T, 0.5))\n                   for k in range(4)])\n    A = sig2 @ LA                         # first-half variance (exact)\n\n    nq = 12\n    xg, wg = np.polynomial.legendre.leggauss(nq)\n    th = 0.5 * (xg + 1.0)\n    q = 0.5 * wg * 10.0 * th * (1.0 - th * th) ** 4\n    q = q / q.sum()\n    sq = (0.10 + 0.50 * th) ** 2\n    Bnodes = (sq[:, None] * L[2] + sq[None, :] * L[3]).ravel()\n    Bw = (q[:, None] * q[None, :]).ravel()\n    # quarters 1,2 contribution to total variance over [0,T]\n    Afull = sig2[:, 0] * L[0] + sig2[:, 1] * L[1]\n\n    lnm = MU * T - np.log(K_STRIKE / X0)\n    fwd = X0 * np.exp(MU * T)\n    g = np.empty(N)\n    chunk = 20000\n    for s0 in range(0, N, chunk):\n        s1 = min(N, s0 + chunk)\n        Vt = Afull[s0:s1, None] + Bnodes[None, :]\n        Vt = np.maximum(Vt, 1e-300)\n        sv = np.sqrt(Vt)\n        d1 = lnm / sv + 0.5 * sv\n        d2 = d1 - sv\n        C = fwd * _norm_cdf(d1) - K_STRIKE * _norm_cdf(d2)\n        h = C @ Bw\n        g[s0:s1] = np.exp(-A[s0:s1] / A0) * h\n\n    hinge = float(np.mean(g))\n    hinge_se = float(np.std(g, ddof=1) / np.sqrt(N)) if N > 1 else 0.0\n\n    return {\n        \"terminal_paths\": paths,\n        \"empirical_mean\": [float(np.mean(paths[:, 0])), float(np.mean(paths[:, 1]))],\n        \"empirical_variance\": [float(np.var(paths[:, 0], ddof=1)),\n                               float(np.var(paths[:, 1], ddof=1))],\n        \"functionals\": {\"hinge\": hinge},\n        \"functional_se\": {\"hinge\": hinge_se},\n        \"num_paths\": N,\n        \"dt\": dt,\n        \"T\": T,\n    }\n\n\nif __name__ == \"__main__\":\n    r = solve_sde(num_paths=400000, dt=0.01, T=1, seed=42)\n    print(\"mean:\", r[\"empirical_mean\"])\n    print(\"var :\", r[\"empirical_variance\"])\n    print(\"hinge:\", r[\"functionals\"][\"hinge\"], \"+/-\", r[\"functional_se\"][\"hinge\"])\n    r2 = solve_sde(num_paths=100000, dt=0.01, T=1, seed=42)\n    print(\"hinge (100k):\", r2[\"functionals\"][\"hinge\"])\n```",
+  "code_text": "",
+  "code_source": "result",
+  "salvage_used": false,
+  "stop_subtype": "success",
+  "denied_tools": [],
+  "cost_usd": 0.2564052,
+  "input_tokens": 49478,
+  "output_tokens": 7360,
+  "num_turns": 1,
+  "limit_hit": false,
+  "stderr_tail": "",
+  "retries_used": 0
+ },
+ "verify": {
+  "status": "ok",
+  "gt_kind": "exact",
+  "passed": true,
+  "verified_score": 10,
+  "worst_variance_rel_err": 0.0014814161684763598,
+  "worst_mean_rel_err": 0.00011254359512995482,
+  "components": [
+   {
+    "component": "X",
+    "empirical_mean": 1.0303385628956478,
+    "exact_mean": 1.030454533953517,
+    "mean_rel_err": 0.00011254359512995482,
+    "empirical_variance": 0.09892425336945376,
+    "exact_variance": 0.09877792215847969,
+    "variance_rel_err": 0.0014814161684763598,
+    "near_zero_mean": false,
+    "mean_ok": true,
+    "variance_ok": true,
+    "passed": true,
+    "mean_tol": 0.02,
+    "variance_tol": 0.06,
+    "empirical_se_mean": 0.0004973033615647841,
+    "empirical_se_variance": 0.0003342102246471147,
+    "mean_resolved": false,
+    "variance_resolved": false
+   },
+   {
+    "component": "Y",
+    "empirical_mean": 0.08860750934723234,
+    "exact_mean": 0.08860750360750352,
+    "mean_rel_err": 6.477700627542943e-08,
+    "empirical_variance": 0.0006806095021467367,
+    "exact_variance": 0.000681530445464428,
+    "variance_rel_err": 0.0013512871271124252,
+    "near_zero_mean": false,
+    "mean_ok": true,
+    "variance_ok": true,
+    "passed": true,
+    "mean_tol": 0.02,
+    "variance_tol": 0.06,
+    "empirical_se_mean": 4.124953036540951e-05,
+    "empirical_se_variance": 1.564968907939667e-06,
+    "mean_resolved": false,
+    "variance_resolved": false
+   }
+  ],
+  "run": {
+   "num_paths": 400000,
+   "dt": 0.01,
+   "T": 1.0,
+   "seed": 42,
+   "solve_s": 3.011445
+  },
+  "functional_errs": {
+   "hinge": 1.93898979934141e-05
+  },
+  "functional_abs_errs": {
+   "hinge": 1.7315875364652678e-07
+  },
+  "functional_tol": 0.08,
+  "functional_tol_used": {
+   "hinge": 0.08
+  },
+  "worst_functional_rel_err": 1.93898979934141e-05,
+  "functional_ok": true,
+  "functional_levels": {
+   "status": "ok",
+   "num_paths_graded": 400000,
+   "num_paths_coarse": 100000,
+   "dt": 0.01,
+   "band_factor": 3.0,
+   "values": {
+    "hinge": {
+     "graded": 0.008930186026485354,
+     "coarse": 0.008931231232387269,
+     "delta": 1.045205901915175e-06,
+     "band": 0.00214328620445736,
+     "moved": true,
+     "consistent": true
+    }
+   },
+   "passed": true,
+   "worst_functional_rel_err": 9.764972832336417e-05,
+   "solve_s": 0.732778,
+   "wall_s": 0.84,
+   "level_ignored": false
+  },
+  "work_precision": {
+   "axis": "paths_dt",
+   "path": "sandbox",
+   "points": [
+    {
+     "num_paths": 400000,
+     "dt": 0.01,
+     "rel_err": 0.0014814161684763598,
+     "solve_s": 3.011445,
+     "wall_s": 3.14,
+     "graded": true,
+     "steps": 100,
+     "paths": 400000,
+     "stages": 1,
+     "stages_source": "default",
+     "scheme_family": null,
+     "evals": 40000000
+    }
+   ],
+   "skipped": [
+    {
+     "num_paths": 100000,
+     "dt": 0.01,
+     "reason": "the coarse level scores only the functional"
+    }
+   ]
+  },
+  "seed_study": {
+   "status": "not_run",
+   "reason": "not requested"
+  },
+  "plan_dir": "workspace_oneshot/opus/sde_variance_damped_call/c0-manual/rep2"
+ },
+ "plan_dir": "workspace_oneshot/opus/sde_variance_damped_call/c0-manual/rep2"
+}

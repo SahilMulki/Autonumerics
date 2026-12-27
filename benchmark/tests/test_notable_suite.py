@@ -40,7 +40,11 @@ def test_the_manifest_counts_the_suites_apart(tmp_path):
                                       "sciml": 9, "notable": 9,
                                       "notable-hardened": 10, "win-candidates": 9,
                                       "win-candidates-2": 2, "win-candidates-3": 3,
-                                      "win-candidates-4": 4}
+                                      "win-candidates-4": 4,
+                                      "win-candidates-5": 3,
+                                      "win-candidates-6": 1,
+                                      "win-candidates-7": 1,
+                                      "win-candidates-8": 1}
     # 103: the `notable-hardened` suite restated the nine (§19) and authored a tenth
     # entry of its own (§21), and `win-candidates` (docs/sde-win-candidates.md) added
     # nine on 2026-12-03. Every earlier count is unmoved, which is the point of
@@ -53,7 +57,27 @@ def test_the_manifest_counts_the_suites_apart(tmp_path):
     # step-size discriminator had been measured unenforceable -- the graded `dt`
     # bounds only the outer iteration. Again its own suite, so batch 2's recorded
     # 3-entry screen denominator cannot move either.
-    assert manifest["n_total"] == 112
+    # 115: `win-candidates-5` (batch 4) added three on 2026-12-12, the first batch
+    # on the estimator axis rather than the bias axis -- batches 1-4 died 18 for 18
+    # on the latter while both of the programme's resolved wins were estimator wins.
+    # Its own suite again, so batch 3's recorded 4-entry screen denominator is fixed.
+    # 117: `win-candidates-7` added the two-latent-conditional entry on 2026-12-26,
+    # to answer the question batch 6 left open -- every win in the corpus conditions
+    # on a single scalar, and whether the lever survives a conditional expectation
+    # that depends on two latents at once was unmeasured. Its own suite again, so
+    # batch 6's recorded 1-entry screen denominator is fixed.
+    # 116: `win-candidates-6` added the continuous-latent entry on 2026-12-25, to
+    # answer the question batch 4 left open -- its margin came from a *discrete*
+    # latent that enumeration removes exactly, and whether a continuous one carries
+    # the same margin was unmeasured. Its own suite again, so batch 4's recorded
+    # 3-entry screen denominator is fixed.
+    # 118: `win-candidates-8` added the composition-depth entry on 2026-12-26, to
+    # answer the question batch 7 raised -- M1 showed a one-shot reaches the
+    # two-latent lever about one draw in six, so the binding constraint became the
+    # baseline's hit rate rather than the lever's size, and whether composing two
+    # measured levers lowers that rate was unmeasured. Its own suite again, so batch
+    # 7's recorded 1-entry screen denominator is fixed.
+    assert manifest["n_total"] == 118
 
 
 def test_the_gate_constants_problems_mirrors_are_the_verifiers():
