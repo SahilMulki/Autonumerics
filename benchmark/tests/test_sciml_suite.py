@@ -66,7 +66,9 @@ def test_the_manifest_counts_four_suites_apart(tmp_path):
                                       "win-candidates-7": 1,
                                       "win-candidates-8": 1,
                                       "win-candidates-9": 1,
-                                      "win-candidates-10": 1}
+                                      "win-candidates-10": 1,
+                                      "win-candidates-11": 1,
+                                      "win-candidates-12": 1}
     assert sum(manifest["n_by_suite"].values()) == manifest["n_total"]
 
 
@@ -481,7 +483,12 @@ def test_the_arm_cannot_reach_a_problem_outside_the_pathwise_route(tmp_path):
     # fifth is a 2% residual, so a route that supplies the increments would leave the
     # entry with no reduction at all -- the whole 65.8x the entry measures lives in
     # randomness the pathwise route hands over for free.
-    assert len(others) == 89
+    # 90 since `win-candidates-11` added the regime-occupation entry on 2026-12-28, for
+    # the same reason one layer further out: its latent is not a draw the pathwise route
+    # could hand over at all but the OCCUPATION TIME of a continuous-time chain, a
+    # functional of the whole volatility path, and supplying increments at the graded step
+    # would both fix it and delete the 18.878x the entry measures.
+    assert len(others) == 91
     for prob in others:
         assert _brief(prob, "unrestricted", tmp_path / "u") == \
                _brief(prob, "scheme-matched", tmp_path / "s")

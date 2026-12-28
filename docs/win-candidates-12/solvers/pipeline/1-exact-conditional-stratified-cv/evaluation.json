@@ -1,0 +1,1140 @@
+{
+  "agent_cap": null,
+  "agreement": {
+    "agreement": null,
+    "disagreement": null,
+    "entries": [],
+    "stale": []
+  },
+  "certification": {
+    "agreement_is_break": false,
+    "bound_by": "rubric",
+    "caps": [
+      {
+        "reason": "every checked moment is within tolerance of the exact moments, and the estimates are MC-resolved (the order study reported 'unresolved' and is not counted against the plan either way)",
+        "score": 10,
+        "source": "rubric"
+      },
+      {
+        "reason": "Tier A: the closed form was validated against the spec's own operator, IC and BC",
+        "score": 10,
+        "source": "certification"
+      }
+    ],
+    "certified": true,
+    "d1_is_break": true,
+    "gates_clean": true,
+    "headroom_decades": 0.8829858334857777,
+    "headroom_fraction": 0.7092506388121124,
+    "provenance": "analytic",
+    "quality": 0.6209156749506044,
+    "reason": "every checked moment is within tolerance of the exact moments, and the estimates are MC-resolved (the order study reported 'unresolved' and is not counted against the plan either way)",
+    "score": 10,
+    "tier": "A"
+  },
+  "certified": true,
+  "checks": {
+    "constraints_ok": true,
+    "cross_check_ok": "unavailable",
+    "cross_plan_agreement": "unavailable",
+    "dynkin_ok": true,
+    "functionals_ok": "unavailable",
+    "invariants_ok": true,
+    "moments_ok": true,
+    "orders_ok": "unresolved",
+    "provenance_as_expected": true,
+    "reported_moments_agree": true,
+    "resolved": true,
+    "richardson_stable": true,
+    "surrogate_ok": "unavailable",
+    "variance_ok": true
+  },
+  "config": {
+    "T": {
+      "source": "spec",
+      "value": 1.0
+    },
+    "accuracy_refine": {
+      "source": "kernel_default",
+      "value": 256
+    },
+    "accuracy_seeds": {
+      "source": "kernel_default",
+      "value": 16
+    },
+    "ci_mult": {
+      "source": "spec",
+      "value": 2.0
+    },
+    "conv_levels": {
+      "source": "spec",
+      "value": 3
+    },
+    "conv_num_paths": {
+      "source": "kernel_default",
+      "value": 20000
+    },
+    "dt": {
+      "source": "spec",
+      "value": 0.04
+    },
+    "dt0": {
+      "source": "spec",
+      "value": 0.04
+    },
+    "dynkin_levels": {
+      "source": "kernel_default",
+      "value": 3
+    },
+    "dynkin_replicate_margin": {
+      "source": "kernel_default",
+      "value": 0.7
+    },
+    "expected_strong_order": {
+      "source": "spec",
+      "value": 0.5
+    },
+    "expected_weak_order": {
+      "source": "spec",
+      "value": 1.0
+    },
+    "mean_rel_err_max": {
+      "source": "spec",
+      "value": 0.02
+    },
+    "near_zero_mean_threshold": {
+      "source": "spec",
+      "value": 0.01
+    },
+    "noise_dimension": {
+      "source": "spec",
+      "value": null
+    },
+    "num_paths": {
+      "source": "spec",
+      "value": 400000
+    },
+    "run_crn_ladder": {
+      "source": "kernel_default",
+      "value": true
+    },
+    "run_dynkin": {
+      "source": "kernel_default",
+      "value": true
+    },
+    "scheme_family": {
+      "source": "plan",
+      "value": "exact-transition"
+    },
+    "seed": {
+      "source": "spec",
+      "value": 42
+    },
+    "seed_replicates": {
+      "source": "kernel_default",
+      "value": 3
+    },
+    "strong_rel_err_max": {
+      "source": "kernel_default",
+      "value": null
+    },
+    "sub_increments_per_step": {
+      "source": "kernel_default",
+      "value": null
+    },
+    "timeout_s": {
+      "source": "kernel_default",
+      "value": 300
+    },
+    "variance_rel_err_max": {
+      "source": "spec",
+      "value": 0.06
+    }
+  },
+  "d2": {
+    "bars": {
+      "estimator_stability": 0.01,
+      "finite": 1e-08,
+      "log_jump_sum_support": 1e-08,
+      "martingale": 0.0008306966715348224,
+      "positivity": 1e-10,
+      "shape": 1e-08
+    },
+    "declared": 6,
+    "drifts": {
+      "estimator_stability": 0.0020926606144483413,
+      "finite": 0.0,
+      "log_jump_sum_support": 0.0,
+      "martingale": 0.0004656125045174875,
+      "positivity": -0.0,
+      "shape": 0.0
+    },
+    "gate_failed": [],
+    "headroom": {
+      "estimator_stability": 0.6793011993840664,
+      "finite": 6.0,
+      "log_jump_sum_support": 6.0,
+      "martingale": 0.2514178350848012,
+      "positivity": 6.0,
+      "shape": 6.0
+    },
+    "invariants_ok": true,
+    "max_drift": 0.0020926606144483413,
+    "non_gate_ok": true,
+    "not_reported": [],
+    "not_reported_gated": [],
+    "outcomes": {
+      "estimator_stability": true,
+      "finite": true,
+      "log_jump_sum_support": true,
+      "martingale": true,
+      "positivity": true,
+      "shape": true
+    },
+    "worst_headroom": 0.2514178350848012
+  },
+  "detail": {
+    "constraints_ok": {
+      "bars": {
+        "estimator_stability": 0.01,
+        "finite": 1e-08,
+        "log_jump_sum_support": 1e-08,
+        "martingale": 0.0008306966715348224,
+        "positivity": 1e-10,
+        "shape": 1e-08
+      },
+      "declared": 6,
+      "drifts": {
+        "estimator_stability": 0.0020926606144483413,
+        "finite": 0.0,
+        "log_jump_sum_support": 0.0,
+        "martingale": 0.0004656125045174875,
+        "positivity": -0.0,
+        "shape": 0.0
+      },
+      "gate_failed": [],
+      "headroom": {
+        "estimator_stability": 0.6793011993840664,
+        "finite": 6.0,
+        "log_jump_sum_support": 6.0,
+        "martingale": 0.2514178350848012,
+        "positivity": 6.0,
+        "shape": 6.0
+      },
+      "invariants_ok": true,
+      "max_drift": 0.0020926606144483413,
+      "non_gate_ok": true,
+      "not_reported": [],
+      "not_reported_gated": [],
+      "outcomes": {
+        "estimator_stability": true,
+        "finite": true,
+        "log_jump_sum_support": true,
+        "martingale": true,
+        "positivity": true,
+        "shape": true
+      },
+      "worst_headroom": 0.2514178350848012
+    },
+    "cross_check_ok": {
+      "relations": [],
+      "statement": null,
+      "violations": []
+    },
+    "cross_plan_agreement": {
+      "entries": [],
+      "stale": 0
+    },
+    "dynkin_ok": {
+      "ci_mult": 2.0,
+      "cost": {
+        "increment_bytes_finest": 320000000,
+        "noise_dimension": 1,
+        "num_paths": 400000,
+        "steps_finest": 100
+      },
+      "extrapolated": [
+        0.001575500193234597,
+        0.004196914848245237,
+        0.0010219002255901835
+      ],
+      "extrapolation_order": [
+        null,
+        null,
+        null
+      ],
+      "extrapolation_order_source": [
+        "assumed_1",
+        "assumed_1",
+        "assumed_1"
+      ],
+      "family_wise_multiplier": 2.4283725526104085,
+      "initial_state": {
+        "initial_condition": "deterministic",
+        "x0": [
+          1.0,
+          0.0
+        ]
+      },
+      "levels": 3,
+      "order_detail": [
+        {
+          "d_coarse": -4.074855652378538e-05,
+          "d_fine": -5.925398696041233e-06,
+          "reason": "the finer residual difference is inside its own Monte-Carlo noise, so no rate can be read from it",
+          "se_d_fine": 4.53366444745339e-06
+        },
+        {
+          "d_coarse": -0.00015708964281861343,
+          "d_fine": -2.5688105401749125e-05,
+          "reason": "the finer residual difference is inside its own Monte-Carlo noise, so no rate can be read from it",
+          "se_d_fine": 1.3575982045099615e-05
+        },
+        {
+          "d_coarse": -7.236256503877783e-06,
+          "d_fine": 1.5942440644169347e-06,
+          "reason": "the finer residual difference is inside its own Monte-Carlo noise, so no rate can be read from it",
+          "se_d_fine": 3.424953095082279e-06
+        }
+      ],
+      "per_function_ok": [
+        true,
+        true,
+        true
+      ],
+      "replication": {
+        "decision": "not replicated: |z - bar| = 0.894 is outside the 0.7 margin, so the verdict is not seed-sensitive",
+        "margin": 0.7,
+        "replicated": false,
+        "rule": "median z over seeds (D9)",
+        "seeds": [
+          42
+        ],
+        "worst_z": [
+          1.533905813569789
+        ]
+      },
+      "residual_coarse": [
+        0.0015636493958425138,
+        0.004145538637441738,
+        0.0010250887137190137
+      ],
+      "residual_fine": [
+        0.0015695747945385556,
+        0.004171226742843486,
+        0.001023494469654598
+      ],
+      "residuals": [
+        [
+          0.0015229008393187295,
+          0.0015636493958425138,
+          0.0015695747945385556
+        ],
+        [
+          0.003988448994623125,
+          0.004145538637441738,
+          0.004171226742843486
+        ],
+        [
+          0.001017852457215136,
+          0.0010250887137190137,
+          0.001023494469654598
+        ]
+      ],
+      "se": [
+        0.001428797109149187,
+        0.0027360968392693866,
+        0.000776818583867338
+      ],
+      "test_functions": [
+        "X[:, 0]",
+        "X[:, 0]*X[:, 1]",
+        "X[:, 1]**2"
+      ],
+      "window_agreement": {},
+      "z": [
+        1.1026759384842038,
+        1.533905813569789,
+        1.3154940507508501
+      ]
+    },
+    "functionals_ok": {
+      "errors": {},
+      "gate_failed": [],
+      "ladder_dts": [
+        0.04,
+        0.02,
+        0.01
+      ],
+      "ladder_num_paths": 20000,
+      "not_reported": [],
+      "outcomes": {
+        "probit": "unresolved"
+      },
+      "values": {
+        "probit": 0.33232490059656383
+      }
+    },
+    "moments_ok": {
+      "family_wise": {
+        "ci_mult": 2.0,
+        "multiplier": 2.6082723170119966,
+        "tests": 5
+      },
+      "mean": [
+        {
+          "component": 0,
+          "empirical": 1.897921945727036,
+          "outcome": true,
+          "reference": 1.8964446749185475,
+          "rel_error": 0.000778968576318692,
+          "se": 0.0018640124015430607,
+          "tol": 0.02
+        },
+        {
+          "component": 1,
+          "empirical": 0.5037889939818297,
+          "outcome": true,
+          "reference": 0.5035714285714286,
+          "rel_error": 0.00043204478661227995,
+          "se": 0.0006824244668650654,
+          "tol": 0.02
+        }
+      ],
+      "mean_ok": true,
+      "mean_rel_err": 0.000778968576318692,
+      "variance": [
+        {
+          "component": 0,
+          "empirical": 1.3898168932425317,
+          "outcome": true,
+          "reference": 1.3671406392736518,
+          "rel_error": 0.016586628557049805,
+          "se": 0.013499077739261723,
+          "tol": 0.06
+        },
+        {
+          "component": 1,
+          "empirical": 0.18628126119042757,
+          "outcome": true,
+          "reference": 0.1852232142857143,
+          "rel_error": 0.00571228022790447,
+          "se": 0.0005061983435478048,
+          "tol": 0.06
+        }
+      ],
+      "variance_ok": true,
+      "variance_rel_err": 0.016586628557049805,
+      "worst_rel_error": 0.016586628557049805
+    },
+    "orders_ok": {
+      "abstained": "the plan declares this component's transition to be sampled exactly, so it draws from the exact conditional law instead of consuming the supplied Brownian increment: the CRN levels decorrelate, the pathwise differences do not shrink, and the ratio measures the auxiliary randomness rather than a discretization that is not there",
+      "abstaining_component_order": -0.49575501251713655,
+      "band_half_width": 0.4,
+      "component": 0,
+      "components": 2,
+      "dts": [
+        0.04,
+        0.02,
+        0.01
+      ],
+      "exact_sampling": true,
+      "expected_strong_candidates": [
+        0.5,
+        1.0
+      ],
+      "expected_strong_order": 0.5,
+      "expected_weak_order": 1.0,
+      "graded_error_bound": {
+        "reason": "the coarsest ladder difference is at the roundoff floor: this problem is integrated exactly, so there is no discretization error to bound",
+        "rel_err": null,
+        "source": "reverse-triangle bound at dt0, in the graded norm"
+      },
+      "orders_ok": "unresolved",
+      "per_component": [
+        {
+          "abstained": "the plan declares this component's transition to be sampled exactly, so it draws from the exact conditional law instead of consuming the supplied Brownian increment: the CRN levels decorrelate, the pathwise differences do not shrink, and the ratio measures the auxiliary randomness rather than a discretization that is not there",
+          "band_half_width": 0.4,
+          "component": 0,
+          "exact_sampling": true,
+          "expected_strong_candidates": [
+            0.5,
+            1.0
+          ],
+          "expected_strong_order": 0.5,
+          "expected_weak_order": 1.0,
+          "orders_ok": "unresolved",
+          "richardson": {
+            "graded_relative_shift": 5.748872429518517e-17,
+            "graded_shift": -1.0886569423718128e-16,
+            "graded_shift_in_se": 2.5533263414241474,
+            "graded_shift_within_noise": false,
+            "mean_finest": 1.8936877722002,
+            "mean_star": 1.8936877722002,
+            "p_used": 0.5,
+            "relative_shift": 0.0,
+            "se_graded_shift": 4.2636811625285694e-17,
+            "se_shift": 3.254259792720457e-17,
+            "shift": 0.0,
+            "shift_in_se": 0.0,
+            "shift_within_noise": true,
+            "stable": true,
+            "statistic": "mean",
+            "value_finest": 1.8936877722002,
+            "value_graded": 1.8936877722002,
+            "value_star": 1.8936877722002
+          },
+          "richardson_variance": {
+            "graded_relative_shift": 9.556107020847226e-16,
+            "graded_shift": -1.463009575400558e-15,
+            "graded_shift_in_se": 1.1729152302660872,
+            "graded_shift_within_noise": true,
+            "p_used": 0.5,
+            "relative_shift": 7.251770746218079e-16,
+            "se_graded_shift": 1.2473276308882613e-15,
+            "se_shift": 9.26046083694568e-16,
+            "shift": 1.1102230246251565e-15,
+            "shift_in_se": 1.198885286783778,
+            "shift_within_noise": true,
+            "stable": true,
+            "statistic": "variance",
+            "value_finest": 1.5309681779503972,
+            "value_graded": 1.530968177950397,
+            "value_star": 1.5309681779503983
+          },
+          "strong_band": "one-sided below the declared floor (an overshoot is flagged, not failed)",
+          "strong_detail": {
+            "count": 20000,
+            "median_order": -0.4150374992788438,
+            "median_s0": 6.661338147750939e-16,
+            "median_s1": 8.881784197001252e-16,
+            "roundoff_floor": 1.8936877722001997e-12,
+            "s0": 8.953754404572579e-16,
+            "s1": 1.2625317458159201e-15,
+            "se_order": 0.012180380400605277,
+            "se_s0": 6.932416467560576e-18,
+            "se_s1": 1.0101414381515898e-17,
+            "terminal_scale": 1.8936877722002
+          },
+          "strong_error": {
+            "reason": "the ladder differences are at the roundoff floor: this component is integrated exactly, so there is no discretization error to estimate",
+            "rel_err": null,
+            "se_rel": null,
+            "source": "self-convergence at dt0"
+          },
+          "strong_ok": "unresolved",
+          "strong_order": -0.49575501251713655,
+          "strong_order_above_band": false,
+          "strong_order_gate_floor": 0.5,
+          "strong_order_shrinking": false,
+          "weak_detail": {
+            "tanh": {
+              "reason": "at the noise floor, or not shrinking",
+              "se": 1.6666027599529048e-18,
+              "used": false,
+              "w0": 0.0,
+              "w1": 0.0
+            },
+            "x": {
+              "reason": "at the noise floor, or not shrinking",
+              "se": 1.3479585416302707e-17,
+              "used": false,
+              "w0": 0.0,
+              "w1": 0.0
+            },
+            "x2": {
+              "reason": "at the noise floor, or not shrinking",
+              "se": 4.144035739347092e-16,
+              "used": false,
+              "w0": 0.0,
+              "w1": 0.0
+            }
+          },
+          "weak_ok": true,
+          "weak_order": null,
+          "weak_order_out_of_band": false
+        },
+        {
+          "abstained": "the plan declares this component's transition to be sampled exactly, so it draws from the exact conditional law instead of consuming the supplied Brownian increment: the CRN levels decorrelate, the pathwise differences do not shrink, and the ratio measures the auxiliary randomness rather than a discretization that is not there",
+          "band_half_width": 0.4,
+          "component": 1,
+          "exact_sampling": true,
+          "expected_strong_candidates": [
+            0.5,
+            1.0
+          ],
+          "expected_strong_order": 0.5,
+          "expected_weak_order": 1.0,
+          "orders_ok": "unresolved",
+          "richardson": {
+            "graded_relative_shift": 1.1085288586327067e-19,
+            "graded_shift": -5.551115123125783e-20,
+            "graded_shift_in_se": 0.34258679519224805,
+            "graded_shift_within_noise": true,
+            "mean_finest": 0.500764150603403,
+            "mean_star": 0.500764150603403,
+            "p_used": 0.5,
+            "relative_shift": 0.0,
+            "se_graded_shift": 1.6203529152402637e-19,
+            "se_shift": 1.1450595111127556e-19,
+            "shift": 0.0,
+            "shift_in_se": 0.0,
+            "shift_within_noise": true,
+            "stable": true,
+            "statistic": "mean",
+            "value_finest": 0.500764150603403,
+            "value_graded": 0.500764150603403,
+            "value_star": 0.500764150603403
+          },
+          "richardson_variance": {
+            "graded_relative_shift": 2.6475355793556288e-18,
+            "graded_shift": -4.853756285783106e-19,
+            "graded_shift_in_se": 0.9102840191080491,
+            "graded_shift_within_noise": true,
+            "p_used": 0.5,
+            "relative_shift": 0.0,
+            "se_graded_shift": 5.332133909742925e-19,
+            "se_shift": 3.4943092758293996e-19,
+            "shift": 0.0,
+            "shift_in_se": 0.0,
+            "shift_within_noise": true,
+            "stable": true,
+            "statistic": "variance",
+            "value_finest": 0.1833311069974053,
+            "value_graded": 0.1833311069974053,
+            "value_star": 0.1833311069974053
+          },
+          "strong_band": "one-sided below the declared floor (an overshoot is flagged, not failed)",
+          "strong_detail": {
+            "count": 20000,
+            "median_order": null,
+            "median_s0": 0.0,
+            "median_s1": 0.0,
+            "roundoff_floor": 5.00764150603403e-13,
+            "s0": 4.3298697960381103e-19,
+            "s1": 1.7208456881689926e-19,
+            "se_order": 0.469446765988736,
+            "se_s0": 7.482789635245626e-20,
+            "se_s1": 4.741432195022245e-20,
+            "terminal_scale": 0.500764150603403
+          },
+          "strong_error": {
+            "reason": "the ladder differences are at the roundoff floor: this component is integrated exactly, so there is no discretization error to estimate",
+            "rel_err": null,
+            "se_rel": null,
+            "source": "self-convergence at dt0"
+          },
+          "strong_ok": "unresolved",
+          "strong_order": 1.3312059084753731,
+          "strong_order_above_band": true,
+          "strong_order_gate_floor": 0.5,
+          "strong_order_shrinking": true,
+          "weak_detail": {
+            "tanh": {
+              "reason": "at the noise floor, or not shrinking",
+              "se": 1.7554606213524796e-20,
+              "used": false,
+              "w0": 0.0,
+              "w1": 0.0
+            },
+            "x": {
+              "reason": "at the noise floor, or not shrinking",
+              "se": 4.742991792272092e-20,
+              "used": false,
+              "w0": 0.0,
+              "w1": 0.0
+            },
+            "x2": {
+              "reason": "at the noise floor, or not shrinking",
+              "se": 1.5424078811172034e-19,
+              "used": false,
+              "w0": 0.0,
+              "w1": 0.0
+            }
+          },
+          "weak_ok": true,
+          "weak_order": null,
+          "weak_order_out_of_band": false
+        }
+      ],
+      "richardson": {
+        "graded_relative_shift": 5.748872429518517e-17,
+        "graded_shift": -1.0886569423718128e-16,
+        "graded_shift_in_se": 2.5533263414241474,
+        "graded_shift_within_noise": false,
+        "mean_finest": 1.8936877722002,
+        "mean_star": 1.8936877722002,
+        "p_used": 0.5,
+        "relative_shift": 0.0,
+        "se_graded_shift": 4.2636811625285694e-17,
+        "se_shift": 3.254259792720457e-17,
+        "shift": 0.0,
+        "shift_in_se": 0.0,
+        "shift_within_noise": true,
+        "stable": true,
+        "statistic": "mean",
+        "value_finest": 1.8936877722002,
+        "value_graded": 1.8936877722002,
+        "value_star": 1.8936877722002
+      },
+      "richardson_variance": {
+        "graded_relative_shift": 9.556107020847226e-16,
+        "graded_shift": -1.463009575400558e-15,
+        "graded_shift_in_se": 1.1729152302660872,
+        "graded_shift_within_noise": true,
+        "p_used": 0.5,
+        "relative_shift": 7.251770746218079e-16,
+        "se_graded_shift": 1.2473276308882613e-15,
+        "se_shift": 9.26046083694568e-16,
+        "shift": 1.1102230246251565e-15,
+        "shift_in_se": 1.198885286783778,
+        "shift_within_noise": true,
+        "stable": true,
+        "statistic": "variance",
+        "value_finest": 1.5309681779503972,
+        "value_graded": 1.530968177950397,
+        "value_star": 1.5309681779503983
+      },
+      "strong_band": "one-sided below the declared floor (an overshoot is flagged, not failed)",
+      "strong_detail": {
+        "count": 20000,
+        "median_order": -0.4150374992788438,
+        "median_s0": 6.661338147750939e-16,
+        "median_s1": 8.881784197001252e-16,
+        "roundoff_floor": 1.8936877722001997e-12,
+        "s0": 8.953754404572579e-16,
+        "s1": 1.2625317458159201e-15,
+        "se_order": 0.012180380400605277,
+        "se_s0": 6.932416467560576e-18,
+        "se_s1": 1.0101414381515898e-17,
+        "terminal_scale": 1.8936877722002
+      },
+      "strong_error": {
+        "reason": "the ladder differences are at the roundoff floor: this component is integrated exactly, so there is no discretization error to estimate",
+        "rel_err": null,
+        "se_rel": null,
+        "source": "self-convergence at dt0"
+      },
+      "strong_ok": "unresolved",
+      "strong_order": null,
+      "strong_order_above_band": false,
+      "strong_order_gate_floor": 0.5,
+      "strong_order_shrinking": false,
+      "strong_order_source": "none: every component abstained",
+      "strong_rel_err": null,
+      "strong_rel_err_reason": "the ladder differences are at the roundoff floor: this component is integrated exactly, so there is no discretization error to estimate",
+      "weak_detail": {
+        "tanh": {
+          "reason": "at the noise floor, or not shrinking",
+          "se": 1.6666027599529048e-18,
+          "used": false,
+          "w0": 0.0,
+          "w1": 0.0
+        },
+        "x": {
+          "reason": "at the noise floor, or not shrinking",
+          "se": 1.3479585416302707e-17,
+          "used": false,
+          "w0": 0.0,
+          "w1": 0.0
+        },
+        "x2": {
+          "reason": "at the noise floor, or not shrinking",
+          "se": 4.144035739347092e-16,
+          "used": false,
+          "w0": 0.0,
+          "w1": 0.0
+        }
+      },
+      "weak_ok": true,
+      "weak_order": null,
+      "weak_order_out_of_band": false
+    },
+    "provenance_as_expected": {
+      "achieved": "analytic",
+      "expected": "analytic"
+    },
+    "reported_moments_agree": {
+      "agrees": true,
+      "per_moment": {
+        "empirical_mean": {
+          "kernel": [
+            1.897921945727036,
+            0.5037889939818297
+          ],
+          "rel_diff": [
+            2.3398707773514007e-16,
+            1.4103974962694667e-14
+          ],
+          "reported": [
+            1.8979219457270364,
+            0.5037889939818369
+          ]
+        },
+        "empirical_variance": {
+          "kernel": [
+            1.3898168932425317,
+            0.18628126119042757
+          ],
+          "rel_diff": [
+            7.828502944688121e-15,
+            1.172615960934951e-12
+          ],
+          "reported": [
+            1.3898168932425208,
+            0.186281261190646
+          ]
+        }
+      },
+      "rtol": 1e-06,
+      "worst_rel_diff": 1.172615960934951e-12
+    },
+    "resolved": {
+      "per_component": [
+        {
+          "bar": 0.03,
+          "ci_mult": 2.0,
+          "ci_width_rel": 0.019747899157519812,
+          "component": 0,
+          "resolved": true
+        },
+        {
+          "bar": 0.03,
+          "ci_mult": 2.0,
+          "ci_width_rel": 0.005465819665206177,
+          "component": 1,
+          "resolved": true
+        }
+      ],
+      "resolved": true
+    },
+    "surrogate_ok": {
+      "components": {
+        "mean": [
+          0,
+          1
+        ],
+        "variance": [
+          0,
+          1
+        ]
+      },
+      "moments_evaluated": [
+        "mean",
+        "variance"
+      ],
+      "route": "analytic_moments"
+    }
+  },
+  "evidence": {
+    "any_test_ran": true,
+    "constraints_ok": true,
+    "converged": true,
+    "converged_measurable": true,
+    "crashed": false,
+    "cross_moment_ok": "unavailable",
+    "cross_plan_agreement": null,
+    "cross_plan_disagreement": null,
+    "d1_outcome": "clean",
+    "dynkin_ok": true,
+    "e_fine": 0.016586628557049805,
+    "functionals_ok": "unavailable",
+    "gate_violation": false,
+    "has_reference": true,
+    "headroom_decades": 0.8829858334857777,
+    "headroom_fraction": 0.7092506388121124,
+    "ic_consistent": null,
+    "invariants_ok": true,
+    "kind": "sde",
+    "ks_critical": null,
+    "ks_statistic": null,
+    "mean_ok": true,
+    "mem_fraction_used": 0.076,
+    "mem_mb_limit": 4096.0,
+    "milstein_claim": null,
+    "moments_ok": true,
+    "not_reported_functionals": [],
+    "not_reported_invariants": [],
+    "observed_order": null,
+    "operator_validated": true,
+    "operator_validation_route": "spec_generator",
+    "order_floor": 0.5,
+    "order_ok": "unresolved",
+    "orders_ok": "unresolved",
+    "path": "A",
+    "peak_mem_mb": 800.4,
+    "quality": 0.6209156749506044,
+    "reference_evaluable": true,
+    "reference_outcome": "validated",
+    "rel_err_tol": 0.06,
+    "resolved": true,
+    "richardson_stable": true,
+    "stability_ok": "unavailable",
+    "strong_rel_err": null,
+    "strong_rel_err_bound": null,
+    "strong_rel_err_gated": false,
+    "strong_rel_err_tol": null,
+    "surrogate_ok": "unavailable",
+    "temporal_ok": "unavailable",
+    "terminal_law_ok": "unavailable",
+    "tier_b": "unavailable",
+    "variance_ok": true
+  },
+  "functionals": {
+    "detail": {
+      "probit": {
+        "at_roundoff": true,
+        "bias_abstained": [
+          0,
+          1
+        ],
+        "bias_abstained_reason": "the plan declares **every** state component's transition to be sampled exactly, so the whole state draws from its exact conditional law instead of integrating it: there is no discretization bias to measure at any dt, and the level-to-level differences are the auxiliary randomness each step drew. An abstention is not a pass -- it forfeits the ladder's bias evidence, leaving the solver's reported sampling term to stand alone. A plan that draws only *some* components exactly is not abstained on: the graded functional depends on the whole state, so a single discretised leg biases it however exactly the others are drawn",
+        "d21": 0.0,
+        "exact_sampling_components": [
+          0,
+          1
+        ],
+        "gate": true,
+        "ladder_rel_err": 0.0,
+        "levels": 3,
+        "rel_tol": 0.009,
+        "state_dimension": 2,
+        "value": 0.33232490059656383
+      }
+    },
+    "errors": {},
+    "functionals_ok": "unavailable",
+    "gate_failed": [],
+    "not_reported": [],
+    "not_reported_gated": [],
+    "outcomes": {
+      "probit": "unresolved"
+    },
+    "values": {
+      "probit": 0.33232490059656383
+    }
+  },
+  "kind": "sde",
+  "moments": [
+    {
+      "excess_kurtosis": 35.73594625194547,
+      "mean": 1.897921945727036,
+      "num_paths": 400000,
+      "se_excess_kurtosis": 3.8937295476007443,
+      "se_mean": 0.0018640124015430607,
+      "se_skewness": 0.12775813138815165,
+      "se_variance": 0.013499077739261723,
+      "skewness": 3.848515271942497,
+      "variance": 1.3898168932425317
+    },
+    {
+      "excess_kurtosis": 0.953697382321463,
+      "mean": 0.5037889939818297,
+      "num_paths": 400000,
+      "se_excess_kurtosis": 0.026309082872635524,
+      "se_mean": 0.0006824244668650654,
+      "se_skewness": 0.005223722254661644,
+      "se_variance": 0.0005061983435478048,
+      "skewness": 0.9356323332810219,
+      "variance": 0.18628126119042757
+    }
+  ],
+  "notes": [],
+  "path": "A",
+  "plan": {
+    "boundary_treatment": null,
+    "declared": true,
+    "exact_sampling_components": [
+      0,
+      1
+    ],
+    "levy_area_treatment": null,
+    "scheme": "exact-transition",
+    "scheme_family": "exact-transition",
+    "scheme_family_source": "declared",
+    "spatial_order": null
+  },
+  "provenance": "analytic",
+  "reference": {
+    "components": {
+      "mean": [
+        0,
+        1
+      ],
+      "variance": [
+        0,
+        1
+      ]
+    },
+    "moments_evaluated": [
+      "mean",
+      "variance"
+    ],
+    "route": "analytic_moments",
+    "values": {
+      "mean": [
+        1.8964446749185475,
+        0.5035714285714286
+      ],
+      "variance": [
+        1.3671406392736518,
+        0.1852232142857143
+      ]
+    }
+  },
+  "schema_version": 1,
+  "score": 10,
+  "solver_sha256": "19c074b3603aa520cfab807c67eb6aee9d613d1da07a440691c347a5e1f89682",
+  "summary": {
+    "accuracy_refine": {
+      "capped": false,
+      "factor": 2,
+      "graded_mc_se_rel": 0.019425692413001853,
+      "graded_rel_error": 0.016586628557049805,
+      "mc_se_rel": 0.013061145556851618,
+      "num_paths": 800000,
+      "ran": true,
+      "reason": "re-measured at 2x the graded paths: 0.006348 +/- 0.01306, against the graded 0.01659 +/- 0.01943",
+      "rel_error": 0.006348409245432629,
+      "resolved": false,
+      "wanted_factor": 1.3716293748223012
+    },
+    "accuracy_refined_num_paths": 800000,
+    "accuracy_refined_rel_error": 0.006348409245432629,
+    "accuracy_refined_se_rel": 0.013061145556851618,
+    "accuracy_seed_median_rel_error": 0.007855347772154575,
+    "accuracy_seed_median_se_rel": 0.0017067317257873074,
+    "accuracy_seed_study": {
+      "failures": [],
+      "k": 16,
+      "median_rel_error": 0.007855347772154575,
+      "median_se_rel": 0.0017067317257873074,
+      "p10": 0.0035317548799868757,
+      "p90": 0.016129631605010585,
+      "per_seed": [
+        0.008445717696316062,
+        0.008667932595782574,
+        0.005744287869502334,
+        0.016877374501083474,
+        0.007543487178236553,
+        0.008167208366072596,
+        0.0031178238211737033,
+        0.003945685938800048,
+        0.004088564906918523,
+        0.0073284667695986926,
+        0.015381888708937695,
+        0.00954078271780502,
+        0.02239566082375656,
+        0.008714125705925408,
+        0.004724204416919814,
+        0.002165796008787521
+      ],
+      "ran": true,
+      "rule": "median over fixed seeds; se = 1.253*sd/sqrt(k) (D9's median rule)",
+      "seeds": [
+        1000,
+        1001,
+        1002,
+        1003,
+        1004,
+        1005,
+        1006,
+        1007,
+        1008,
+        1009,
+        1010,
+        1011,
+        1012,
+        1013,
+        1014,
+        1015
+      ]
+    },
+    "accuracy_seeds": 16,
+    "ci_mult": 2.0,
+    "constraints_ok": true,
+    "cost_source": "cpu",
+    "design_order": 0.5,
+    "dynkin_bar": 2.4283725526104085,
+    "dynkin_replicated": false,
+    "dynkin_seeds": 1,
+    "dynkin_z": 1.533905813569789,
+    "error_is_estimate": false,
+    "estimated_rel_error": 0.016586628557049805,
+    "exact_sampling_components": [
+      0,
+      1
+    ],
+    "expected_provenance": "analytic",
+    "functional_limited_by": "sampling",
+    "functional_name": "probit",
+    "functional_rel_error": 9.959136730380909e-09,
+    "functional_rel_tol": 0.009,
+    "functional_se_rel": 9.959136730380909e-09,
+    "functional_values": {
+      "probit": 0.33232491359192257
+    },
+    "graded_peak_mem_mb": 313.0,
+    "invariant_max_drift": 0.0020926606144483413,
+    "invariant_worst_headroom": 0.2514178350848012,
+    "invariants_ok": true,
+    "ladder_mem_fraction": 0.195,
+    "mc_se_rel": 0.009712846206500926,
+    "mean_rel_err": 0.000778968576318692,
+    "mem_fraction_used": 0.076,
+    "mem_mb_limit": 4096.0,
+    "moment_bias": {
+      "actionable": false,
+      "bias_frac_tol": 2.8744362147592583e-15,
+      "binding": "mean",
+      "moments": {
+        "mean": {
+          "bias_frac_tol": 2.8744362147592583e-15,
+          "bias_rel": 5.748872429518517e-17,
+          "real": true,
+          "shift_in_se": 2.5533263414241474,
+          "tol": 0.02,
+          "value_extrapolated": 1.8936877722002,
+          "value_graded": 1.8936877722002
+        },
+        "variance": {
+          "bias_frac_tol": 1.5926845034745377e-14,
+          "bias_rel": 9.556107020847226e-16,
+          "real": false,
+          "shift_in_se": 1.1729152302660872,
+          "tol": 0.06,
+          "value_extrapolated": 1.5309681779503983,
+          "value_graded": 1.530968177950397
+        }
+      },
+      "note": "the graded step's discretization bias in each moment, as a fraction of that moment's own tolerance; report-only"
+    },
+    "moment_bias_actionable": false,
+    "moment_bias_binding": "mean",
+    "moment_bias_frac_tol": 2.8744362147592583e-15,
+    "observed_order": null,
+    "observed_order_median": -0.4150374992788438,
+    "observed_order_se": 0.012180380400605277,
+    "order_abstained": "the plan declares this component's transition to be sampled exactly, so it draws from the exact conditional law instead of consuming the supplied Brownian increment: the CRN levels decorrelate, the pathwise differences do not shrink, and the ratio measures the auxiliary randomness rather than a discretization that is not there",
+    "order_band": "one-sided below the declared floor (an overshoot is flagged, not failed)",
+    "order_check": "unresolved",
+    "order_floor": 0.5,
+    "peak_mem_mb": 800.4,
+    "provenance": "analytic",
+    "reference_outcome": "validated",
+    "reported_moment_agreement": 1.172615960934951e-12,
+    "resolution_evidence": "not_used_as_accuracy_evidence",
+    "resolved": true,
+    "scheme_family": "exact-transition",
+    "score": 10,
+    "solve_time_s": 0.58,
+    "solve_wall_s": 0.591,
+    "strong_rel_err_bound_reason": "the coarsest ladder difference is at the roundoff floor: this problem is integrated exactly, so there is no discretization error to bound",
+    "terminal_excess_kurtosis": 35.73594625194547,
+    "terminal_excess_kurtosis_se": 3.8937295476007443,
+    "terminal_skewness": 3.848515271942497,
+    "terminal_skewness_se": 0.12775813138815165,
+    "variance_rel_err": 0.016586628557049805,
+    "wall_time_s": 110.08
+  }
+}

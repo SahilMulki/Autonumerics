@@ -5,11 +5,12 @@ calls; every probe is deterministic or simulated locally.** No entry is authored
 no suite is added; this is a design measurement against an open concession in
 [`why-the-pipeline-wins.md`](../why-the-pipeline-wins.md) §9.
 
-> **Status.** Three probes, all at $0 and no model calls: the sharpness sweep at
-> V1 (§1–§8), the composition measurement at both intensities (§10) and the sweep
-> repeated at V5 (§11). §1's headline is V1-specific and §10 answers a different
-> question in the opposite direction; read §9 before §1 if you are here for the
-> conclusion.
+> **Status.** Four probes, all at $0 and no model calls: the sharpness sweep at
+> V1 (§1–§8), the composition measurement at both intensities (§10), the sweep
+> repeated at V5 (§11) and the cap check against `why-the-pipeline-wins.md` §7.11
+> (§12). §1's headline is V1-specific and §10 answers a different question in the
+> opposite direction; read §9 before §1 if you are here for the conclusion. §12
+> corrects two things said earlier in this file and one in §7.11.
 
 ## 0. The question, and why it was worth $0 to answer
 
@@ -83,6 +84,33 @@ reaches it. This is the more useful design finding, and it closes the family rat
 than warning about it: an entry on this axis needs a payoff sharp enough that a
 polynomial cannot follow the conditional **and** a truth engine far more accurate
 than the one the family can support. The two requirements pull against each other.
+
+> **AMENDED 2026-12-28 — this reading was right about the wall and wrong about where
+> it stands, and the entry it declared impossible has since been built
+> (`docs/win-candidates-12`, R1).** The `1e-7` floor above is *this probe's own
+> declaration*, never measured. `docs/win-candidates-12/probes/authorability.py`
+> measured it against an independent Gil-Pelaez inversion through the
+> variance-inflation identity and found **this probe's truths good to between
+> 8.0e-15 and 6.3e-14 at V5's intensity, and between 1.8e-15 and 1.8e-13 at V1's** —
+> ten million times better than declared, at both intensities and across the whole
+> sharpness dial. So the cells marked
+> void in the table above are real measurements, not quadrature artifacts, and the
+> family is **buildable**: at `sharp = 2` on V5's process the bypass lands at 4.3e-07
+> against a truth resolved to 3.0e-14, with seven decades to spare.
+>
+> What survives is the *shape* of the constraint, with its reason replaced. The smooth
+> end of the family really is ungradable — at `b = 0.5` the implementable rule reaches
+> 1e-14 — but the binding limit is **double precision**, not "a truth engine more
+> accurate than the family can support". That is a harder wall (no engine can pass it)
+> standing much further out (seven decades further). The two requirements therefore do
+> **not** pull against each other over most of the dial; they collide only in the last
+> two notches.
+>
+> **A probe cannot certify its own resolution.** This is the third standalone probe in
+> the programme to be overruled, after O1's (two sign-test verdicts reversed) and P1's
+> (every single-layer gain overstated ~2x). What makes this instance worse than those
+> is the direction: a conservative floor does not look like an error, it looks like
+> caution, and it closed a family for a week.
 
 **3. The one honest bypass win sits at an intermediate sharpness and needs an
 oracle.** `probit b=4`, `CV(g) = 2.24`, degree 8: **3.148x, 36/48, p = 0.0007**. The
@@ -318,9 +346,16 @@ $0; both are now sections of their own and both changed the answer.
 - ~~The same probe on V5 (`lam T = 1.5`) costs nothing and tests whether the intensity
   moves the crossover.~~ **Measured — §11. The crossover moves, and at V5 a global
   control variate with no enumeration beats V1's deepest rung.**
-- If an entry is wanted from this, the finding in §1.2 is the binding constraint, not
+- ~~If an entry is wanted from this, the finding in §1.2 is the binding constraint, not
   the bypass: **the payoff must be sharp and the truth must resolve far below the
-  sharpest estimator**, and this family's convolution quadrature stops at about 1e-8.
+  sharpest estimator**, and this family's convolution quadrature stops at about 1e-8.~~
+  **Built — `docs/win-candidates-12`, R1, 2026-12-28, and the quoted 1e-8 was wrong by
+  seven decades.** This probe's truths are good to 8.0e-15–6.3e-14 against an
+  independent inversion route, so the constraint binds at double precision rather than
+  at the quadrature. The entry sits at `sharp = 2`, and its harness-graded ladder puts
+  the implementable rule **82.123x** past V5's deepest authored rung and the same rule
+  composed with that rung **38948.424x** past it — both larger than this probe's 48-seed
+  figures.
 - Still unmeasured, and now the obvious next question: **is the composed estimator
   reachable by a model?** Every figure in §10 is my own construction against my own
   reference. The corpus has twice been wrong about a ceiling it authored (wc6's
@@ -330,6 +365,11 @@ $0; both are now sections of their own and both changed the answer.
 
 
 ## 10. Follow-up 1 — the control variate COMPOSES with the lever
+
+> §12 re-measures this section's ladder on a variance-consistent scale (RMS rather
+> than medians) in order to instantiate §7.11's cap. The composition verdicts below
+> are unaffected — they are sign tests — but any product-vs-composition ratio taken
+> off these medians is not: see §12.
 
 `probe_compose.py`, both intensities, 48 paired seeds, 400 000 paths, the same
 reduction. The construction is a **per-stratum** control variate: once the Poisson
@@ -419,6 +459,19 @@ resolved to about 1e-8. Once an estimator is far more accurate than the thing it
 measured against, its signed error measures the reference; the diagnostic inverts,
 and the cells it fires on are exactly the ones already marked void.
 
+> **AMENDED 2026-12-28 — the mechanism here is right and this paragraph's application
+> of it is backwards.** `docs/win-candidates-12/probes/authorability.py` measured V1's
+> own probit truths against an independent Gil-Pelaez inversion: **1.8e-15 at
+> `b = 0.5`**, rising to 1.8e-13 at `b = 8`, where this paragraph assumed ~1e-8. A
+> mean signed error of 1.7e-12 against a reference good to 1.8e-15 is **a thousand
+> times larger than the reference's own error**, so at `b = 0.5` it is the estimator's
+> bias after all and the diagnostic was reading exactly what it was built to read.
+>
+> The general point — that a signed-error diagnostic inverts once the estimator is
+> better than the reference — stands, and it is worth keeping. What was wrong is
+> *where* that happens. Here it would begin below about 1e-14, and no cell in either
+> sweep is there; the cells this paragraph excused are measurements.
+
 
 ## 11. Follow-up 2 — the crossover moves with the intensity, and moves against V5
 
@@ -475,6 +528,104 @@ worth 1.071x (against the entry's "5.6x → 1.1x"). The deepest rung reads 13.2x
 against the entry's 18.4x, a different seed set and a different reduction on the same
 construction.
 
+## 12. The cap check — §7.11's ceiling, instantiated on V1 and V5
+
+Run at **$0** by [`cap_check.py`](cap_check.py) after §10 measured the composition at
+hundreds of times conditional Monte Carlo, which sits far past the *"~87x for a flat
+ladder"* that `why-the-pipeline-wins.md` §7.11 publishes as a cap on composition depth.
+Either that cap's `CV_payoff` term was doing work unaccounted for, or the cap is
+narrower than its wording suggests. It is the second.
+
+**§7.11's arithmetic is self-consistent and reproduces from its own stated inputs.**
+From P1's `v = (2.0048, 1.9867, 1.9825, 2.0117)`, `w = 0.0199`, naive error
+`7.2383e-03`, gate 0.12 and a million paths: `CV_payoff` **0.8062** (published 0.798),
+the bound on `sqrt(prod(1+v_k))` **148.85** (published 150.3), the flat ceiling
+**85.99** (published ~87), P1's own ceiling **1055.2** (published ~1065), and the
+removal-gain prediction **63.646** against a measured 65.773 (published 64.23). All
+five inside 2%, which is the rounding of the inputs as published. Nothing here is a
+correction to P1's numbers.
+
+**The cap has an assumption-free form, and stating it that way is what resolves the
+question.** `prod(1+v_k)` and `CV_payoff` both cancel:
+
+    ceiling(w) = slack / sqrt(w),        slack = gate / err_naive
+
+where `w` is the share of the naive estimator's variance the deepest estimator still
+samples. On P1: slack **16.58x**, a flat ladder's `w = (1+v)/prod = 0.03717`, and
+`16.58/sqrt(0.03717) = 85.99x` — the published ~87x, with no factorisation anywhere.
+
+**Instantiated on V1 and V5 the ceiling is not 87x. It is 4.70x and 5.24x.** The
+number is set by how far inside its gate the entry's naive solver sits, and P1 sits
+**3.5x further inside** than V1 and **3.2x further** than V5:
+
+| | gate | `CV_total` | naive rel. err at `N` | **slack** |
+|---|---|---|---|---|
+| P1 | 0.12 | — | 7.2383e-03 | **16.58x** |
+| V1 | 0.08 | 10.759 | 1.701e-02 | **4.70x** |
+| V5 | 0.025 | 3.018 | 4.771e-03 | **5.24x** |
+
+So the 87x is specific to P1's gate, path count and payoff CV. Quoting it as a
+corpus-wide constant — which §7.11's wording invites and which I did when proposing
+the next entry — is wrong by 18.5x on V1 and 16.6x on V5.
+
+**And the line §7.11 draws is in the wrong place.** It says the cap *"bounds
+removals"* and that *"a control variate whose moments are known exactly has no share
+to leave."* On V1 and V5 the **removal half alone** is already past the ceiling:
+
+| | removal alone (`r4` vs `r1`) | ceiling | past it by |
+|---|---|---|---|
+| V1 | **33.63x** | 4.70x | **7.2x** |
+| V5 | **20.87x** | 5.24x | **4.0x** |
+
+The enumeration is not a partial removal that leaves a layer sampled; it is an **exact
+integration** of a discrete latent, and it leaves no share at all. The real boundary
+is between a residual that is still **sampled** and one that has been **integrated or
+projected exactly** — not between removals and control variates. P1's formula held at
+2.3% precisely because P1's four removals each left the remaining layers sampled, with
+`w = 0.0199` the still-sampled uniform; `r11-four-cv` escaped it for the same reason
+V1's enumeration does.
+
+**What actually binds on V1 and V5 is the truth's own resolution, four orders of
+magnitude further out.**
+
+| | deepest measured (`r4+cv5` vs `r1`) | truth-floor ceiling | headroom left |
+|---|---|---|---|
+| V1 | 2813x | **170,112x** | 46.0x |
+| V5 | 2699x | **47,711x** | 16.2x |
+
+**The multiplicativity reading taken off §10 was on the wrong scale, and it moves.**
+§10 does not publish a product-vs-composition ratio; one was computed from its medians
+(`0.975` at V1, `1.511` at V5) and reported in conversation, and it is wrong. §10's
+geometric means are reduced over medians, and a median is ~0.67 of a standard error
+for a normal but 0.38–0.46 of one on V5's heavier tail, which is exactly where the
+apparent super-multiplicativity came from. A variance *share* needs an estimate of the
+standard error, so this check uses the RMS relative error over the 48 seeds instead. On that scale V1 is `33.63 x 14.61 = 491.30` against a composed
+**495.08**, ratio **1.008**, and V5 `20.87 x 19.89 = 415.10` against **443.93**, ratio
+**1.069** — so **V5's apparent 1.511x super-multiplicativity was a
+median-scale artifact** and both entries are multiplicative to within 7%. But the verdict moves
+again with which standalone CV is used: against the *deterministic* asymptotic factor
+(V1 10.89x rather than the in-sample 14.61x) the ratios are **1.352** and **1.112**.
+The defensible statement is the weak one: **roughly multiplicative, and in no reading
+sub-multiplicative** — which agrees in direction with P1's 32x-conservative reading
+and with nothing stronger.
+
+**Validation.** The ladder is carried on one scale: `r0` and `r1` from exact
+quadrature (a closed-form conditional *second* moment, `E[(X-K)_+^2 | S]`, integrated
+against the probe's own law of `S`), `r3` from the compose probe's deterministic
+per-path variance, and every other rung by its RMS ratio to `r3`. The three rungs with
+both an exact and a measured value agree: **RMS / exact SE = 0.959, 1.155, 0.980** at
+V1 and **0.969, 1.010, 1.090** at V5. The truth reproduces both frozen literals
+(4.04e-13, 3.37e-13) and `Var(g)` reproduces the compose probe's `global_var` to
+5.2e-07 and 5.7e-07. `CV(g)` comes back as **8.193** and **2.771** against §11's
+published 8.19 and 2.77.
+
+**Two things this check does not settle.** The measured standalone cubic beats its own
+deterministic asymptote by **1.342x** at V1 and 1.039x at V5 — in-sample coefficient
+fitting, the same effect §5 measures as a bias, and it is why the multiplicativity
+ratio is not pinned. And none of this is harness-graded: per §8.4 these are design
+numbers computed outside `runner.run_solver`, so no published headline is restated
+from them.
+
 ## Files
 
 | file | what it is |
@@ -488,3 +639,5 @@ construction.
 | [`probe_compose_lam150.json`](probe_compose_lam150.json) | the same at V5's `lam T = 1.50` |
 | [`probe_v5.py`](probe_v5.py) | follow-up 2: `probe_smooth.main` at `lam T = 1.50`, same code path |
 | [`probe_v5.json`](probe_v5.json) | its output, §11 |
+| [`cap_check.py`](cap_check.py) | §12: reproduces §7.11's cap from P1's inputs, then instantiates it on V1 and V5 from exact variances |
+| [`cap_check.json`](cap_check.json) | its output — the variance ladder, the shares, the ceilings, the cross-checks |

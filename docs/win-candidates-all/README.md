@@ -1,6 +1,6 @@
-# The authoring programme, all 26 entries, seed-resolved (2026-12-27)
+# The authoring programme, all 27 entries, seed-resolved (2026-12-28)
 
-Every entry authored across the ten `win-candidates` batches, in one table. Built by
+Every entry authored across the eleven `win-candidates` batches, in one table. Built by
 `paired_all.py` from the recorded seed studies only — it computes nothing new and
 reproduces each batch's own published headline exactly (D04 = 2.409x 13/16, D01 =
 1.358x, D02 = 0.809x, C2 rep1 = 96.4x / 48.2x, C2 rep2 = 126.4x / 63.2x).
@@ -57,6 +57,67 @@ entries, and the strong error over `pathwise_tol` on the four pathwise entries.
 | **N1** | `sde_jump_damped_call` | 0.0001 | 0.0457 | 0.0151 | — | — | **870.861x 16/16 ✔** | **280.848x 16/16 ✔** |
 | **O1** | `sde_lattice_vol_call` | 0.0001 | 0.0120 | 0.0120 | — | — | **142.314x 16/16 ✔** | **142.241x 16/16 ✔** |
 | **P1** | `sde_shock_cascade_call` | 0.0025 | 0.0477 | 0.0191 | — | — | **19.555x 16/16 ✔** | **7.510x 15/16 ✔** |
+| **Q1** | `sde_regime_corridor_call` | 0.0000 | 0.0217 | 0.0207 | — | — | **694.630x 16/16 ✔** | **469.824x 16/16 ✔** |
+| **R1** | `sde_jump_series_probit` | 0.0000 | 0.1043 | 0.0287 | — | — | **227400.205x 16/16 ✔** | **59652.857x 16/16 ✔** |
+
+**R1 is the largest margin in this table by two orders of magnitude, and it is the one entry
+whose author registered a NON-win before spending anything.** Both columns are run. The
+prediction was wrong, and the way it was wrong is the finding: the pipeline rebuilt the
+entry's own deepest construction unaided — the variance-inflation identity, the exact-weight
+Poisson enumeration, a per-count polynomial control variate off exact rational moments, and
+a per-count out-of-sample degree sweep — and still landed a **resolved 7.823x short of it**
+(15/16, p = 0.00052), while beating the implementable bypass `cv-auto` by 60.627x. Ranker
+regret was **zero**. Its process is V5's verbatim with the payoff smoothed to a probit, and its
+harness-graded ladder puts an implementable control-variate rule **82.123x** past V5's
+deepest authored rung (15/16, p = 0.00052) and the same rule *composed* with that rung
+**38948.424x** past it (16/16, p = 0.00003) — while the fixed cubic a model has actually been
+observed to write is a resolved **loss** at 0.358x. So R1 measures *reach*, not optimality,
+and `docs/win-candidates-12/BUILD.md` registers eight predictions before either column runs.
+Whatever it returns, the figure above already says something about this table: **V5's
+published 32.682x was never a claim about what was reachable**, and the gap between the two
+had never been measured until now.
+
+**R1's baseline cells are three naked draws, not six**, run that way at the user's
+instruction, and two of the three are the same estimator twice — bitwise identical at all 16
+seeds — so `naked-med3` (0.1043) *is* that duplicated draw at every seed and `naked-best3`
+(0.0287) is the only cell that sees the third. All three draws derived the
+variance-inflation identity and **none wrote a control variate**, so the column sits
+statistically at the one lever the manual names and leaves **983.93x** to the implementable
+bypass (16/16) and 466,650x to the composed one. A pipeline win here will be measured against
+that, which is the weaker of the corpus's two baseline conventions: M1's 10.102x, O1's
+142.314x and P1's 19.555x all survived the naked arm and then died, or inverted, against
+`manual-best3`.
+
+**R1's 59652.857x is the largest best-of-3 margin in the table and Q1's 469.824x is the
+second**, ahead of N1's 280.848x — and both come from **three** baseline units, not six. That column was run on the naked arm only, at
+the user's instruction, so no `c0-manual` rows exist for this entry and `naked-best3` is the
+strongest baseline it has. That is the **weaker** of the two conventions this table carries:
+M1's 10.102x and O1's 142.314x both survived the naked arm and died against `manual-best3`
+(0.545x and 0.750x), and P1's win inverted outright to 0.024x. Nothing says which of those Q1
+would have done, and the row should be read with that missing column named.
+
+What the one-shot column did: **0 of 3 draws built the law of the occupation time** and 0 of 3
+wrote a control variate of any kind. All three condition on `tau` after simulating the chain's
+sojourns exactly; two then integrate the residual shock out by Gauss–Legendre, a step the
+paired ladder measures at 0.741x (6/16, p = 0.455) — nothing. Against the entry's designed
+rung the column leaves **25.488x** on `naked-med3` (15/16, p = 0.00052) and **17.239x** on
+`naked-best3` (14/16, p = 0.00418), where M1 and N1 left 3.49x and 10.62x at the same point.
+
+What the pipeline did: shipped the **pool best** (zero ranker regret, the fourth time in this
+table) — a randomised quadrature over the occupation-time law with an **antithetic** corridor
+draw, which beat the author's deepest published rung `r2-exact-tau` by 27.254x (15/16,
+p = 0.00052). The other two plans bracket the baseline: one ties it (1.174x / 0.794x, both
+unresolved) and one loses to it (0.269x, 3/16, p = 0.021). Three rungs written after that
+column decompose the 27x: the antithetic draw alone is 14.367x, swapping which latent is
+sampled is a resolved **loss** at 0.803x, and the two together 35.111x — so the authored
+ladder was short by a textbook variance reduction, in the direction that flatters the pipeline.
+
+Q1's own reference ladder is harness-graded and published in
+[`../win-candidates-11/README.md`](../win-candidates-11/README.md): the moment-only bypass
+is unresolved at 1.130x (p = 0.455) and 1.765x (p = 0.077) while integrating the occupation
+time against its own law is a resolved **18.878x** over the same conditional Monte Carlo and
+**73.050x** over direct averaging. Those are reference-against-reference figures, not a
+head-to-head, and they belong to the entry rather than to this census.
 
 Sonnet ratios, same reduction, for the entries that have them:
 
@@ -76,24 +137,32 @@ Sonnet ratios, same reduction, for the entries that have them:
 
 ## What the table says
 
-**Nine resolved wins against Opus: C2, D04, V1, V5, L1, M1, N1, O1 and P1.** Of the
-**19 comparison rows** (C2 counted twice; **18 distinct entries**), nine entries clear
-the sign test in the pipeline's favour. N1 does it at **870.861x** on 16/16 seeds — the
-largest in the programme, just past L1's 841.892x; O1 at 142.314x on 16/16; C2 at 96–126x
+**Eleven resolved wins against Opus: C2, D04, V1, V5, L1, M1, N1, O1, P1, Q1 and R1.** Of
+the **21 comparison rows** (C2 counted twice; **20 distinct entries**), eleven entries clear
+the sign test in the pipeline's favour. R1 does it at **227400.205x** on 16/16 seeds — two
+orders of magnitude past anything before it, and from the one entry whose author registered a
+non-win; N1 at 870.861x on 16/16; L1 at 841.892x; Q1 at 694.630x on 16/16; O1 at 142.314x on
+16/16; C2 at 96–126x
 on 16/16; V1 at 65.5x and V5 at 32.7x, both 16/16, p=0.00003; P1 at 19.555x on 16/16;
 M1 at 10.102x on 16/16; D04 at 2.409x on 13/16.
 
-> **Count corrected 2026-12-27.** This paragraph said "23 entries … 23 rows … 22 distinct
-> entries". `paired_all.py` produces **19 comparison rows over 18 distinct entries** in the
-> main table — its other 12 comparison rows are the Sonnet table below, and 8 of the 27 main
-> rows (W02–W05, W09, W16, D03, U2) carry no Opus comparison. No margin or win count was
-> affected; the denominator was simply too large.
+> **Count corrected 2026-12-27, updated 2026-12-28.** This paragraph said "23 entries … 23
+> rows … 22 distinct entries". `paired_all.py` produces **20 comparison rows over 19 distinct
+> entries** in the main table — its other 12 comparison rows are the Sonnet table below, and 8
+> of the 27 main rows (W02–W05, W09, W16, D03, U2) carry no Opus comparison. No margin or win
+> count was affected; the denominator was simply too large. The counts here moved from 19/18
+> to 20/19 when Q1's pipeline column ran on 2026-12-28, and to **21/20** when R1's ran the
+> same day.
 
-**Eight of the nine also beat Opus's best of three** — N1 (**280.848x**, 16/16, the
-largest on this axis too), L1 (205.993x, 16/16), O1 (142.241x, 16/16), C2 (48–63x),
-V1 (21.053x, 15/16, p=0.00052), M1 (10.101x, 16/16), V5 (8.260x, 16/16) and P1 (7.510x,
-15/16, p=0.00052). D04 does not (1.255x, 8/16, p=1.00). Until batch 5, C2 was the only
-entry in 21 to clear that bar.
+**Ten of the eleven also beat Opus's best of three** — R1 (**59652.857x**, 16/16, the largest
+on this axis), Q1 (469.824x, 16/16), N1 (280.848x, 16/16), L1 (205.993x, 16/16), O1
+(142.241x, 16/16), C2 (48–63x), V1 (21.053x, 15/16, p=0.00052), M1 (10.101x, 16/16), V5
+(8.260x, 16/16) and P1 (7.510x, 15/16, p=0.00052). D04 does not (1.255x, 8/16, p=1.00).
+Until batch 5, C2 was the only entry in 21 to clear that bar.
+
+**R1 and Q1 lead that axis on three baseline units rather than six**, because both one-shot
+columns were run on the naked arm only; see the note under the table. The three entries whose naked-arm wins
+died against the manual arm are the reason that matters.
 
 **M1's win carries a qualification the table cannot show, and it is the important one.**
 Every cell here reduces over the *naked* arm, for comparability across the 18 compared entries.

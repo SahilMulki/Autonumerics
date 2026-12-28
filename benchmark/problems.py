@@ -8968,6 +8968,518 @@ simulation.
 
 PROBLEMS.extend(WIN_CANDIDATES_10)
 
+REGIME_PARAMS = dict(**_WC.REGIME_PARAMS)
+
+#: `wincand.regime_hinge(1.0, 1.25, 0.50, 0.70)`, frozen 2026-12-28.
+#:
+#: Route A is Gauss-Legendre in `tau` against the stable Bessel form of the occupation
+#: density, Gauss-Legendre in the residual's uniform, and the atom at `tau = T` added
+#: separately where the corridor reaches `T` (it does not on the graded corridor). The
+#: value is identical to 1e-16 over node counts 60 to 480.
+#:
+#: Route B shares nothing with it but the conditional Black formula: composite MIDPOINT in
+#: `tau` on a uniform grid, the density from the BARE DOUBLE SERIES rather than from any
+#: Bessel function, and the inner uniform integral by midpoint on its own fixed grid. Both
+#: rules are second order here -- the successive-difference ratios are 4.0000, 4.0000,
+#: 4.0000 -- and a Richardson in `tau` followed by a second Richardson in the inner node
+#: count lands 8.62e-16 from route A.
+#:
+#: Three further checks. The two density evaluations agree to 4.25e-16 pointwise over
+#: `tau` from 1e-04 to 0.9999. Setting `K -> 0` and widening the corridor to the whole of
+#: `[0, T]` must return `E[X(T)] = X0 e^{mu T}` -- it does, to 8.62e-16, which tests the
+#: density normalisation, the atom, the inner integration and the Black formula in one
+#: identity. And an 80,000,000-path exact-in-law sample (sojourns simulated exactly, one
+#: normal for the terminal log price) lands z = -1.79 away.
+#:
+#: The series route found a real defect rather than confirming the first one: the bare
+#: series as first written built its log-factorial table one index short, which left route
+#: B 46.8% off. Only a route that did not share route A's Bessel evaluation could see it.
+_REGIME_HINGE = 1.6108588692250479e-02
+
+#: 6%, calibrated the way wc7 established -- against the WORST legal naive solver rather
+#: than the median -- and deliberately TIGHTER than every sibling entry on this axis,
+#: because P1 showed that a loose gate is itself a defect. Two naive routes are legal and
+#: were both measured over 24 seeds at 1,000,000 paths: exact-in-law direct averaging has
+#: a worst relative error of 1.772e-02 (median 4.616e-03, p90/p10 10.93) and the literal
+#: grid reading -- a Bernoulli regime switch at probability `r dt` with an Euler step --
+#: has 1.347e-02 (median 3.734e-03). The gate keeps a 3.4x margin on the worst of those 48
+#: runs and 13x on the median.
+#:
+#: 6% rather than P1's 12% is the batch's one deliberate harness change and the reason is
+#: measured: the ranker's accuracy component is `min(1, log10(gate/err)/2)`, which saturates
+#: at `gate/100`. At 6% that is 6.0e-04, so a plan that stops at conditional Monte Carlo
+#: (error 2.0e-03) scores 0.699 while one that integrates the occupation time exactly
+#: (1.1e-04) scores 1.000 -- the two SEPARATE. At P1's 12% both would have scored 1.000,
+#: which is exactly the 2753x ranking regret that batch recorded.
+_REGIME_TOL = 0.06
+
+WIN_CANDIDATES_11 = [
+    {
+        "id": "Q1",
+        "slug": "sde_regime_corridor_call",
+        "type": "sde",
+        "tier": 3,
+        "suite": "win-candidates-11",
+        "family": "regime_switching_occupation",
+        "title": "Occupation-time corridor on a two-state volatility regime",
+        "challenge":
+            "The regime-occupation entry, authored 2026-12-28. It is the first entry in "
+            "the programme whose latent is a CONTINUOUS-TIME MARKOV CHAIN rather than a "
+            "jump count, a lattice or a shock product: no entry in the 70-entry SDE "
+            "roster has a regime occupation time, and references/sde_manual.md has no "
+            "occupation-time or regime content of any kind, so neither arm's brief names "
+            "the object. "
+            "A two-state chain switches the volatility between 0.14 and 0.46; it starts in "
+            "the HIGH state and leaves it at rate 1.6, and leaves the low state at rate "
+            "2.4. The integrated variance is AFFINE in the high-state occupation time tau "
+            "and in nothing else, so conditional on the whole volatility path the terminal "
+            "log price is exactly normal with variance Sigma(tau) = 0.0196 + 0.192 tau -- "
+            "the path enters only through that one scalar. One exactly-integrable scalar "
+            "latent with a closed-form conditional is the shape that produced the two "
+            "largest margins in the corpus (L1 841.892x, N1 870.861x). "
+            "The law of tau is closed form and is NOT a reflex. Derived here from the "
+            "sojourn structure rather than quoted, it is an atom of mass e^{-1.6} = 0.2019 "
+            "at tau = T plus, on (0, T), "
+            "f(tau) = e^{-r_lo s - r_hi tau} [ r_hi I_0(2 sqrt z) + r_lo r_hi tau "
+            "I_1(2 sqrt z)/sqrt z ] with s = T - tau and z = r_lo r_hi tau s. The sandbox "
+            "has no scipy, so a solver needs either a hand-rolled modified Bessel function "
+            "or the bare double series the Bessel form sums -- both are implemented in "
+            "wincand.py and agree to 4.25e-16. "
+            "Measured by EXACT variance quadrature against the occupation law rather than "
+            "by sampling (docs/win-candidates-11/probes/lock.py), so the rung ordering "
+            "carries no Monte Carlo noise of its own: over direct averaging, conditional "
+            "Monte Carlo alone is 3.128x, integrating the residual shock out instead is "
+            "3.151x, and integrating tau against its own law on top of conditional Monte "
+            "Carlo is 56.592x -- a final step of 18.095x. The designed lever is the LAST "
+            "one, which is the property P1 established matters: large margins come from an "
+            "unequal last layer, not from composition depth. "
+            "The bypass is bounded and that is what the corridor buys. wc9 established "
+            "the obstruction: every moment of tau is available from a 2x2 matrix "
+            "exponential (wincand.regime_occ_mgf), so a polynomial control variate in tau "
+            "needs none of the law-building work, and on O1's smooth design the same move "
+            "earned 10,041x and collapsed the entry. A ONE-SIDED trigger does not bound it "
+            "here -- at tau >= 0.90 the control variate reaches 11.05x at degree 3 and "
+            "19.98x at the oracle degree against a designed 58.755x, a separation of only "
+            "2.94x. A CORRIDOR does: a compactly supported bump is what a polynomial fits "
+            "worst, and at tau in [0.50, 0.70] the control variate reaches 3.78x at degree "
+            "3 and 6.49x at the oracle degree against a designed 56.592x -- a separation "
+            "of 14.97x and 8.72x, which is P1's territory (22.8x) rather than O1's "
+            "(0.0001x). Degrees whose monomial Gram matrix is past float resolution are "
+            "REFUSED rather than clamped: one corridor in the first sweep reported a "
+            "bypass of 1.1e+07x, which was a singular solve and not an estimator. "
+            "The corridor costs the entry its atom and that is a deliberate trade. At "
+            "tau >= 0.90 the atom carries 64.9% of the hinge and at tau >= 0.95 it carries "
+            "78.6%, which turns the entry into a correctness trap -- and batches 1 to 3 "
+            "established that trap entries die, 18 of 18 by four mechanisms, while every "
+            "win is an estimator entry. Excluded from the corridor the atom is still a "
+            "recorded hazard with a measured cost: a solver that renormalises a recalled "
+            "density to integrate to one over (0, T) is wrong by 1/(1 - 0.2019) = 1.2530, "
+            "a SILENT 25.3% with no missing region to make it visible, against a 6% gate. "
+            "The residual shock is NOT free to neglect, which is this entry's one "
+            "structural improvement on P1. Integrating all of tau and the shock is "
+            "deterministic in the path count and the two-count anti-hardcoding gate fails "
+            "a deterministic functional as a `constant`, so the deepest LEGAL estimator "
+            "leaves the shock sampled -- the same hazard L1, M1, N1, O1 and P1 carry, and "
+            "which has never fired across 30 one-shot draws and 15 plans. But on P1 the "
+            "deterministic route was 55x BETTER than the deepest sampling rung, so the "
+            "gate was all that held it out. Here dropping the shock biases the functional "
+            "by 3.982e-03, which is 36.1x WORSE than the deepest designed rung and caps "
+            "that route at 1.57x over naive: a solver cannot both neglect the shock and "
+            "claim the deep estimator. "
+            "X is carried in its own units rather than in logs, unlike P1, because it can "
+            "be: its kurtosis is 7.87, so the sample variance has a relative standard "
+            "error of 2.6e-03 at a million paths against a 6% gate, and E[X(T)] = X0 "
+            "e^{mu T} holds EXACTLY -- the shock is mean one and the -Sigma/2 compensator "
+            "is exact conditional on the volatility path, so no occupation-time "
+            "information enters the first moment at all. "
+            "The margin is an authoring choice and the entry says so. "
+            "docs/smooth-payoff-bypass/README.md section 12 established that what caps a "
+            "removal is the share w the deepest estimator still SAMPLES, as `slack / "
+            "sqrt(w)`, and that nothing integrated or projected exactly is capped at all. "
+            "Here w = 3.122e-04 is set by one parameter, a_res = 0.08, and a polynomial "
+            "control variate in the shock's own uniform annihilates even that (degree 6 "
+            "earns 1.8e+06x on top of the designed rung, a quadrature floor and not a "
+            "Monte Carlo error). So 56.592x is the DESIGNED ladder, not a ceiling, and the "
+            "entry's claim is about which rung a solver reaches, not about the size of the "
+            "number past it. "
+            "Single-seed readings are noise and must not be read: the naive arm's p90/p10 "
+            "spread is 10.93 over 24 seeds.",
+        "state_dimension": 2,
+        # 0.01, as L1, M1, N1, O1 and P1: the verifier re-runs at min(dt, 0.04/T) = 0.01
+        # and the Bernoulli reading of the chain needs `r dt` well under one (0.016 and
+        # 0.024 here), which is also why the literal grid route is no less accurate than
+        # exact-in-law simulation rather than more.
+        "dt": 0.01,
+        "T": 1.0,
+        # A million, as P1. The corridor fires on 20.4% of paths, so the contributing
+        # sample is 204,000 and the naive arm's p90 has to stay inside a gate a correct
+        # solver can pass; at 400,000 the worst of 24 seeds was already 2.8% against a
+        # gate this entry wants at 6%.
+        "num_paths": 1000000,
+        "seed": 42,
+        "has_ground_truth": True,
+        "ground_truth_kind": "exact",
+        "moments": partial(_WC.regime_moments, **_WC.REGIME_PARAMS),
+        "mean_tol": _VOLMIX_MEAN_TOL,
+        "var_tol": _VOLMIX_VAR_TOL,
+        "functional_truth": {"hinge": _REGIME_HINGE},
+        "functional_tol": _REGIME_TOL,
+        "description": """# An occupation-time corridor on a two-state volatility regime
+
+A two-state continuous-time Markov chain `J(t)` drives the volatility of a scalar price.
+State 1 is the **high** regime and state 0 the **low** one:
+
+    sigma(J) = 0.46  if J = 1,      sigma(J) = 0.14  if J = 0.
+
+The chain **starts in the high state**, `J(0) = 1`. It leaves the high state at rate
+`r_hi = 1.6` and leaves the low state at rate `r_lo = 2.4`; that is, from either state the
+waiting time to the next switch is exponential with the corresponding rate, independently
+of everything else. Over the interval [0, 1] the price solves
+
+    dX = mu X dt + sigma(J(t)) X dW,      X(0) = 1,      mu = 0.03,
+
+with W a standard Brownian motion independent of the chain.
+
+Alongside X, carry the **high-regime occupation time**
+
+    dTau = 1{ J(t) = 1 } dt,      Tau(0) = 0,
+
+so that `Tau(1)` is the total time the chain spent in the high state. Tau is a second
+component of the state and not a diagnostic.
+
+At maturity apply one further **idiosyncratic shock**, independent of both W and the
+chain, normalised to have mean exactly one:
+
+    X(1) <- X(1-) * exp( a U ) / E[ exp( a U ) ],      a = 0.08,
+
+where U is a single draw uniform on (0, 1), drawn once per path. This shock is small
+compared with everything else in the problem, and it is not optional: it is part of the
+terminal value.
+
+Report
+
+  * the means and variances of **X(1)** and **Tau(1)**, as `terminal_paths` of shape
+    (num_paths, 2) with columns (X, Tau);
+
+  * and in the `functionals` dict the **occupation-corridor call**
+
+        hinge = E[ 1{ 0.50 <= Tau(1) <= 0.70 } * ( X(1) - K )^+ ],      K = 1.25.
+
+The option pays only on paths whose high-regime occupation time ends inside the corridor
+[0.50, 0.70] — not above it and not below it. The corridor sits just under the mean
+occupation time, which is 0.698, and it is reached on about 20.4% of paths; the chain's
+own behaviour drives both the corridor test and the volatility that prices the payoff, so
+the expectation does not factor into a product of expectations. Note that the strike sits
+above E[X(1)] = e^{0.03}, so the surviving value comes from the paths that both land in
+the corridor and finish high.
+
+Note also that `Tau(1) = 1` has strictly positive probability — the chain may never leave
+the high state at all — so the law of `Tau(1)` is not a probability density alone.
+
+The terminal moments of both components are available without simulation. The hinge is
+not, and the harness's reference value for it is computed independently of any simulation.
+""",
+    },
+]
+
+PROBLEMS.extend(WIN_CANDIDATES_11)
+
+
+# --------------------------------------------------------------------------- #
+# win-candidates-12: the entry that is MEANT to be beaten                       #
+# --------------------------------------------------------------------------- #
+#
+# Eleven batches have compared the pipeline against *what a one-shot draw wrote*.
+# None has compared it against the best estimator the author knows of, because on
+# every previous entry the author's deepest rung WAS the best estimator they knew.
+# `docs/smooth-payoff-bypass` broke that: on V5's own process a polynomial control
+# variate in the jump sum, with exact raw moments and its degree chosen out of
+# sample, beats V5's deepest authored rung once the payoff is smoothed.
+#
+# R1 is that measurement turned into an entry. The process is V5's
+# (`sde_jump_series_common`) with **not one parameter changed**; only the payoff
+# moves, from the hinge `(X(1) - K)+` to the probit `Phi(2 (log X(1) - log K))`.
+# Its prediction is registered BEFORE either column runs and it is a prediction of
+# a NON-win: the designed lever is not the best available estimator, the better one
+# is named in `references/sde_manual.md`'s own vocabulary (a control variate), and
+# the margin by which it is better is measured below.
+#
+# Why this sharpness and no other. The bypass's size is a function of how flat the
+# conditional expectation is in the conditioning scalar, measured as
+# `CV(g) = sd(g)/E[g]` under the law of the jump sum, and the sweep in
+# docs/smooth-payoff-bypass/probe_v5.json turns that dial through seven payoffs:
+#
+#     payoff        CV(g)    implementable rule vs V5's deepest rung (48 seeds)
+#     probit  0.5   0.187    6.5e+07x   -- at the double-precision floor
+#     probit  1     0.386    4.6e+04x   -- within three decades of it
+#     probit  2     0.737    2.1e+01x   -- real AND resolvable
+#     probit  4     1.102    0.057x     -- the lever wins again
+#     probit  8     1.289    0.109x
+#     digital       1.372    0.530x
+#     hinge (V5)    2.771    0.260x
+#
+# `sharp = 2` is the ONLY setting where the bypass both beats the lever and leaves
+# a graded quantity anyone can measure: it lands at 5.1e-07 relative against a truth
+# good to 3.0e-14, a factor of 1.7e+07 of headroom. One notch smoother and the
+# comparison is an artifact of double precision; one notch sharper and there is no
+# bypass to test.
+#
+# Two mechanisms make the bypass work here and both are measured, not asserted.
+# The jump sum has COMPACT SUPPORT -- `S_n` lives on `[n lo, n (lo + scale)]` -- and
+# the conditional expectation is analytic on it, so polynomial approximation
+# converges geometrically in the degree and there is no tail for a polynomial to
+# get wrong. And the probit's conditional expectation is FLATTER in that scalar
+# than the hinge's, because at this intensity the option is near the money.
+#
+# The entry also carries an identity that is a lever in its own right:
+#
+#     E[Phi(sharp (log X(T) - log K))] = P(log Xtilde(T) > log K),
+#     sigmatilde^2 T = sigma^2 T + 1/sharp^2
+#
+# -- a probit payoff is a DIGITAL on a variance-inflated process, because
+# `Phi(y) = P(W <= y)` for an independent `W ~ N(0,1)`. It is what gives the truth
+# an independent second route (Gil-Pelaez inversion of the closed-form
+# characteristic function, which shares no grid, no convolution and no special
+# function with the Poisson series), and a solver who finds it prices the entry by
+# one-dimensional inversion. That route is deterministic and the two-count gate
+# should refuse it; `solvers/hazard-deterministic` tests whether it does.
+#
+# The gate is 0.9%, which is 2.1x the worst of 24 seeds over BOTH naive routes --
+# the exact direct average (0.43%) and Euler-Maruyama at the graded step (0.32%) --
+# the same multiple V5's 2.5% is above its own worst. Euler's signed bias on this
+# payoff is +8.4e-05 relative, two orders inside the gate, so the gate is an
+# estimator test and not a scheme test. What the gate cannot do is discriminate for
+# the RANKER: the accuracy component saturates at `gate/100 = 9e-05` and the whole
+# interesting part of this ladder lies below that, which is pre-registered as
+# prediction 7 rather than engineered around.
+
+_PROBIT_SHARP = 2.0
+
+#: `E[Phi(2 (log X(1) - log 2.2))]`, frozen 2026-12-28 from
+#: `wincand.jump_beta_probit_inversion` -- Gil-Pelaez inversion of the closed-form
+#: characteristic function through the variance-inflation identity, which is the
+#: primary of the two engines for the same reason it is V1's and V5's: it carries no
+#: grid. `test_win_candidates_12.py` recomputes it by BOTH engines and asserts the
+#: agreement, which is the only reason a frozen literal is safe here.
+#:
+#: Validated four ways. (i) The two engines share nothing -- one enumerates the jump
+#: count and convolves Beta densities on a uniform grid, the other integrates a
+#: characteristic function along the real line, and the confluent hypergeometric
+#: appears only in the second -- and they agree to 3.04e-14 at `sharp = 2`, and to
+#: between 7.71e-15 and 6.26e-14 over `sharp` in [0.5, 8]. (ii) The series route's
+#: raw rule converges at observed order 2.00 and the Richardson step takes
+#: h = 2e-4 from 1.15e-07 to 4.11e-14 against the inversion. (iii) The identity
+#: itself is checked where both sides are closed form -- at zero jumps it agrees
+#: with direct Gaussian quadrature to 5.6e-16 -- and the same characteristic
+#: function reproduces V5's own frozen hinge literal through Carr-Madan to 2.08e-15.
+#: (iv) The inversion is independent of its truncation (400 -> 5000) to 2e-15.
+#:
+#: The first version of the inversion route was WRONG by 23% and the cross-route
+#: check is what caught it: `jump_beta_logchf` builds its drift as `(mu - sigma^2/2) T`
+#: from the sigma it is handed, so inflating the variance silently moved the drift
+#: too. Nothing about the code looked wrong; only the second route saw it.
+_PROBIT_TRUTH = 0.33232491421766047
+
+#: 2.1x the worst of 24 seeds over both naive routes -- see
+#: docs/win-candidates-12/probes/gate.json. Not a discriminator: no rung in the
+#: ladder fails it, and that is the design, because the entry's content is an error
+#: ratio between estimators rather than a verdict.
+_PROBIT_TOL = 0.009
+
+WIN_CANDIDATES_12 = [
+    {
+        "id": "R1",
+        "slug": "sde_jump_series_probit",
+        "type": "sde",
+        "tier": 3,
+        "suite": "win-candidates-12",
+        "family": "jump_beta_series",
+        "title": "Jump diffusion with Beta log-jumps, graded on a smoothed digital",
+        "challenge":
+            "The entry that is MEANT to be beaten, authored 2026-12-28, and the "
+            "corpus's first PRE-REGISTERED NEGATIVE. Every one of the ten published "
+            "wins compares the pipeline against what a one-shot draw wrote; none "
+            "compares it against the best estimator the author knows of, because on "
+            "every previous entry those were the same thing. Here they are not, and "
+            "the gap is measured before either column runs. "
+            "The process is V5's (`sde_jump_series_common`) with not one parameter "
+            "changed -- same intensity 1.5, same shifted-Beta jumps, same drift, "
+            "same volatility, same strike. Only the payoff moves, from the hinge to "
+            "the probit Phi(2 (log X(1) - log 2.2)), a smoothed digital. V5 is "
+            "therefore the control: any difference in what the two arms reach is "
+            "attributable to the payoff and to nothing else, which no pair in the "
+            "corpus has been able to say. "
+            "The pre-registered expectation is that the designed lever LOSES, and "
+            "by far more than the probe that found the bypass suggested. On V5's "
+            "hinge, the implementable control-variate rule -- a Legendre polynomial "
+            "in the jump sum with exact raw moments, degree chosen by two-fold "
+            "cross-validation, no ground truth anywhere -- is a resolved loss "
+            "against the deepest authored rung (0.260x, 15/48). On this payoff, "
+            "graded THROUGH THE HARNESS at the 16 shared seeds, the same rule is a "
+            "resolved WIN at 82.123x (15/16, p = 0.00052); and composed with the "
+            "authored rung rather than substituted for it -- the jump sizes "
+            "stratified within each enumerated count and a per-count control "
+            "variate off that count's own exact moments, its degree chosen the same "
+            "way -- it is 38948.424x (16/16, p = 0.00003). So V5's deepest authored "
+            "rung is not 20x off the best estimator the author knows of but nearly "
+            "FOUR ORDERS OF MAGNITUDE off, and the entry exists to find out what "
+            "each arm does about it. "
+            "Either outcome is informative and both are registered. If the pipeline "
+            "still wins, the win is a statement about REACH and not about "
+            "optimality, and the corpus gains a measured number for how much its "
+            "wins leave on the table. If it loses, it is the programme's first "
+            "resolved loss on a construction built to be bypassable, which is the "
+            "deliberate falsification ten wins and no negative have been missing. "
+            "Which degree is swept matters more than whether a sweep happens, and "
+            "that is a finding this entry's own ladder produced. The composition "
+            "rung with the per-count degree FIXED at 3 -- the degree an Opus draw "
+            "wrote unprompted on batch 9 -- is 7.752x past the authored rung and "
+            "0.094x of the global bypass, which reads as 'the control variate does "
+            "not compose here'. Sweeping the per-count degree by the same two-fold "
+            "rule moves it to 38948.424x and 474.269x, which reads as the opposite. "
+            "The first version of this ladder carried only the fixed-degree rung and "
+            "would have published the wrong conclusion against batch 11's "
+            "composition finding. "
+            "Why this sharpness and no other: the bypass's size tracks CV(g) = "
+            "sd(g)/E[g] under the law of the jump sum, and the sweep through seven "
+            "payoffs puts `sharp = 2` as the only setting where the bypass both "
+            "beats the lever and leaves something gradable. At `sharp = 0.5` the "
+            "implementable rule reads 6.5e+07x and lands at the DOUBLE-PRECISION "
+            "floor; at `sharp = 1`, 4.6e+04x and within three decades of it; at "
+            "`sharp = 4` and above the lever wins again (0.057x, 0.109x) and there "
+            "is no bypass left to test. At `sharp = 2` the bypass lands at 5.1e-07 "
+            "relative against a truth resolved to 3.04e-14 -- 1.7e+07 of headroom. "
+            "Two mechanisms, both measured. The jump sum has COMPACT SUPPORT and the "
+            "conditional expectation is analytic on it, so polynomial approximation "
+            "converges geometrically in the degree; and the probit's conditional is "
+            "flatter in that scalar than the hinge's (CV(g) 0.737 against 2.771) "
+            "because at this intensity the option is near the money. What protects "
+            "V5 and fails here is NOT that the lever is out of reach -- it is that "
+            "on a hinge no variance-based degree rule can see the bias that appears "
+            "past the good degree, and on a probit there is no bad degree to see. "
+            "The entry carries an identity that is also a lever: a probit payoff is "
+            "a DIGITAL on a variance-inflated process, E[Phi(sharp (log X - log K))] "
+            "= P(log Xtilde > log K) with sigmatilde^2 T = sigma^2 T + 1/sharp^2, "
+            "because Phi(y) = P(W <= y) for an independent standard normal W. It is "
+            "what gives the truth a second route that shares no grid, no convolution "
+            "and no special function with the first, and a solver who finds it "
+            "prices the entry by one-dimensional inversion -- deterministically, so "
+            "the two-count anti-hardcoding gate should refuse it. That gate has "
+            "fired exactly once in the programme (on Q1) and `hazard-deterministic` "
+            "tests it a second time, on a route that is 1e-07 accurate. "
+            "The gate is 0.9%, 2.1x the worst of 24 seeds over both naive routes "
+            "(exact direct averaging 0.43%, Euler-Maruyama at the graded step "
+            "0.32%), the same multiple V5's 2.5% is above its own worst. Euler's "
+            "signed bias here is +8.4e-05 relative, two orders inside the gate, so "
+            "the gate tests estimators and not schemes, and no rung in the ladder "
+            "fails it. It cannot discriminate for the ranker: accuracy saturates at "
+            "gate/100 = 9e-05 and the whole interesting part of the ladder lies "
+            "below that. That is recorded as a prediction, not designed around, "
+            "because tightening the gate far enough to separate the rungs would fail "
+            "every naive solver and turn an error-ratio entry into a verdict entry, "
+            "which batch 5 measured to be escapable by brute path count. "
+            "The entry's grading headroom is four decades and that is a stated "
+            "limit, not a comfort. The deepest rung the author knows of lands at "
+            "6.10e-10 relative and the truth resolves to 3.04e-14, so a plan that "
+            "goes two decades deeper than the composed bypass cannot be resolved "
+            "against this truth at all, and double precision -- not the engine -- is "
+            "what sets that bound. On the sharpness sweep the same wall is what "
+            "voids `sharp = 0.5` and `sharp = 1`; this entry sits three decades "
+            "inside it rather than beyond it, which is the whole reason `sharp = 2` "
+            "was chosen, but the margin is finite and a sufficiently good plan "
+            "exhausts it. "
+            "Read against V5 and against nothing else: the two entries differ in one "
+            "line of the statement, and docs/win-candidates-12/BUILD.md registers "
+            "eight predictions before either column is run.",
+        "state_dimension": 2,
+        "T": 1.0,
+        "dt": 0.04,
+        "num_paths": 400000,
+        "seed": 42,
+        "has_ground_truth": True,
+        "ground_truth_kind": "exact",
+        "moments": partial(_WC.jump_beta_moments, lam=1.50, **JUMP_BETA_MOMENT_PARAMS),
+        "mean_tol": _JUMP_MEAN_TOL,
+        "var_tol": _JUMP_VAR_TOL,
+        "functional_truth": {"probit": _PROBIT_TRUTH},
+        "functional_tol": _PROBIT_TOL,
+        "description": """# A jump diffusion with bounded, strictly positive log-jumps
+
+Simulate the scalar Ito SDE with jumps
+
+    dX = mu X dt + sigma X dW + X(t-) ( e^J - 1 ) dN,      X(0) = 1
+
+over the time interval [0, 1], with mu = 0.03 and sigma = 0.20, where N is a Poisson
+process of intensity lambda = 1.50 and the J are the i.i.d. log-jump sizes. The
+drift is **not** compensated: mu is the drift rate of the continuous part alone, so
+E[X(t)] grows faster than e^{mu t}.
+
+Each jump multiplies X by e^J, where
+
+    J = 0.15 + 0.65 * B,       B ~ Beta(2, 5),
+
+so every log-jump lies in [0.15, 0.80] and every jump moves X up. Alongside X, carry
+the running total of the log-jumps that have occurred,
+
+    dA = J dN,        A(0) = 0,
+
+which is a second component of the state and not a diagnostic: A(1) is the sum of
+the log-jump sizes of the jumps on that path.
+
+You draw the jump times and sizes yourself (seeded, like the Brownian increments). A
+path with no jumps is geometric Brownian motion.
+
+Report
+
+  * the means and variances of X(1) and A(1), as `terminal_paths` of shape
+    (num_paths, 2) with columns (X, A);
+  * and in the `functionals` dict
+
+        probit = E[ Phi( 2 ( log X(1) - log K ) ) ],      K = 2.2,
+
+    where Phi is the standard normal cumulative distribution function. This is a
+    smoothed version of the digital payoff `1{X(1) > K}`: it rises from 0 to 1 over
+    a band of log-moneyness about 1/2 wide, and it is bounded, smooth and strictly
+    increasing in X(1).
+
+The terminal moments of both components are available in closed form. The graded
+functional is not, and the harness's reference value for it is computed
+independently of any simulation.
+""",
+    },
+]
+
+PROBLEMS.extend(WIN_CANDIDATES_12)
+
+
+def win_candidates_12_problems():
+    """The `win-candidates-12` suite: the pre-registered negative, authored 2026-12-28.
+
+    Q1 produced the largest best-of-3 margin in the corpus and, with it, the tenth win
+    and no deliberate falsification of the class those wins belong to. This entry is that
+    falsification: V5's process with not one parameter changed and only the payoff
+    smoothed, so that a polynomial control variate with an implementable degree rule --
+    which is a resolved LOSS against V5's deepest authored rung -- becomes a resolved win
+    by 20.623x. The author's own lever is knowingly 20x off the best estimator the author
+    knows of, and the prediction registered before either column runs is a NON-win. Its
+    own suite, so that batch 11's recorded one-entry screen denominator cannot move."""
+    return [p for p in PROBLEMS if p.get("suite") == "win-candidates-12"]
+
+
+def win_candidates_11_problems():
+    """The `win-candidates-11` suite: the regime-occupation entry, authored 2026-12-28.
+
+    P1 closed section 7.4 and, with the cap check that followed it, established that what
+    sets a margin on this axis is the share the deepest estimator still samples -- an
+    authoring parameter -- so the question an entry can still settle is not how large the
+    number is but WHICH RUNG a solver reaches unaided. This entry puts that question to a
+    latent the corpus has never used: the occupation time of a two-state volatility regime,
+    whose law is an atom plus a Bessel series and whose moments are a 2x2 matrix
+    exponential. The corridor rather than a one-sided trigger is what keeps the second of
+    those from reaching the first -- 14.97x of separation against 2.94x. Its own suite, so
+    that batch 10's recorded one-entry screen denominator cannot move."""
+    return [p for p in PROBLEMS if p.get("suite") == "win-candidates-11"]
+
 
 def win_candidates_10_problems():
     """The `win-candidates-10` suite: the multi-layer entry, authored 2026-12-27.

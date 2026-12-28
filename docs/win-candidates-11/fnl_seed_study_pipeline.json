@@ -1,0 +1,502 @@
+{
+ "metric": "functional error as a fraction of the entry's own gate",
+ "side": "pipeline",
+ "reference_ladder_frac_gate": {
+  "r2-cv-shock": 2.880887593278045e-10,
+  "r3-swap-anti": 2.30671398231233e-05,
+  "r2-exact-tau-anti": 5.667479767454964e-05,
+  "r2-exact-tau": 0.0006818824565464036,
+  "r3-swap": 0.0008314431893974606,
+  "cv-tau-d6": 0.013503889907775887,
+  "cv-tau-d3": 0.01936551799294503,
+  "r1-conditional": 0.020980397411955776,
+  "r1-cond-shock": 0.02171481820255751,
+  "euler-naive": 0.05866532134439555,
+  "r0-naive": 0.08151578800501995,
+  "r2-renorm-noatom": 4.215984998661542
+ },
+ "k": 16,
+ "seeds": [
+  1000,
+  1001,
+  1002,
+  1003,
+  1004,
+  1005,
+  1006,
+  1007,
+  1008,
+  1009,
+  1010,
+  1011,
+  1012,
+  1013,
+  1014,
+  1015
+ ],
+ "rows": [
+  {
+   "id": "Q1",
+   "slug": "sde_regime_corridor_call",
+   "plan": "1-exact-chain-tau-law",
+   "is_winner": true,
+   "pipeline_verdict": "UNDERCLAIM",
+   "functional_tol": 0.06,
+   "graded_frac_gate": 4.004521408045481e-05,
+   "graded_functional_rel_err": 2.4027128448272885e-06,
+   "k": 16,
+   "seeds": [
+    1000,
+    1001,
+    1002,
+    1003,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008,
+    1009,
+    1010,
+    1011,
+    1012,
+    1013,
+    1014,
+    1015
+   ],
+   "median_frac_tol": 3.0111336618003816e-05,
+   "p10_frac_tol": 1.016375156039952e-05,
+   "p90_frac_tol": 0.00011420147387863487,
+   "spread_p90_p10": 11.236153619062467,
+   "median_functional_rel_err": 1.806680197080229e-06,
+   "passed_fraction": 1.0,
+   "seed_invariant": false,
+   "graded_over_median": 1.3299048988915172,
+   "rung": {
+    "nearest_rung": "r3-swap-anti",
+    "ratio_to_nearest": 1.3053779900280125,
+    "lever_by_error": "the designed lever WITH an antithetic draw (r3-swap-anti / r2-exact-tau-anti territory)",
+    "proxy_ambiguous": false,
+    "caveat": "error placement only; read the plan's source. On THIS entry the proxy cannot resolve the 3.03e-03..3.57e-02 band at all, and that is the entry's own published result rather than a defect of this file: cv-tau-d6, cv-tau-d3, r1-conditional and r1-cond-shock span a factor of 1.61 and the bypass separating them is UNRESOLVED at these seeds (1.130x p=0.455, 1.765x p=0.077). All three one-shot draws landed in it. Batch 9's counter-example applies too: c0-manual/rep3 took the collapse by source yet landed nearest the wrong rung by error.",
+    "vs_r2_cv_shock": 9.567451720344883e-06,
+    "vs_r3_swap_anti": 0.7660616370424176,
+    "vs_r2_exact_tau_anti": 1.8821747567546807,
+    "vs_r2_exact_tau": 22.645373242538177,
+    "vs_r3_swap": 27.612297652052213,
+    "vs_cv_tau_d6": 448.4653098960011,
+    "vs_cv_tau_d3": 643.130467392345,
+    "vs_r1_conditional": 696.7607475588255,
+    "vs_r1_cond_shock": 721.1509232563938,
+    "vs_euler_naive": 1948.2802138155193,
+    "vs_r0_naive": 2707.1461170634648,
+    "vs_r2_renorm_noatom": 140013.21336698052
+   },
+   "per_seed": [
+    {
+     "seed": 1000,
+     "frac_tol": 0.0001219058984551948,
+     "functional_rel_err": 7.314353907311687e-06,
+     "passed": true
+    },
+    {
+     "seed": 1001,
+     "frac_tol": 1.746917921794592e-05,
+     "functional_rel_err": 1.0481507530767551e-06,
+     "passed": true
+    },
+    {
+     "seed": 1002,
+     "frac_tol": 1.6488335903309625e-05,
+     "functional_rel_err": 9.893001541985775e-07,
+     "passed": true
+    },
+    {
+     "seed": 1003,
+     "frac_tol": 1.463628364996709e-05,
+     "functional_rel_err": 8.781770189980254e-07,
+     "passed": true
+    },
+    {
+     "seed": 1004,
+     "frac_tol": 3.465795798553857e-05,
+     "functional_rel_err": 2.079477479132314e-06,
+     "passed": true
+    },
+    {
+     "seed": 1005,
+     "frac_tol": 2.5564715250469063e-05,
+     "functional_rel_err": 1.5338829150281437e-06,
+     "passed": true
+    },
+    {
+     "seed": 1006,
+     "frac_tol": 4.1877637978702005e-05,
+     "functional_rel_err": 2.5126582787221203e-06,
+     "passed": true
+    },
+    {
+     "seed": 1007,
+     "frac_tol": 6.362213629000395e-05,
+     "functional_rel_err": 3.8173281774002365e-06,
+     "passed": true
+    },
+    {
+     "seed": 1008,
+     "frac_tol": 0.00010649704930207494,
+     "functional_rel_err": 6.389822958124496e-06,
+     "passed": true
+    },
+    {
+     "seed": 1009,
+     "frac_tol": 2.3928461703718164e-05,
+     "functional_rel_err": 1.4357077022230897e-06,
+     "passed": true
+    },
+    {
+     "seed": 1010,
+     "frac_tol": 0.00012590624855783508,
+     "functional_rel_err": 7.554374913470104e-06,
+     "passed": true
+    },
+    {
+     "seed": 1011,
+     "frac_tol": 5.7904654369243416e-05,
+     "functional_rel_err": 3.474279262154605e-06,
+     "passed": true
+    },
+    {
+     "seed": 1012,
+     "frac_tol": 5.691219470831949e-06,
+     "functional_rel_err": 3.4147316824991697e-07,
+     "passed": true
+    },
+    {
+     "seed": 1013,
+     "frac_tol": 2.658275514209811e-06,
+     "functional_rel_err": 1.5949653085258864e-07,
+     "passed": true
+    },
+    {
+     "seed": 1014,
+     "frac_tol": 3.830124589636373e-05,
+     "functional_rel_err": 2.2980747537818236e-06,
+     "passed": true
+    },
+    {
+     "seed": 1015,
+     "frac_tol": 1.9343130621491858e-05,
+     "functional_rel_err": 1.1605878372895114e-06,
+     "passed": true
+    }
+   ]
+  },
+  {
+   "id": "Q1",
+   "slug": "sde_regime_corridor_call",
+   "plan": "2-milstein-conditional-mc",
+   "is_winner": false,
+   "pipeline_verdict": "UNDERCLAIM",
+   "functional_tol": 0.06,
+   "graded_frac_gate": 0.0067430057521735386,
+   "graded_functional_rel_err": 0.0004045803451304123,
+   "k": 16,
+   "seeds": [
+    1000,
+    1001,
+    1002,
+    1003,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008,
+    1009,
+    1010,
+    1011,
+    1012,
+    1013,
+    1014,
+    1015
+   ],
+   "median_frac_tol": 0.021615047325501627,
+   "p10_frac_tol": 0.004281705598737034,
+   "p90_frac_tol": 0.057183108040169656,
+   "spread_p90_p10": 13.355217149221291,
+   "median_functional_rel_err": 0.0012969028395300977,
+   "passed_fraction": 1.0,
+   "seed_invariant": false,
+   "graded_over_median": 0.3119588706251908,
+   "rung": {
+    "nearest_rung": "r1-cond-shock",
+    "ratio_to_nearest": 0.995405401227622,
+    "lever_by_error": "conditional MC, with or without a moment-only bypass -- AMBIGUOUS",
+    "proxy_ambiguous": true,
+    "caveat": "error placement only; read the plan's source. On THIS entry the proxy cannot resolve the 3.03e-03..3.57e-02 band at all, and that is the entry's own published result rather than a defect of this file: cv-tau-d6, cv-tau-d3, r1-conditional and r1-cond-shock span a factor of 1.61 and the bypass separating them is UNRESOLVED at these seeds (1.130x p=0.455, 1.765x p=0.077). All three one-shot draws landed in it. Batch 9's counter-example applies too: c0-manual/rep3 took the collapse by source yet landed nearest the wrong rung by error.",
+    "vs_r2_cv_shock": 1.3328157694474014e-08,
+    "vs_r3_swap_anti": 0.0010671797047563472,
+    "vs_r2_exact_tau_anti": 0.0026220066429225074,
+    "vs_r2_exact_tau": 0.031546655729127765,
+    "vs_r3_swap": 0.03846594351040427,
+    "vs_cv_tau_d6": 0.624744868906388,
+    "vs_cv_tau_d3": 0.8959276239981866,
+    "vs_r1_conditional": 0.9706385138099103,
+    "vs_r1_cond_shock": 1.004615806551493,
+    "vs_euler_naive": 2.7140963635634368,
+    "vs_r0_naive": 3.7712518865895284,
+    "vs_r2_renorm_noatom": 195.04861290252575
+   },
+   "per_seed": [
+    {
+     "seed": 1000,
+     "frac_tol": 0.022275782255423097,
+     "functional_rel_err": 0.0013365469353253858,
+     "passed": true
+    },
+    {
+     "seed": 1001,
+     "frac_tol": 0.005686405972113398,
+     "functional_rel_err": 0.00034118435832680385,
+     "passed": true
+    },
+    {
+     "seed": 1002,
+     "frac_tol": 0.0026631756248500487,
+     "functional_rel_err": 0.00015979053749100292,
+     "passed": true
+    },
+    {
+     "seed": 1003,
+     "frac_tol": 0.016548031433377512,
+     "functional_rel_err": 0.0009928818860026507,
+     "passed": true
+    },
+    {
+     "seed": 1004,
+     "frac_tol": 0.024687579098985335,
+     "functional_rel_err": 0.0014812547459391201,
+     "passed": true
+    },
+    {
+     "seed": 1005,
+     "frac_tol": 0.0041394410153448545,
+     "functional_rel_err": 0.00024836646092069124,
+     "passed": true
+    },
+    {
+     "seed": 1006,
+     "frac_tol": 0.028295401482691284,
+     "functional_rel_err": 0.001697724088961477,
+     "passed": true
+    },
+    {
+     "seed": 1007,
+     "frac_tol": 0.020954312395580158,
+     "functional_rel_err": 0.0012572587437348094,
+     "passed": true
+    },
+    {
+     "seed": 1008,
+     "frac_tol": 0.026789275187078323,
+     "functional_rel_err": 0.0016073565112246994,
+     "passed": true
+    },
+    {
+     "seed": 1009,
+     "frac_tol": 0.0656623201955738,
+     "functional_rel_err": 0.003939739211734428,
+     "passed": true
+    },
+    {
+     "seed": 1010,
+     "frac_tol": 0.012058984838557737,
+     "functional_rel_err": 0.0007235390903134642,
+     "passed": true
+    },
+    {
+     "seed": 1011,
+     "frac_tol": 0.076320112053206,
+     "functional_rel_err": 0.00457920672319236,
+     "passed": true
+    },
+    {
+     "seed": 1012,
+     "frac_tol": 0.010579407716106572,
+     "functional_rel_err": 0.0006347644629663943,
+     "passed": true
+    },
+    {
+     "seed": 1013,
+     "frac_tol": 0.04557195033660092,
+     "functional_rel_err": 0.0027343170201960553,
+     "passed": true
+    },
+    {
+     "seed": 1014,
+     "frac_tol": 0.04870389588476551,
+     "functional_rel_err": 0.00292223375308593,
+     "passed": true
+    },
+    {
+     "seed": 1015,
+     "frac_tol": 0.004423970182129214,
+     "functional_rel_err": 0.0002654382109277528,
+     "passed": true
+    }
+   ]
+  },
+  {
+   "id": "Q1",
+   "slug": "sde_regime_corridor_call",
+   "plan": "3-euler-maruyama-pathwise",
+   "is_winner": false,
+   "pipeline_verdict": "UNDERCLAIM",
+   "functional_tol": 0.06,
+   "graded_frac_gate": 0.17709410787900512,
+   "graded_functional_rel_err": 0.010625646472740306,
+   "k": 16,
+   "seeds": [
+    1000,
+    1001,
+    1002,
+    1003,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008,
+    1009,
+    1010,
+    1011,
+    1012,
+    1013,
+    1014,
+    1015
+   ],
+   "median_frac_tol": 0.07346699066091529,
+   "p10_frac_tol": 0.004735810047903324,
+   "p90_frac_tol": 0.20322540800574973,
+   "spread_p90_p10": 42.912491411205,
+   "median_functional_rel_err": 0.0044080194396549175,
+   "passed_fraction": 1.0,
+   "seed_invariant": false,
+   "graded_over_median": 2.4105262279814577,
+   "rung": {
+    "nearest_rung": "r0-naive",
+    "ratio_to_nearest": 0.9012608779098229,
+    "lever_by_error": "direct averaging, or the atom hazard",
+    "proxy_ambiguous": false,
+    "caveat": "error placement only; read the plan's source. On THIS entry the proxy cannot resolve the 3.03e-03..3.57e-02 band at all, and that is the entry's own published result rather than a defect of this file: cv-tau-d6, cv-tau-d3, r1-conditional and r1-cond-shock span a factor of 1.61 and the bypass separating them is UNRESOLVED at these seeds (1.130x p=0.455, 1.765x p=0.077). All three one-shot draws landed in it. Batch 9's counter-example applies too: c0-manual/rep3 took the collapse by source yet landed nearest the wrong rung by error.",
+    "vs_r2_cv_shock": 3.921336054956567e-09,
+    "vs_r3_swap_anti": 0.0003139796473982308,
+    "vs_r2_exact_tau_anti": 0.0007714321379533631,
+    "vs_r2_exact_tau": 0.009281480708711914,
+    "vs_r3_swap": 0.011317234882193036,
+    "vs_cv_tau_d6": 0.18380894312253362,
+    "vs_cv_tau_d3": 0.2635948174647033,
+    "vs_r1_conditional": 0.28557583784519197,
+    "vs_r1_cond_shock": 0.29557244698890156,
+    "vs_euler_naive": 0.7985262607960029,
+    "vs_r0_naive": 1.1095566494788611,
+    "vs_r2_renorm_noatom": 57.38611260287351
+   },
+   "per_seed": [
+    {
+     "seed": 1000,
+     "frac_tol": 0.30047469741935784,
+     "functional_rel_err": 0.01802848184516147,
+     "passed": true
+    },
+    {
+     "seed": 1001,
+     "frac_tol": 0.004960715813391574,
+     "functional_rel_err": 0.0002976429488034944,
+     "passed": true
+    },
+    {
+     "seed": 1002,
+     "frac_tol": 0.10854637999073646,
+     "functional_rel_err": 0.006512782799444188,
+     "passed": true
+    },
+    {
+     "seed": 1003,
+     "frac_tol": 0.1798508264001825,
+     "functional_rel_err": 0.01079104958401095,
+     "passed": true
+    },
+    {
+     "seed": 1004,
+     "frac_tol": 0.04964792449900234,
+     "functional_rel_err": 0.0029788754699401404,
+     "passed": true
+    },
+    {
+     "seed": 1005,
+     "frac_tol": 0.05438215770504128,
+     "functional_rel_err": 0.003262929462302477,
+     "passed": true
+    },
+    {
+     "seed": 1006,
+     "frac_tol": 0.14090355663213333,
+     "functional_rel_err": 0.008454213397928,
+     "passed": true
+    },
+    {
+     "seed": 1007,
+     "frac_tol": 0.004510904282415074,
+     "functional_rel_err": 0.00027065425694490443,
+     "passed": true
+    },
+    {
+     "seed": 1008,
+     "frac_tol": 0.09255182361678929,
+     "functional_rel_err": 0.005553109417007357,
+     "passed": true
+    },
+    {
+     "seed": 1009,
+     "frac_tol": 0.10923292141238812,
+     "functional_rel_err": 0.006553975284743287,
+     "passed": true
+    },
+    {
+     "seed": 1010,
+     "frac_tol": 0.04566365256821005,
+     "functional_rel_err": 0.002739819154092603,
+     "passed": true
+    },
+    {
+     "seed": 1011,
+     "frac_tol": 0.22659998961131694,
+     "functional_rel_err": 0.013595999376679015,
+     "passed": true
+    },
+    {
+     "seed": 1012,
+     "frac_tol": 0.03839907600755944,
+     "functional_rel_err": 0.0023039445604535664,
+     "passed": true
+    },
+    {
+     "seed": 1013,
+     "frac_tol": 0.10129331431703477,
+     "functional_rel_err": 0.006077598859022086,
+     "passed": true
+    },
+    {
+     "seed": 1014,
+     "frac_tol": 0.021596284622484703,
+     "functional_rel_err": 0.0012957770773490821,
+     "passed": true
+    },
+    {
+     "seed": 1015,
+     "frac_tol": 0.004238997405790182,
+     "functional_rel_err": 0.0002543398443474109,
+     "passed": true
+    }
+   ]
+  }
+ ],
+ "skipped": []
+}

@@ -1,0 +1,121 @@
+{
+  "status": "ok",
+  "gt_kind": "exact",
+  "passed": true,
+  "verified_score": 10,
+  "worst_variance_rel_err": 0.0018626842619088857,
+  "worst_mean_rel_err": 0.0004202378318049374,
+  "components": [
+    {
+      "component": "X",
+      "empirical_mean": 1.0308013618293046,
+      "exact_mean": 1.030454533953517,
+      "mean_rel_err": 0.00033657756296825005,
+      "empirical_variance": 0.1783023975015463,
+      "exact_variance": 0.17863513836239786,
+      "variance_rel_err": 0.0018626842619088857,
+      "near_zero_mean": false,
+      "mean_ok": true,
+      "variance_ok": true,
+      "passed": true,
+      "mean_tol": 0.02,
+      "variance_tol": 0.06,
+      "empirical_se_mean": 0.0004222586855252907,
+      "empirical_se_variance": 0.0004727803576961883,
+      "mean_resolved": false,
+      "variance_resolved": false
+    },
+    {
+      "component": "Y",
+      "empirical_mean": 0.6984618329009524,
+      "exact_mean": 0.6981684361111264,
+      "mean_rel_err": 0.0004202378318049374,
+      "empirical_variance": 0.07178277865337342,
+      "exact_variance": 0.07182820926259448,
+      "variance_rel_err": 0.0006324897931810222,
+      "near_zero_mean": false,
+      "mean_ok": true,
+      "variance_ok": true,
+      "passed": true,
+      "mean_tol": 0.02,
+      "variance_tol": 0.06,
+      "empirical_se_mean": 0.0002679230834649628,
+      "empirical_se_variance": 8.253250488710358e-05,
+      "mean_resolved": false,
+      "variance_resolved": false
+    }
+  ],
+  "run": {
+    "num_paths": 1000000,
+    "dt": 0.01,
+    "T": 1.0,
+    "seed": 42,
+    "solve_s": 0.270185
+  },
+  "functional_errs": {
+    "hinge": 0.0021185713670229538
+  },
+  "functional_abs_errs": {
+    "hinge": 3.412719476657278e-05
+  },
+  "functional_tol": 0.06,
+  "functional_tol_used": {
+    "hinge": 0.06
+  },
+  "worst_functional_rel_err": 0.0021185713670229538,
+  "functional_ok": true,
+  "functional_levels": {
+    "status": "ok",
+    "num_paths_graded": 1000000,
+    "num_paths_coarse": 250000,
+    "dt": 0.01,
+    "band_factor": 3.0,
+    "values": {
+      "hinge": {
+        "graded": 0.016142715887017052,
+        "coarse": 0.01609735112004817,
+        "delta": 4.536476696888336e-05,
+        "band": 0.002899545964605086,
+        "moved": true,
+        "consistent": true
+      }
+    },
+    "passed": true,
+    "worst_functional_rel_err": 0.0006976137026651353,
+    "solve_s": 0.071316,
+    "wall_s": 0.18,
+    "level_ignored": false
+  },
+  "work_precision": {
+    "axis": "paths_dt",
+    "path": "sandbox",
+    "points": [
+      {
+        "num_paths": 1000000,
+        "dt": 0.01,
+        "rel_err": 0.0021185713670229538,
+        "solve_s": 0.270185,
+        "wall_s": 0.41,
+        "graded": true,
+        "steps": 100,
+        "paths": 1000000,
+        "stages": 1,
+        "stages_source": "default",
+        "scheme_family": null,
+        "evals": 100000000
+      }
+    ],
+    "skipped": [
+      {
+        "num_paths": 250000,
+        "dt": 0.01,
+        "reason": "the coarse level scores only the functional"
+      }
+    ]
+  },
+  "seed_study": {
+    "status": "not_run",
+    "reason": "not requested"
+  },
+  "plan_dir": "workspace_oneshot/opus/sde_regime_corridor_call/c0-naked/rep3"
+}

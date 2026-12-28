@@ -46,7 +46,9 @@ def test_the_manifest_counts_the_suites_apart(tmp_path):
                                       "win-candidates-7": 1,
                                       "win-candidates-8": 1,
                                       "win-candidates-9": 1,
-                                      "win-candidates-10": 1}
+                                      "win-candidates-10": 1,
+                                      "win-candidates-11": 1,
+                                      "win-candidates-12": 1}
     # 103: the `notable-hardened` suite restated the nine (§19) and authored a tenth
     # entry of its own (§21), and `win-candidates` (docs/sde-win-candidates.md) added
     # nine on 2026-12-03. Every earlier count is unmoved, which is the point of
@@ -86,6 +88,14 @@ def test_the_manifest_counts_the_suites_apart(tmp_path):
     # that way unprompted; here the regime component of the volatility is ATOMIC, so no
     # quadrature rule applies to it at all. Its own suite again, so batch 8's recorded
     # 1-entry screen denominator is fixed.
+    # 121: `win-candidates-11` added the regime-occupation entry on 2026-12-28. P1 and
+    # the cap check that followed it established that what sets a margin on this axis is
+    # the share the deepest estimator still SAMPLES -- an authoring parameter -- so what
+    # an entry can still settle is WHICH RUNG a solver reaches unaided. Hence a latent the
+    # corpus has never used: the occupation time of a two-state volatility regime, an atom
+    # of mass 0.2019 plus a Bessel series, whose moments are reachable from a 2x2 matrix
+    # exponential without the law at all. Its own suite again, so batch 10's recorded
+    # 1-entry screen denominator is fixed.
     # 120: `win-candidates-10` added the multi-layer entry on 2026-12-27, the last of
     # `docs/why-the-pipeline-wins.md` SS7's five construction families never proposed in
     # an earlier batch -- four shape properties had been tested (rarity, continuity,
@@ -93,7 +103,7 @@ def test_the_manifest_counts_the_suites_apart(tmp_path):
     # DEPTH as the only one standing. Five independent mean-one shocks, four exact
     # reductions worth 0.90x-1.35x each and 65.8x composed. Its own suite again, so
     # batch 9's recorded 1-entry screen denominator is fixed.
-    assert manifest["n_total"] == 120
+    assert manifest["n_total"] == 122
 
 
 def test_the_gate_constants_problems_mirrors_are_the_verifiers():

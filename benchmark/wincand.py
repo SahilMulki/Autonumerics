@@ -1246,6 +1246,183 @@ def jump_beta_hinge_fourier(T, K, alpha=1.5, cuts=(0.0, 5.0, 20.0, 80.0, 400.0),
 
 
 # --------------------------------------------------------------------------- #
+# win-candidates-12: the same process and a payoff a polynomial CAN follow      #
+# --------------------------------------------------------------------------- #
+#
+# R1 reuses V5's process (`sde_jump_series_common`) without changing one parameter
+# and replaces only the payoff: the hinge `(X(T) - K)+` becomes a *probit*
+# `Phi(sharp (log X(T) - log K))`, a smoothed digital whose sharpness is a dial.
+#
+# The entry exists to be bypassed, and the bypass is measured before it is written
+# (docs/win-candidates-12/BUILD.md). Its point is the one thing eleven batches have
+# not tested: every published win compares the pipeline against *what a one-shot
+# draw wrote*, never against the best estimator the author knows of. Here the
+# author knows a better one -- a polynomial control variate in the jump sum, with
+# exact raw moments, degree chosen out of sample -- and has measured how much
+# better.
+#
+# Two properties of this family make the bypass work, and both are measured rather
+# than asserted:
+#
+#   * the jump sum has **compact support** (`S_n` lives on `[n lo, n (lo + scale)]`)
+#     and the conditional expectation is analytic on it, so polynomial
+#     approximation converges geometrically in the degree -- there is no tail for
+#     a polynomial to get wrong;
+#   * the probit's conditional expectation is *flatter in the conditioning scalar*
+#     than the hinge's. `CV(g) = sd(g)/E[g]` under the law of the jump sum falls
+#     2.771 -> 0.737 from the hinge to `sharp = 2` at this intensity, and that
+#     coefficient is what a control variate removes.
+#
+# The sharpness is not free. Across the sweep in docs/smooth-payoff-bypass, the
+# implementable two-fold degree rule beats V5's deepest authored rung by
+# 6.5e+07x at `sharp = 0.5` and 4.6e+04x at `sharp = 1` -- both useless, because
+# the first lands at the double-precision floor and the second within three
+# decades of it, so neither can be graded against any truth engine. At `sharp = 4`
+# and above the lever wins again (0.057x, 0.109x) and there is no bypass to test.
+# `sharp = 2` is the one setting where the bypass is both **real** and
+# **resolvable**: 4.3e-07 against a truth good to 3.0e-14, a factor of 1.4e+07 of
+# headroom.
+#
+# Those sweep figures are the PROBE's, over 48 seeds, and the probe is a standalone
+# reimplementation that declared its own truth floor at 1e-7 -- ten million times too
+# conservative, as the authorability check measured against the inversion route. The
+# PUBLISHED ladder is the harness-graded one at the 16 shared seeds
+# (docs/win-candidates-12/ref_seed_study.json), and the bypass there is LARGER than
+# the probe's 20.6x: the implementable rule is 82.123x past the deepest authored rung
+# (15/16, p = 0.00052), and the same rule composed WITH that rung rather than
+# substituted for it is 38948.424x (16/16, p = 0.00003).
+#
+# The truth is computed by two routes that share no grid, no quadrature and no
+# special function, and the second rests on an identity this repository derived
+# rather than recalled:
+#
+#     E[Phi(sharp (log X(T) - log K))] = P(log Xtilde(T) > log K),
+#     sigmatilde^2 T = sigma^2 T + 1 / sharp^2
+#
+# because `Phi(y) = P(W <= y)` for an independent `W ~ N(0, 1)`, so the probit
+# expectation is `P(log X - W/sharp >= log K)` and `sigma sqrt(T) Z - W/sharp` is a
+# single Gaussian. **A probit payoff is a digital on a variance-inflated process.**
+# That is what makes a Gil-Pelaez inversion of the closed-form characteristic
+# function available as the independent route, and it is also a lever in its own
+# right: a solver who finds it prices the entry by one-dimensional inversion.
+
+
+def _probit_given_jumps(shift, K, X0, m0, s_eff):
+    """``E[Phi(sharp (log X(T) - log K)) | S_N = shift]``, in closed form.
+
+    The probit-of-a-Gaussian reduction, applied conditionally: at a fixed jump sum
+    the log-price is Gaussian, so the probit expectation is a probit of the
+    standardised mean with the two variances added. ``s_eff`` is
+    ``sqrt(sigma^2 T + 1/sharp^2)`` and carries the whole dependence on ``sharp``.
+    """
+    import math
+
+    from scipy.stats import norm as _norm
+    z = (math.log(X0) + m0 + np.asarray(shift, dtype=float) - math.log(K)) / s_eff
+    return _norm.cdf(z)
+
+
+def _probit_at(h, K, T, lam, mu, sigma, X0, lo, scale, a, b, nmax, sharp):
+    import math
+    key = ("jsd", h, nmax, lo, scale, a, b)
+    if key not in _JUMP_BETA_CACHE:
+        _JUMP_BETA_CACHE[key] = _jump_sum_densities(h, nmax, lo, scale, a, b)
+    dens, grids = _JUMP_BETA_CACHE[key]
+    m0 = (mu - 0.5 * sigma ** 2) * T
+    s_eff = math.sqrt(sigma ** 2 * T + 1.0 / sharp ** 2)
+    L = lam * T
+    tot = math.exp(-L) * float(_probit_given_jumps(0.0, K, X0, m0, s_eff))
+    for n in range(1, int(nmax) + 1):
+        w = math.exp(-L) * L ** n / math.factorial(n)
+        if w < 1e-18:
+            break
+        tot += w * float(np.sum(dens[n]
+                                * _probit_given_jumps(grids[n], K, X0, m0, s_eff)) * h)
+    return tot
+
+
+def jump_beta_probit(T, K, sharp=2.0, lam=1.50, mu=0.03, sigma=0.20, X0=1.0,
+                     lo=0.15, scale=0.65, a=2.0, b=5.0, nmax=24,
+                     h=2e-4, richardson=True):
+    """``E[Phi(sharp (log X(T) - log K))]`` for the shifted-Beta jump diffusion.
+
+    The series route: the same three steps as ``jump_beta_hinge`` -- enumerate the
+    jump count with its exact Poisson weight, integrate the Brownian motion out in
+    closed form at a fixed jump sum, average over the jump-sum law by convolution
+    quadrature, Richardson extrapolated from ``2h`` because the rule is second
+    order -- with only the inner closed form changed.
+
+    Resolution, measured 2026-12-28 against the independent inversion route at
+    ``lam T = 1.5, K = 2.2``: the raw rule at ``h = 2e-4`` is 1.15e-07 and the
+    Richardson step takes it to **3.04e-14**, with the observed order of the raw rule
+    at 2.00 over every halving from 1.6e-3 to 5e-5. Below about 3e-14 the extrapolated
+    value stops converging and starts jittering -- 3.04e-14 at h = 2e-4, 5.75e-14 at
+    1e-4, 4.11e-14 at 5e-5 -- because that is double precision on a quantity of order
+    0.33, not a property of the rule. Taking ``h`` finer than the default buys nothing. The gate this entry carries is 2.5%, so the truth resolves the
+    graded quantity about 6e+11 times finer than the gate -- which this entry needs
+    far more than its predecessors, because the estimator it is built to be beaten
+    by reaches 5.1e-07.
+    """
+    args = (K, T, lam, mu, sigma, X0, lo, scale, a, b, nmax, sharp)
+    fine = _probit_at(h, *args)
+    if not richardson:
+        return float(fine)
+    coarse = _probit_at(2.0 * h, *args)
+    return float(fine + (fine - coarse) / 3.0)
+
+
+def jump_beta_probit_inversion(T, K, sharp=2.0, sigma=0.20,
+                               cuts=(0.0, 5.0, 20.0, 80.0, 400.0, 2000.0), **kw):
+    """``E[Phi(sharp (log X(T) - log K))]`` by Gil-Pelaez inversion -- the
+    **independent** route.
+
+    Uses the variance-inflation identity in this section's header to turn the
+    probit expectation into the survival probability of the same process with
+    ``sigma^2 T`` replaced by ``sigma^2 T + 1/sharp^2``, then inverts the
+    closed-form characteristic function:
+
+        P(Y > k) = 1/2 + (1/pi) Int_0^inf Re[e^{-i u k} phi_Y(u) / (i u)] du
+
+    It shares nothing with ``jump_beta_probit``: no grid, no convolution, no Beta
+    density, and the confluent hypergeometric appears only here. Measured
+    2026-12-28, the two agree to **4.11e-14** relative at ``sharp = 2`` and to
+    between 1.01e-14 and 8.24e-14 over ``sharp`` in [0.5, 8]; the inversion is
+    independent of its truncation (400 -> 2000) to 2e-15.
+
+    The identity is itself checked, not assumed: at zero jumps both sides are
+    closed form and agree to 5.6e-16, and the inversion reproduces the hinge's
+    frozen literal through the same characteristic function to 2.1e-15.
+    """
+    import math as _math
+
+    from scipy.integrate import quad
+
+    T = float(T)
+    sigma_eff = _math.sqrt(sigma ** 2 * T + 1.0 / float(sharp) ** 2) / _math.sqrt(T)
+    # `jump_beta_logchf` builds its drift as `(mu - sigma^2/2) T` from the `sigma`
+    # it is handed, so inflating the variance would silently move the drift too.
+    # `mu_eff` holds `m0` fixed at the ORIGINAL sigma, which is what the identity
+    # asks for: only the Brownian variance is inflated. The first version of this
+    # function omitted the compensation and disagreed with the series route by
+    # 23% at `sharp = 2` -- caught by the cross-route check, not by inspection.
+    mu = float(kw.pop("mu", 0.03))
+    mu_eff = mu - 0.5 * sigma ** 2 + 0.5 * sigma_eff ** 2
+    k = _math.log(float(K))
+
+    def integrand(v):
+        if v == 0.0:
+            return 0.0
+        return float(np.real(np.exp(-1j * v * k)
+                             * jump_beta_logchf(v, T, mu=mu_eff, sigma=sigma_eff, **kw)
+                             / (1j * v)))
+
+    tot = 0.0
+    for lo_, hi_ in zip(cuts[:-1], cuts[1:], strict=True):
+        tot += quad(integrand, lo_, hi_, limit=400, epsabs=1e-17, epsrel=1e-13)[0]
+    return float(0.5 + tot / _math.pi)
+
+
+# --------------------------------------------------------------------------- #
 # win-candidates-6: piecewise-constant volatility with a continuous latent      #
 # --------------------------------------------------------------------------- #
 #
@@ -2404,3 +2581,307 @@ def cascade_moments(T, cstar=None, **kw):
     mean_L = np.log(float(P["X0"])) + float(P["mu"]) * float(T) - 0.5 * sv2 + mean_C
     return {"mean_X": float(mean_L), "variance_X": float(var_C + sv2),
             "mean_Y": float(mean_C), "variance_Y": float(var_C)}
+
+
+# --------------------------------------------------------------------------- #
+# win-candidates-11: a corridor on the occupation time of a two-state volatility
+# regime.  Authored 2026-12-28.
+#
+# A two-state continuous-time Markov chain switches the volatility of a GBM between
+# `sig_lo` and `sig_hi`.  The chain STARTS IN THE HIGH STATE and leaves it at rate
+# `r_hi`; it leaves the low state at rate `r_lo`.  Write `tau` for the time the chain
+# spends in the high state over [0, T].  Then
+#
+#     int_0^T sigma(J(t))^2 dt = sig_lo^2 T + (sig_hi^2 - sig_lo^2) tau
+#
+# is AFFINE in tau and in nothing else, so conditional on the whole volatility path the
+# terminal log price is exactly normal with that variance -- the path enters only through
+# the scalar `tau`.  One exactly-integrable scalar latent with a closed-form conditional
+# is the shape that produced the two largest margins in the programme (L1 841.892x,
+# N1 870.861x), and the latent itself is new: no entry in the corpus has a regime
+# occupation time, and `references/sde_manual.md` has no occupation-time content.
+#
+# THE LAW OF `tau`, derived from the sojourn structure rather than quoted.  Starting in
+# the high state the sojourns alternate high ~ Exp(r_hi), low ~ Exp(r_lo), high, ...
+# Let `s = T - tau` be the time in the low state and condition on the number `n >= 1` of
+# COMPLETED low-sojourns and on which state the chain occupies at T.  The two clocks run
+# on disjoint stretches of wall time, so the contributions factor:
+#
+#   * high state at T, n completed low-sojourns: the low clock has n completed Exp(r_lo)
+#     sojourns summing to exactly s -- a Gamma(n, r_lo) density at s -- and the high clock
+#     has n completed Exp(r_hi) sojourns inside total high-time tau with the (n+1)-th still
+#     running, a Poisson probability `e^{-r_hi tau}(r_hi tau)^n / n!`;
+#
+#   * low state at T: n completed high-sojourns summing to exactly tau (a Gamma(n, r_hi)
+#     density at tau) and n-1 completed low-sojourns inside total low-time s with the n-th
+#     running, `e^{-r_lo s}(r_lo s)^{n-1}/(n-1)!`.
+#
+# Summing over n, with `z = r_lo r_hi tau s`, gives for 0 < tau < T
+#
+#     f(tau) = e^{-r_lo s - r_hi tau} [ r_hi I_0(2 sqrt z) + r_lo r_hi tau I_1(2 sqrt z)/sqrt z ]
+#
+# plus an ATOM at tau = T of mass `e^{-r_hi T}` -- the chain never left the high state.
+# There is no atom at tau = 0, which would need an instantaneous first jump.  The
+# exponential prefactor and the Bessel growth cancel exactly,
+# `2 sqrt z - r_lo s - r_hi tau = -(sqrt(r_lo s) - sqrt(r_hi tau))^2`, so the stable form
+# uses the exponentially scaled `ive` on an argument that is never positive.  Both the
+# Bessel form and the bare double series are implemented, and they agree to 4e-16.
+#
+# THE ATOM IS 20.19% OF THE PROBABILITY and the graded corridor EXCLUDES it, which is
+# deliberate: a solver that recalls a published occupation-time density and renormalises
+# it to integrate to one over (0, T) is then wrong by a silent factor of
+# 1/(1 - 0.2019) = 1.2530 -- 25.3%, four times the gate -- with no missing region to make
+# the omission visible.  Putting the corridor at the top instead would have made the atom
+# two thirds of the value, which turns the entry into a correctness trap; batches 1 to 3
+# established that trap entries die (18 of 18, four mechanisms), and the wins are all
+# estimator entries, so the atom is recorded as a hazard and is not the mechanism.
+# --------------------------------------------------------------------------- #
+
+#: The chain, the two volatilities and the idiosyncratic residual.  `a_res` is calibrated
+#: in `docs/win-candidates-11/BUILD.md`: it sets the share of the naive variance that the
+#: deepest DESIGNED estimator still samples, which is the only thing that sets this
+#: family's margin (see `docs/smooth-payoff-bypass/README.md` section 12).
+REGIME_PARAMS = dict(X0=1.0, mu=0.03, r_hi=1.6, r_lo=2.4,
+                     sig_lo=0.14, sig_hi=0.46, a_res=0.08)
+
+
+def regime_occ_atom(T, **kw):
+    """Mass of the atom at ``tau = T``: the chain never left the high state."""
+    P = {**REGIME_PARAMS, **kw}
+    return float(np.exp(-P["r_hi"] * float(T)))
+
+
+def regime_occ_density(tau, T, **kw):
+    """Density of the high-state occupation time on ``(0, T)``.
+
+    Stable Bessel form: the prefactor is ``exp(-(sqrt(r_lo s) - sqrt(r_hi tau))^2)``, which
+    is never above one, and ``ive`` carries the Bessel growth, so no term is ever large.
+    """
+    from scipy.special import ive
+    P = {**REGIME_PARAMS, **kw}
+    r_hi, r_lo = P["r_hi"], P["r_lo"]
+    tau = np.asarray(tau, dtype=float)
+    s = float(T) - tau
+    out = np.zeros_like(tau)
+    m = (tau > 0.0) & (s > 0.0)
+    if not np.any(m):
+        return out
+    t_, s_ = tau[m], s[m]
+    arg = 2.0 * np.sqrt(r_lo * r_hi * t_ * s_)
+    pref = np.exp(-(np.sqrt(r_lo * s_) - np.sqrt(r_hi * t_)) ** 2)
+    out[m] = pref * (r_hi * ive(0, arg) + np.sqrt(r_lo * r_hi * t_ / s_) * ive(1, arg))
+    return out
+
+
+def regime_occ_density_series(tau, T, nmax=600, **kw):
+    """The same density from the bare double series -- an INDEPENDENT second route.
+
+    No Bessel function and no scipy: the two branches are summed term by term in log space.
+    This is also the route a solver takes, since the sandbox has no scipy.
+    """
+    P = {**REGIME_PARAMS, **kw}
+    r_hi, r_lo = P["r_hi"], P["r_lo"]
+    tau = np.atleast_1d(np.asarray(tau, dtype=float))
+    s = float(T) - tau
+    out = np.zeros_like(tau)
+    m = (tau > 0.0) & (s > 0.0)
+    if np.any(m):
+        t_, s_ = tau[m], s[m]
+        acc = np.zeros_like(t_)
+        lg = [0.0, 0.0]                            # lg[k] = log k!, extended on demand
+        for n in range(1, nmax + 1):
+            while len(lg) <= n:
+                lg.append(lg[-1] + float(np.log(len(lg))))
+            la = (n * np.log(r_lo) + (n - 1) * np.log(s_) - r_lo * s_ - lg[n - 1]
+                  + n * np.log(r_hi * t_) - r_hi * t_ - lg[n])
+            lb = (n * np.log(r_hi) + (n - 1) * np.log(t_) - r_hi * t_ - lg[n - 1]
+                  + (n - 1) * np.log(r_lo * s_) - r_lo * s_ - lg[n - 1])
+            term = np.exp(la) + np.exp(lb)
+            acc += term
+            if n > 8 and np.all(term < 1e-18 * np.maximum(acc, 1e-300)):
+                break
+        out[m] = acc
+    return out
+
+
+def regime_occ_mgf(theta, T, **kw):
+    """``E[exp(theta tau)]`` from the generator alone -- no density anywhere.
+
+    `v(theta) = e_hi^T exp(T (Q + theta D)) 1` with `D = diag(1, 0)` picking out the high
+    state.  This is the BYPASS route: every moment of `tau` is available from a 2x2 matrix
+    exponential, so a polynomial control variate in `tau` needs none of the work above.
+    wc9 established that such a bypass is what kills an entry on this axis; the corridor is
+    what bounds it here, and `docs/win-candidates-11/BUILD.md` section 5 measures by how much.
+    """
+    from scipy.linalg import expm
+    P = {**REGIME_PARAMS, **kw}
+    Q = np.array([[-P["r_hi"], P["r_hi"]], [P["r_lo"], -P["r_lo"]]], dtype=float)
+    D = np.array([[1.0, 0.0], [0.0, 0.0]])
+    return float((expm(float(T) * (Q + float(theta) * D)) @ np.ones(2))[0])
+
+
+def regime_occ_moments(T, kmax=2, **kw):
+    """Exact ``E[tau^k]`` for ``k = 0..kmax``, again from the generator alone.
+
+    The k-th theta-derivative of `exp(T(Q + theta D))` at zero is the (0, k) block of
+    `exp(T B)` for the block-bidiagonal `B` carrying `Q` on the diagonal and `D` above it,
+    so `E[tau^k] = k! (exp(T B))_{0,k} 1`.
+    """
+    from math import factorial as _fact
+
+    from scipy.linalg import expm
+    P = {**REGIME_PARAMS, **kw}
+    Q = np.array([[-P["r_hi"], P["r_hi"]], [P["r_lo"], -P["r_lo"]]], dtype=float)
+    D = np.array([[1.0, 0.0], [0.0, 0.0]])
+    n = int(kmax) + 1
+    B = np.zeros((2 * n, 2 * n))
+    for k in range(n):
+        B[2 * k:2 * k + 2, 2 * k:2 * k + 2] = Q
+        if k + 1 < n:
+            B[2 * k:2 * k + 2, 2 * k + 2:2 * k + 4] = D
+    E = expm(float(T) * B)
+    one = np.ones(2)
+    return [float(_fact(k) * (E[0:2, 2 * k:2 * k + 2] @ one)[0]) for k in range(n)]
+
+
+def regime_sigma_total(tau, T, **kw):
+    """``Sigma(tau)``, the integrated variance -- affine in the occupation time."""
+    P = {**REGIME_PARAMS, **kw}
+    return (P["sig_lo"] ** 2 * float(T)
+            + (P["sig_hi"] ** 2 - P["sig_lo"] ** 2) * np.asarray(tau, dtype=float))
+
+
+def regime_res_logshock(u, **kw):
+    """``log Y = a U - log E[e^{a U}]`` for the idiosyncratic residual, U uniform on (0,1).
+
+    Mean one by construction, so it moves no forward and appears only as variance.  Its
+    role is to be the layer the deepest LEGAL estimator leaves sampled: integrating it as
+    well makes the functional deterministic in the path count, and the two-count
+    anti-hardcoding gate fails a deterministic functional as a `constant`.
+
+    Unlike P1's residual this one is NOT free to neglect.  Dropping it (taking Y == 1)
+    biases the functional by 3.982e-03, which is 36.1x worse than the deepest designed
+    rung, so a solver cannot both neglect the shock and claim the deep estimator -- the
+    deterministic route is capped at 1.57x over naive here, where on P1 it was 55x BETTER
+    than the deepest sampling rung.
+    """
+    P = {**REGIME_PARAMS, **kw}
+    a = float(P["a_res"])
+    u = np.asarray(u, dtype=float)
+    return a * u - (np.log((np.exp(a) - 1.0) / a) if a > 0 else 0.0)
+
+
+def regime_cond_call(tau, u, T, K, **kw):
+    """``E[(X(T) - K)^+ | tau, U]`` in closed form -- Black on the shocked forward."""
+    from scipy.special import ndtr
+    P = {**REGIME_PARAMS, **kw}
+    fwd = P["X0"] * np.exp(P["mu"] * float(T) + regime_res_logshock(u, **kw))
+    var = regime_sigma_total(tau, T, **kw)
+    fwd, var = np.broadcast_arrays(np.asarray(fwd, dtype=float),
+                                   np.asarray(var, dtype=float))
+    sd = np.sqrt(np.maximum(var, 0.0))
+    out = np.maximum(fwd - float(K), 0.0).astype(float).copy()
+    m = sd > 0.0
+    if np.any(m):
+        f_, s_ = fwd[m], sd[m]
+        d1 = (np.log(f_ / float(K)) + 0.5 * s_ ** 2) / s_
+        out[m] = f_ * ndtr(d1) - float(K) * ndtr(d1 - s_)
+    return out
+
+
+def _regime_gl(n, a, b):
+    x, w = np.polynomial.legendre.leggauss(int(n))
+    return 0.5 * (b - a) * x + 0.5 * (a + b), 0.5 * (b - a) * w
+
+
+def regime_hinge(T, K, tau_lo, tau_hi, nq=240, nu=120, panels=10, series=False, **kw):
+    """``E[ 1{tau_lo <= tau <= tau_hi} (X(T) - K)^+ ]`` -- route A.
+
+    Gauss-Legendre in `tau` against the Bessel density, Gauss-Legendre in the residual's
+    uniform, and the ATOM at `tau = T` added separately whenever the corridor reaches `T`.
+    The integrand is bounded and C-infinity on the open interval -- `f(0+) = r_hi e^{-r_lo T}`
+    and `f(T-) = e^{-r_hi T}(r_hi + r_lo r_hi T)` are both finite -- so the panels buy
+    nothing on the graded corridor and are kept only for the full-range identity check.
+
+    With `series=True` the density comes from the bare double series instead, which is a
+    second and scipy-free evaluation of the same object.
+    """
+    T, K = float(T), float(K)
+    lo, hi = float(tau_lo), min(float(tau_hi), T)
+    uu, wu = _regime_gl(nu, 0.0, 1.0)
+    tot = 0.0
+    if hi > lo:
+        if hi >= T:
+            edges = [lo] + [T - (T - lo) * 0.5 ** k for k in range(1, int(panels))] + [T]
+        else:
+            edges = list(np.linspace(lo, hi, int(panels) + 1))
+        dens = regime_occ_density_series if series else regime_occ_density
+        for a, b in zip(edges[:-1], edges[1:], strict=True):
+            tq, wt = _regime_gl(nq, a, b)
+            f = dens(tq, T, **kw)
+            val = regime_cond_call(tq[:, None], uu[None, :], T, K, **kw) @ wu
+            tot += float((wt * f) @ val)
+    if float(tau_hi) >= T:
+        tot += regime_occ_atom(T, **kw) * float(
+            regime_cond_call(np.full(int(nu), T), uu, T, K, **kw) @ wu)
+    return tot
+
+
+def regime_hinge_grid(T, K, tau_lo, tau_hi, n=4096, levels=4, nu=512, **kw):
+    """The same functional by a DIFFERENT rule on a DIFFERENT density evaluation -- route B.
+
+    Composite midpoint in `tau` on a uniform grid, with the density from the bare double
+    series and the inner uniform integral by composite midpoint on its own FIXED grid of
+    `nu` nodes, so that only the `tau` refinement is halved and the successive differences
+    measure one rule rather than two.  Letting the inner grid refine with the outer -- the
+    first version of this routine -- makes the work quadratic in the level and says nothing
+    extra, since the inner integrand is smooth and converges first.  Sharing nothing with route A but the conditional
+    Black formula is the point: on N1 the first frozen literal was wrong at 3.7e-09 and
+    only a route that did not share the first one's truncation could see it.
+    """
+    T, K = float(T), float(K)
+    lo, hi = float(tau_lo), min(float(tau_hi), T)
+    vals = []
+    for lev in range(int(levels)):
+        m = int(n) * 2 ** lev
+        uu = (np.arange(int(nu)) + 0.5) / int(nu)
+        if hi > lo:
+            h = (hi - lo) / m
+            tq = lo + (np.arange(m) + 0.5) * h
+            f = regime_occ_density_series(tq, T, **kw)
+            val = regime_cond_call(tq[:, None], uu[None, :], T, K, **kw).mean(axis=1)
+            acc = float(h * (f @ val))
+        else:
+            acc = 0.0
+        if float(tau_hi) >= T:
+            acc += regime_occ_atom(T, **kw) * float(
+                regime_cond_call(np.full(int(nu), T), uu, T, K, **kw).mean())
+        vals.append(acc)
+    return vals
+
+
+def regime_moments(T, **kw):
+    """Terminal moments of ``(X, tau)``, closed form and exact.
+
+    `E[X(T)] = X0 e^{mu T}` exactly: the shock is mean one and the `-Sigma/2` drift
+    compensator is exact conditional on the volatility path, so no occupation-time
+    information enters the first moment at all.  The second needs
+    `E[e^{Sigma(tau)}]`, which is the chain's own moment generating function at
+    `sig_hi^2 - sig_lo^2` and comes from a 2x2 matrix exponential.
+
+    X is carried in its own units rather than in logs, unlike P1: its kurtosis here is 7.87,
+    so the sample variance has a relative standard error of 2.6e-03 at a million paths
+    against a 6% gate, and the moment gates stay the closed-form control they are
+    everywhere else in this programme.
+    """
+    P = {**REGIME_PARAMS, **kw}
+    T = float(T)
+    a = float(P["a_res"])
+    d2 = P["sig_hi"] ** 2 - P["sig_lo"] ** 2
+    m1, m2 = regime_occ_moments(T, 2, **kw)[1:]
+    ey2 = ((np.exp(2.0 * a) - 1.0) / (2.0 * a)) / ((np.exp(a) - 1.0) / a) ** 2
+    mean_x = P["X0"] * np.exp(P["mu"] * T)
+    ex2 = (P["X0"] ** 2 * np.exp(2.0 * P["mu"] * T) * np.exp(P["sig_lo"] ** 2 * T)
+           * regime_occ_mgf(d2, T, **kw) * ey2)
+    return {"mean_X": float(mean_x), "variance_X": float(ex2 - mean_x ** 2),
+            "mean_Y": float(m1), "variance_Y": float(m2 - m1 ** 2)}

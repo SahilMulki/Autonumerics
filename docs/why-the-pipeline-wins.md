@@ -23,7 +23,7 @@ number and does not reproduce the record (D04: 1.70x vs the paired 2.409x).
 
 ---
 
-## 1. The ten wins
+## 1. The twelve wins
 
 | id | slug | route | pipeline | Opus med3 | Opus best3 | vs med3 | vs best3 |
 |---|---|---|---|---|---|---|---|
@@ -37,6 +37,8 @@ number and does not reproduce the record (D04: 1.70x vs the paired 2.409x).
 | **N1** | `sde_jump_damped_call` | functional | 0.0000047 | 0.0457 | 0.0151 | **870.9x 16/16** | **280.8x 16/16** |
 | **O1** | `sde_lattice_vol_call` | functional | 0.0001 | 0.0120 | 0.0120 | **142.3x 16/16** | **142.2x 16/16** |
 | **P1** | `sde_shock_cascade_call` | functional | 0.0025 | 0.0477 | 0.0191 | **19.56x 16/16** | **7.51x 15/16** |
+| **Q1** | `sde_regime_corridor_call` | functional | 0.0000301 | 0.0217 | 0.0207 | **694.6x 16/16** | **469.8x 16/16** |
+| **R1** | `sde_jump_series_probit` | functional | 0.00000061 | 0.1043 | 0.0287 | **227400x 16/16** | **59653x 16/16** |
 
 Sources: H08 [`plan-harden-notable.md`](plan-harden-notable.md) §31 (12-seed bands, not the
 16-seed paired form — its column predates that reduction); C2
@@ -47,7 +49,15 @@ Sources: H08 [`plan-harden-notable.md`](plan-harden-notable.md) §31 (12-seed ba
 [`win-candidates-6/README.md`](win-candidates-6/README.md) with its three seed studies; M1
 [`win-candidates-7/README.md`](win-candidates-7/README.md) with its three seed studies and
 `headroom.json`; N1 [`win-candidates-8/README.md`](win-candidates-8/README.md) with its
-three seed studies and `headroom.json`.
+three seed studies and `headroom.json`; Q1
+[`win-candidates-11/README.md`](win-candidates-11/README.md) and R1
+[`win-candidates-12/README.md`](win-candidates-12/README.md), each with its two seed
+studies and `headroom.json`.
+
+> **Q1 and R1 were added to this table on 2026-12-28.** Q1's pipeline column ran earlier
+> that day and the row was not transcribed at the time — the same transcription lapse §9
+> records against O1 — so for one session this table said "the ten wins" while the census
+> carried eleven. Both are here now and the heading reads twelve.
 
 **M1's row is the naked arm, and that is a load-bearing caveat.** Every cell in this table
 reduces over the naked arm. On M1 the *manual* arm is the stronger baseline, and against its
@@ -59,8 +69,12 @@ problem**: its manual arm is also the stronger baseline, by 2.7x, and the margin
 there at **90.672x, 16/16, p = 0.00003**. **O1's and P1's rows are the naked arm too, and
 both carry the caveat** — O1 ties the manual best-of-three at 0.750x (p = 0.455) and **P1
 loses to it outright at 0.024x (0/16, p = 0.00003)**, the corpus's only *resolved* loss on
-that axis. So three of these ten wins do not survive the strongest reduction (M1, O1, P1)
-and V1 (50.5x), V5 (28.9x), L1 (621.7x) and N1 (90.7x) do. On P1 the loss is a **ranking**
+that axis. **Q1's and R1's rows are the naked arm because no manual arm exists for them
+at all** — both one-shot columns were run on the naked arm only, at the user's instruction
+— so their 469.8x and 59653x cannot be read as surviving the strongest reduction or
+failing it. So three of these twelve wins do not survive the strongest reduction (M1, O1,
+P1), four do (V1 50.5x, V5 28.9x, L1 621.7x, N1 90.7x), and two were never put to it
+(Q1, R1). On P1 the loss is a **ranking**
 result, not an estimator one: two of its three plans beat that same reduction, by 66.408x
 and 4.844x, and the ranker shipped neither (§7.11.2).
 
@@ -284,10 +298,13 @@ screen ran.
    to ±$2.
 
 **What the wins cost.** Pipeline: H08 $9.53, C2 $9.79, D04 $4.02, V1 $6.08, V5 $6.85,
-L1 $13.67, M1 $7.51, N1 $10.47, O1 $8.84, P1 $9.19 — **$85.95** for ten wins. The baseline
+L1 $13.67, M1 $7.51, N1 $10.47, O1 $8.84, P1 $9.19, Q1 $8.88, R1 $6.10 — **$100.93** for
+twelve wins. The baseline
 columns they are measured against cost $1.05 (nine naked Opus draws, wc4), $3.91 (eighteen
 units, wc5), $1.30 (six units, wc6), $1.50 (six units, wc7), $1.46 (six units, wc8), $1.48
-(six units, wc9) and $2.05 (six units, wc10).
+(six units, wc9), $2.05 (six units, wc10), $0.7380 (three units, wc11) and $0.7036 (three
+units, wc12 — the cheapest in the programme; both of these only because the naked arm alone
+was run).
 The pipeline is **6–20x the cost per entry**, and a user who draws a one-shot three times
 and keeps the best beats it outright on H08 and D04, ties it on M1 and O1, and **beats it
 outright on P1** once the stronger of the two knowledge arms is used. On O1 that comparison
@@ -296,8 +313,15 @@ that reached the same place, for a paired 0.750x (p = 0.455). P1 is the starkest
 way: $9.19 bought a pool containing a plan that beats the same reduction by **66.408x**, and
 a ranker that shipped a different one which loses to it by 41.5x — so on P1 the money was
 spent and the margin was found and then discarded in selection (§7.11.2). L1 is the most expensive single entry
-in the corpus and also the largest margin, at 841.9x for $13.67 against $1.30 — so the cost
-ratio is roughly constant and it is the *margin* that varies by three orders of magnitude.
+in the corpus, at 841.9x for $13.67 against $1.30 — so the cost
+ratio is roughly constant and it is the *margin* that varies by **five** orders of magnitude.
+**R1 is the cheapest win per unit of margin by a wide distance: $6.10 for 227400.205x,
+against L1's $13.67 for 841.9x** — and it is the *second* cheapest pipeline column outright,
+behind D04's $4.02.
+(This sentence used to call L1's 841.9x the largest margin in the corpus; N1's 870.861x
+superseded it on the median axis, Q1's 469.824x led the best-of-3 axis, and R1's
+227400.205x / 59652.857x now leads both by two orders of magnitude. Corrected twice,
+2026-12-28.)
 Any claim built on these wins has to carry that number.
 
 ---
@@ -307,7 +331,10 @@ Any claim built on these wins has to carry that number.
 Ordered by how much of the checklist is already measured. These are families, not entries;
 each needs its own ladder measured before it is worth authoring.
 
-**7.1 — A different exactly-summable discrete latent.** V1/V5's lever is exact summability
+**7.1 — A different exactly-summable discrete latent. PARTLY BUILT 2026-12-28 as `Q1`:
+this bullet's own "two-state Markov chain with an exactly samplable occupation time" is
+§7.13, and what it measured is that the bullet named the right latent for the wrong
+reason.** V1/V5's lever is exact summability
 of a Poisson count with a non-recallable jump law. The *rarity* of the jumps is **not** the
 mechanism — measured, and the entry is 35.7x at λT=0.30 and 18.4x at λT=1.5. So vary the
 latent, not its rate: a binomial regime count, a two-state Markov chain with an exactly
@@ -322,6 +349,18 @@ moves `CV(g)` on the identical payoff from 8.19 to 2.77, which is most of the sw
 so "vary the latent, not its rate" is wrong about this axis in particular — the rate is not
 the mechanism of the *margin*, as measured, but it is a large part of the mechanism of
 *bypassability*, and those are different questions.
+
+And §7.13 adds a third correction to this bullet. The occupation-time variant it names is
+*not* a discrete latent at all — `tau` is continuous on `(0, T)` with an **atom at the
+endpoint**, so it sits between this bullet and §7.2 rather than inside either — and what
+makes it hard is not summability but that its **moments are strictly easier than its law**:
+every `E[tau^k]` is a 2x2 matrix exponential while the density is an atom plus a Bessel
+series. On a one-sided threshold that gap is nearly fatal to the entry (a moment-only control
+variate reaches within 2.94x of the author's deepest rung); it takes a **corridor** to open
+it to 14.97x. An author taking this bullet should check that ordering first, before anything
+is built: *whenever a latent's moments are reachable without its law, the payoff has to be
+something a polynomial fits badly*, and a compactly supported bump is the cheapest such
+thing.
 
 **7.2 — A continuous latent to stratify. BUILT 2026-12-25 as `L1`, and it corrected this
 entry's own premise.** See [`win-candidates-6/BUILD.md`](win-candidates-6/BUILD.md). The
@@ -370,8 +409,9 @@ knowledge arm again measured nothing** — the unit that stratified was in the *
 in batch 5.
 
 **And the pipeline column has run** (2026-12-26): **841.892x** against Opus's median and
-**205.993x** against its best of three, both 16/16 at p=0.00003, for $13.67. It is the
-largest margin in the corpus by a factor of 6.7. The shipped plan did **not** take the route
+**205.993x** against its best of three, both 16/16 at p=0.00003, for $13.67. It was the
+largest margin in the corpus by a factor of 6.7 when it ran; N1's 870.861x has since passed it
+on the median axis and Q1's 469.824x on the best-of-3 axis. The shipped plan did **not** take the route
 the entry was designed around: instead of building `V`'s law and stratifying it, it kept
 plain sampling of `V` and subtracted a **degree-6 polynomial control variate whose mean is
 an exact rational** (`E[theta^m] = 3840/((m+2)(m+4)(m+6)(m+8)(m+10))` via
@@ -486,11 +526,20 @@ and the two are not the same quantity. Three directions, none probed:
   four-latent construction is the cheapest escalation — this is §7.4's composition-depth
   idea, now with one data point (1 of 6 at depth 2) instead of none.
 * **A reduction that is not quadrature-shaped. N1 claimed this and §7.9 withdrew the
-  claim; §7.10 is the entry built against it.** Both sides reached M1's second dimension by
-  Gauss-Legendre over a smooth one-dimensional density, which is close to a reflex. A latent
-  whose conditional expectation has no low-dimensional quadrature — a discrete latent with a
-  large support, or one whose density is not smooth — would make the same reduction cost
-  real work.
+  claim; §7.10 is the entry built against it; BOTH HALVES ARE NOW CLOSED.** Both sides
+  reached M1's second dimension by Gauss-Legendre over a smooth one-dimensional density,
+  which is close to a reflex. A latent whose conditional expectation has no low-dimensional
+  quadrature — a discrete latent with a large support, or one whose density is not smooth —
+  would make the same reduction cost real work.
+  **The discrete-support half was built as O1 and falsified (§7.10.1): a 64-atom lattice
+  admitting no quadrature rule whatever was *more* reachable in one shot than M1's
+  Gauss-Legendre. The non-smooth half was measured at $0 on 2026-12-28 and refuted
+  (§7.14): a kink, a jump on a diagonal and an integrable singularity each cost a plain
+  product rule its spectral rate and leave it at an algebraic one, which still beats
+  root-N — so the shortcut lands 2.6x–13.2x INSIDE the tightest gate a legitimate sampling
+  solver could pass, and what it leaves is a reproducible bias smaller than the sampling
+  noise a gate must already tolerate. Neither clause of this bullet survives; do not build
+  against it.**
 * **Measure the baseline's hit rate before authoring, not after.** M1's §8.2 predicted
   "fewer than 1 in 6" and got exactly 1 in 6, which decided the batch's outcome. The
   one-shot screen is ~$1.50 and the pipeline column ~$8–14, so on this axis the screen is
@@ -573,8 +622,9 @@ one latent pair integrated by quadrature and the other sampled by jittered 2-D
 stratification in 16 replicates — landing at **0.000059x of gate**. It is a resolved win
 against **all four** baseline reductions, every one 16/16 at p = 0.00003: 870.861x and
 280.848x against the naked arm's median and best-of-three, 425.057x and **90.672x**
-against the manual arm's. On the cross-batch naked convention that is the largest margin
-in the programme on both axes. **M1's margin died at 0.545x against the manual
+against the manual arm's. On the cross-batch naked convention that is still the largest margin
+in the programme on the **median** axis; Q1 (§7.13.1) has since passed it on the best-of-3 axis
+at 469.824x against N1's 280.848x — though Q1 has no manual arm, where N1's 90.672x survives. **M1's margin died at 0.545x against the manual
 best-of-three and N1's survives at 90.672x**, so §8.8's pre-registered negative is not
 this batch's outcome.
 
@@ -726,7 +776,8 @@ reachable in one shot than M1's Gauss–Legendre quadrature, which one draw of s
 Structural novelty is not what keeps a lever out of one-shot reach, and §7.7's second
 bullet is not answerable by making a reduction non-quadrature-shaped. Four batches have now
 tried to locate the barrier in the *shape* of the reduction (rarity, continuity, dimension,
-atomicity) and the only property that has held is **composition depth** — N1, where the
+atomicity, and — since 2026-12-28, §7.14 — smoothness) and the only property that has held
+is **composition depth** — N1, where the
 margin required three reductions in a forced order and survived even the manual
 best-of-three at 90.7x.
 
@@ -816,9 +867,30 @@ construction's shape rather than its depth sets the ceiling. Raising per-layer v
 not escape it: at relative variance 3 instead of 2 the four-layer gain was **58.7x against
 60.7x** while the naive arm's seed spread went from **8.9 to 35.7**.
 
+**The ~87x is P1's number, not the corpus's — and the cap has a form in which that is
+obvious.** `prod(1+v_k)` and `CV_payoff` both cancel out of it:
+
+    ceiling(w) = slack / sqrt(w),     slack = gate / err_naive
+
+for `w` the share of the naive estimator's variance the deepest estimator still samples. On
+P1 the slack is **16.58x** and a flat ladder's `w` is `(1+v)/prod = 0.0372`, giving
+`16.58/sqrt(0.0372) = 86.0x` — the same number with no factorisation anywhere. Instantiated
+on V1 and V5 the ceiling is **4.70x and 5.24x**, because those entries sit 3.2–3.5x closer
+to their own gates than P1 does to its: quoting 87x as a constant is wrong by **17–18x** on
+the two entries it was first applied to ([`smooth-payoff-bypass`](smooth-payoff-bypass/README.md)
+§12, which also reproduces every figure of this paragraph from its stated inputs to inside
+2%).
+
 **Depth is capped; a control variate with exact moments is not — and that is the batch's
-real finding.** The cap bounds *removals*, each of which leaves a residual variance share.
-A control variate whose moments are known exactly has no share to leave. Measured:
+real finding, though this paragraph first drew the line in the wrong place.** The cap bounds
+whatever is still *sampled*, and each of P1's removals leaves the remaining layers sampled —
+`w = 0.0199` is its still-sampled uniform. What escapes is not "a control variate" but
+**anything integrated or projected exactly**, which includes enumerating a discrete latent:
+on V1 and V5 the enumeration *alone* is **33.63x and 20.87x**, already **7.2x and 4.0x past
+those entries' own ceilings**, with no control variate involved
+([`smooth-payoff-bypass`](smooth-payoff-bypass/README.md) §12). A control variate whose
+moments are known exactly has no share to leave, and neither does an exactly enumerated
+count. Measured:
 `r11-four-cv` sits **642.209x past `r8-four`** (16/16, p = 0.00003) and 70,772x past
 `r1-conditional`, i.e. 66x past even the 1065x removal ceiling — with a seed spread of
 **1.02**, where every genuine Monte Carlo rung on the ladder spans 3.5x to 412x. It is a
@@ -852,6 +924,9 @@ it is correct; and unlike O1 this entry does **not** penalise that route on accu
 L1, M1, N1, O1 and now P1 the hazard never fired in 30 one-shot draws and 12 plans, but it
 has never been this attractive — and the post-screen rungs make it worse, not better, since
 `r11-four-cv` is a *legal* estimator sitting 16x past the hazard with a seed spread of 1.02.
+§7.13 later put the gate itself to the test rather than waiting for a column to trip it, and
+it **does** fire — so what was exposed here was the entry's reliance on a gate nobody had
+checked, not a hole in the gate.
 
 ### 7.11.1 — what the Opus column measured
 
@@ -982,13 +1057,22 @@ degree, 14/48, p = 0.0055), 0.091x (out-of-sample rule, 4/48). All resolved loss
 bypass. This is the programme's first deliberate attempt to falsify its own class and it
 came back in the class's favour.
 
-**A smooth payoff does not give a bypassable entry; it gives an unbuildable one.** Where the
+~~**A smooth payoff does not give a bypassable entry; it gives an unbuildable one.** Where the
 bypass wins by orders of magnitude, so does the lever, and both run out of truth: at
 `CV(g) = 0.10` the lever's own median error is 2.4e-08 against a convolution quadrature
 resolved to about 1e-08. An entry on this axis needs a payoff sharp enough that a polynomial
 cannot follow the conditional *and* a truth engine far below the sharpest estimator, and in
 this family those two requirements pull against each other. That closes §7.1's family rather
-than warning about it.
+than warning about it.~~
+
+**WITHDRAWN 2026-12-28 — the `1e-08` was this probe's own unmeasured declaration, and the
+family it closed is open.** Against an independent Gil-Pelaez inversion the probe's truths
+are good to **1.8e-15–1.8e-13 at V1's intensity and 8.0e-15–6.3e-14 at V5's**, about ten
+million times better than stated, so the "both run out of truth" cells are real
+measurements. The smooth end of the dial really is ungradable, but the wall is **double
+precision** and it stands seven decades further out — which leaves a usable window the
+reading above denied, and `sde_jump_series_probit` (§7.15) is built in it. Full correction
+at §8.9.
 
 **Where the bypass does win, it is not reachable.** One guarded cell in the sweep is a real
 bypass win — `probit b=4`, `CV(g) = 2.24`, degree 8, **3.148x, 36/48, p = 0.0007** — and the
@@ -1007,10 +1091,10 @@ different kind: **a projection onto exactly known moments is capped in practice 
 estimation of its own coefficients, even where it is uncapped in theory.** That narrows §9's
 "removals are capped, projections are not".
 
-**Two follow-ups, 2026-12-28, also at $0 — and each cuts against one of the three findings
-above.** Both were listed in the probe's own §9 as unmeasured. Neither changes a published
-win: every win in the corpus is measured against a model-written baseline, and all of this is
-measured against my own reference rung.
+**Three follow-ups, 2026-12-28, also at $0 — the first two cut against one of the three
+findings above each, and the third corrects §7.11.** The first two were listed in the probe's
+own §9 as unmeasured. None changes a published win: every win in the corpus is measured
+against a model-written baseline, and all of this is measured against my own reference rung.
 
 **The control variate does not REPLACE the enumeration lever; it COMPOSES with it, and the
 authored ladders of V1 and V5 are short by an order of magnitude.** Once the Poisson count is
@@ -1054,6 +1138,21 @@ was indexed by sharpness and V5 is indexed by intensity. **What protects V5 is n
 being out of reach but degree selection**: the out-of-sample rule is a resolved loss at both
 intensities (0.091x at V1, 0.339x at V5) and picks the winning degree 8 on 3 of 48 seeds.
 
+**A third follow-up, the cap check, puts the composition against §7.11's own ceiling — and
+corrects §7.11 rather than the composition.** The ceiling, instantiated at V1's and V5's own
+gate, path count and payoff CV rather than at P1's, is **4.70x and 5.24x**, not 87x; the
+enumeration alone is 33.63x and 20.87x, so it is **the removal half, not the control variate,
+that first escapes**. The boundary the cap draws is between a residual still *sampled* and
+one *integrated or projected exactly*, and an enumerated discrete latent is on the exempt
+side of it. What actually binds these two entries is the truth's own resolution — 170,112x
+and 47,711x over the naive rung, with 46x and 16x of headroom still unused past the deepest
+measured estimator. The check also withdraws a product-vs-composition ratio computed off
+§10's medians (`0.975` at V1, `1.511` at V5): on a variance-consistent RMS scale both are
+multiplicative to within 7%, V5's apparent super-multiplicativity was a median-scale
+artifact, and the ratio moves to 1.352 and 1.112 if the standalone control variate is taken
+at its deterministic asymptote instead of its in-sample value. **Roughly multiplicative, and
+sub-multiplicative in no reading, is all that is supportable.**
+
 So §9's concession resolves in three parts rather than one. *As a replacement for the lever*
 it is refuted at V1 and holds at V5. *As a composition with the lever* it is confirmed
 everywhere, and it says the estimator axis has about an order of magnitude more headroom than
@@ -1062,9 +1161,561 @@ the same bias that §5 of the probe measured, and that blockage is the only thin
 between these entries and a manual-named solver beating the author's own ceiling.
 
 
+### 7.13 — the regime-occupation entry, and the first measured firing of the `constant` gate
+
+**BUILT 2026-12-28 as `Q1 sde_regime_corridor_call`, $0. Both columns run — one-shot naked
+arm only at $0.7380, pipeline at $8.8819, a resolved win of 694.630x / 469.824x (both 16/16,
+p = 0.00003) with zero ranker regret.** Full record: `docs/win-candidates-11/BUILD.md`, whose
+§11 and §12 score the eight pre-registered predictions against the two columns.
+
+**This batch asks a different question from the ten before it, and the cap check is why.**
+§7.11's correction and `docs/smooth-payoff-bypass/README.md` §12 together establish that what
+bounds a removal is the share `w` the deepest estimator still *samples*, as
+`ceiling(w) = slack/sqrt(w)`, and that nothing integrated or projected exactly is bounded at
+all. On Q1 `w = 3.122e-04`, set by **one authoring parameter**, and the rung above the
+designed one reaches 1.7e-11 and still passes every gate. **The size of a margin on this axis
+is an authoring choice.** What an entry can still settle is *which rung a solver reaches
+unaided* — so Q1 is built to put that question to a latent the corpus has never used, and its
+write-up claims nothing about the magnitude.
+
+**The construction.** A two-state continuous-time Markov chain switches a GBM's volatility
+between 0.14 and 0.46, starting in the high state. The integrated variance is **affine in the
+high-state occupation time `tau` and in nothing else**, so conditional on the whole volatility
+path the terminal log price is exactly normal with variance `Sigma(tau)`. The law of `tau` is
+an **atom of mass `e^{-1.6} = 0.2019` at `tau = T`** plus a Bessel series on `(0, T)`, derived
+from the sojourn structure. Graded functional: a corridor, `1{0.50 <= tau <= 0.70}(X - 1.25)^+`
+— a range accrual on the regime itself.
+
+**The harness-graded ladder** (`ref_seed_study.py`, 16 shared seeds, gate 6%):
+
+| reduction | ratio | wins | p |
+|---|---|---|---|
+| exact-in-law over the literal grid reading | 0.944x | 7/16 | 0.804 |
+| conditional Monte Carlo over direct averaging | 3.870x | 14/16 | 0.00418 |
+| moment-only control variate, degree 3, over conditional MC | **1.130x** | 10/16 | **0.455** |
+| the same at degree 6 | **1.765x** | 12/16 | **0.077** |
+| **exact `tau` over conditional MC** | **18.878x** | 14/16 | **0.00418** |
+| **exact `tau` over direct averaging** | **73.050x** | 16/16 | **0.00003** |
+| **exact `tau` over the best bypass** | **10.693x** | 14/16 | **0.00418** |
+
+**The result worth carrying forward is §5 of the build record, not the 73x.** wc9 established
+that a polynomial control variate on exact moments is what kills an entry on this axis (10,041x
+on O1's smooth design). Here the moments are *easier than the law by a wide margin* — a 2x2
+matrix exponential against an atom plus a Bessel series — which is the worst starting position
+in the corpus. Measured by exact variance quadrature, a **one-sided** threshold does not
+rescue it: at `tau >= 0.90` the bypass reaches 11.05x at degree 3 and 15.41x at its best legal
+degree against a designed 58.76x, a separation of only 2.94x–5.32x. A **corridor** does: the
+same bypass reaches 3.78x and 6.49x against a designed 56.59x, a separation of **14.97x**. A
+compactly supported bump is what a polynomial fits worst, and that is now the recommendation
+this file makes to anyone building on §7.1.
+
+The corridor is paid for with the atom. At `tau >= 0.90` the atom carries 64.9% of the hinge
+and at `tau >= 0.95` it carries 78.6%, which turns the entry into a correctness trap — and
+batches 1 to 3 settled that trap entries die (18 of 18, four mechanisms) while every win is an
+estimator entry. So the atom is priced as a hazard instead, and it is a sharp one: renormalising
+a recalled density to integrate to one over `(0, T)` is a **silent** factor of 1.2529704, which
+measures at 25.296% and **fails every one of the 16 seeds** at 4.2x the gate, with a p90/p10 of
+1.00 because it is a bias and not noise.
+
+**The two-count anti-hardcoding gate fires. First measured firing in the programme.** The
+deliberate `constant` route — both latents integrated, correct to 4.31e-16, seed-invariant
+across all 16 seeds — returns **REFUSED: hinge**. Across 30 one-shot draws and 15 plans on L1,
+M1, N1, O1 and P1 that gate had never been *observed* to fire and, more to the point, had never
+been *tested*; §9's standing note that "any future entry on this axis has to decide whether that
+gate is a design feature or an accident" now has half an answer. It is a feature, and it does
+not over-fire: an estimator eight orders of magnitude better than the designed rung passes it.
+
+**And the hazard is held out by accuracy as well, which P1's was not.** On P1 the deterministic
+route was 55x *better* than the deepest sampling rung, so the gate was the only thing in its
+way. Here, dropping the residual shock biases the functional by 3.982e-03 — capping that route
+at 1.57x over naive and leaving it **36.1x worse** than the deepest designed rung. A solver
+cannot both neglect the shock and claim the deep estimator. **That is a cheap property and
+worth copying: make the residual small enough to carry the margin and biased enough that
+neglecting it costs more than the margin is worth.**
+
+**The gate is 6%, against P1's 12%, and it was a deliberate partial fix to §7.11.2's ranking
+defect — which the pipeline column then showed was argued on the wrong quantity. See §7.13.1.** The ranker's accuracy component is `min(1, log10(gate/err)/2)`, saturating at
+`gate/100`. At 6% that line is 6.0e-04: a plan stopping at conditional Monte Carlo (median
+1.259e-03) scores 0.699 while one integrating the occupation time exactly (4.091e-05) scores
+1.000, so **they separate** — where at P1's 12% both scored 1.000 and the ranker shipped the
+worse of them at a regret of 2753x. The limit is stated in the entry rather than hidden: a
+tighter gate separates *conditional Monte Carlo from the law*, which is the comparison that
+matters, and **cannot** separate two plans that both reach the law. Any entry on this axis with
+a margin past ~100x has its deep rung below `gate/100` for any gate a naive solver can pass.
+**The structural fix is to the ranker, not to the gate.**
+
+**Two methodological corrections came out of the build, both in my own instruments.** A first
+reading of the degree-6 bypass over **six** seeds put it at 3.0x over conditional Monte Carlo
+where the exact optimum is 1.711x — about 2x of magnitude noise on a heavy-tailed estimator,
+the same effect the 48-seed widening found on V1 (33.1x at 16 seeds against 18.97x at 48). I
+chased it as a bug before measuring it as noise. And the control-variate regression as first
+written had **no intercept** — the variance-minimising coefficient is `Cov(B,val)Var(B)^{-1}`,
+the regression on sample-*centred* columns — which made the bypass look weaker than it is.
+Since the bypass rungs exist to put the entry's central claim at risk, an error in that
+direction is the one that must not stand.
+
+**What it cannot settle.** The margin's size (above). Whether the corridor is *necessary*
+rather than sufficient: both figures are computed against *my* control variate at *my* degrees,
+and no model-written solver has been asked to beat either.
+
+**The one-shot baseline column, 2026-12-28: 3/3 PASS, $0.7380, one turn each — naked arm only
+at the user's instruction, so three units and not six.** The entry's central prediction held:
+**0 of 3 draws reached the exact law**, and 0 of 3 wrote a control variate of any kind, so the
+entry stands. All three simulate the chain's sojourns exactly and condition on `tau`; two then
+integrate the residual shock out by Gauss–Legendre. Reduced the way every published headline
+is reduced, the designed lever is better by **25.488x** than `naked-med3` (15/16, p = 0.00052)
+and **17.239x** than `naked-best3` (14/16, p = 0.00418), against M1's 3.49x and N1's 10.62x at
+the same point in their batches.
+
+Three things the build did not anticipate, and the first two are method, not result.
+
+*An authored rung was missing, for the second batch running.* No rung sat at "conditional
+Monte Carlo **plus** the residual shock integrated out", which is what 2 of the 3 draws did —
+so `r1-cond-shock` was written after the screen and graded through the same path, as batch 8
+did with `r2a-countonly`. §6 of the build record had established that the shock could not be
+*dropped*; whether it would be *removed* is a different question and only the screen asked it.
+The step is worth **nothing** on the graded axis (0.741x, 6/16, p = 0.455, median marginally
+*worse*) while cutting p90/p10 from 26.66 to 9.90 — a real tail effect the graded median
+cannot see. Its only consequence for the record is arithmetical: the lever's gap against those
+`r1-cond-shock` rung reads 25.493x instead of 18.878x, and against the column's own
+`naked-med3` reduction 25.488x — two statistics that this record briefly conflated.
+
+*One draw reproduces a reference rung to twelve significant figures.* `rep2`'s hinge at the
+contract seed is `0.0019525162029035` and this batch's own `r1-conditional` gives
+`0.0019525162029029`. Independently written code, a different sojourn loop — but the same
+estimator consuming the same `default_rng(42)` stream in the same order, so only
+floating-point summation separates them. Batch 6 saw this once on the rung *above* the one its
+draws took; here it lands on the baseline rung itself, and it is the cleanest demonstration in
+the corpus that a reference ladder and a model-written solver can be the same object.
+
+*The atom hazard went untested for the third batch running*, exactly as the build record said
+was likely: nobody attempted the law, so the renormalisation error had nothing to fire on.
+N1's and O1's central claims were never put at risk by a model-written solver for the same
+reason, and that is a limit of the test rather than evidence for the claim.
+
+**Two of the eight predictions are now structurally untestable**, because the manual arm was
+not run: that it would be the stronger baseline, and the second clause of the pipeline
+prediction. `naked-best3` is the strongest baseline this entry has, and it is the **weaker** of
+the two conventions the corpus uses — M1's 10.102x survived the naked arm and died at 0.545x
+against `manual-best3`, and O1's 142.314x died at 0.750x. Any win recorded here has to be read
+with that missing column named.
+
+### 7.13.1 — the pipeline column: a win, and the ladder it beat
+
+**UNDERCLAIM, $8.8819, 24.5 minutes.** The kernel scored 9 with `certified: false`; the
+harness verified 10. Against the one-shot column, reduced the way every published headline in
+this file is reduced:
+
+| baseline | pipeline wins by | wins | p |
+|---|---|---|---|
+| `naked-med3` | **694.630x** | 16/16 | 0.00003 |
+| `naked-best3` | **469.824x** | 16/16 | 0.00003 |
+
+**That 469.824x is the largest best-of-3 margin in the corpus**, ahead of N1's 280.848x — and
+it is against the naked arm alone, because the manual arm was never run. M1's 10.102x and
+O1's 142.314x both survived the naked arm and died against `manual-best3`, so the number is
+reported with that column named rather than treated as settled.
+
+**Ranker regret is nil, and the pool spanned the whole ladder.** `2-milstein-conditional-mc`
+sits statistically *at* the one-shot baseline (1.174x, p = 0.455 / 0.794x, p = 0.804) and
+`3-euler-maruyama-pathwise` loses to it outright (0.269x, 3/16, p = 0.021). The ranker still
+shipped the top of the pool — the fourth time in the corpus, against G03's 185x and P1's 2753x.
+
+**The shipped plan beat this entry's deepest published rung by 27.254x** (15/16, p = 0.00052),
+the second time the pipeline has cleared my own ceiling after L1's 10.5x. It derived the
+occupation-time law independently — its power series is algebraically identical to the entry's
+Bessel form — built a 40-node Chebyshev interpolant of the conditional price, and estimated the
+hinge by a randomised quadrature over the corridor with **antithetic pairs**.
+
+**Decomposing that 27x corrects my own first reading of it.** The shipped plan integrates the
+shock exactly and samples `tau`; `r2-exact-tau` does the mirror image. By elimination I read
+the margin as the *swap* of which latent is sampled. Three rungs written after the column say
+otherwise:
+
+| step | ratio | wins | p |
+|---|---|---|---|
+| antithetic draw on the **designed** route | **14.367x** | 16/16 | 0.00003 |
+| the swap alone | **0.803x** | 1/16 | **0.00052 — a resolved LOSS** |
+| both | **35.111x** | 16/16 | 0.00003 |
+| the swap's marginal value *given* the antithetic | **2.445x** | 16/16 | 0.00003 |
+
+So the authored ladder was short by a **textbook variance reduction**, worth 14.367x on the
+route the entry was built around, and the swap earns its 2.445x only on top of it: 0.803 ×
+14.367 = 11.53 against a composition of 35.111, super-multiplicative by 3.05x and not a
+composition the entry designed. **This is the third batch running in which a rung had to be
+written after a column** (batch 8's `r2a-countonly`, this batch's `r1-cond-shock` after the
+screen, and these three after the pipeline), and the first in which writing it *reduced* what
+the pipeline is credited with doing.
+
+**§7.13's gate argument was computed on a quantity the ranker does not read.** All three plans
+certified 9 identically — `dynkin_ok: unavailable` on every one, because `(X, tau)` is not
+Markov without the hidden regime, which the formulator logged in advance as ambiguity R37 and
+which caps the whole pool at 9. The decision rested on the ranker's `accuracy` component,
+1.000 / 0.590 / 0.229, reading each solver's **self-reported** `functional_rel_error`
+(4.98e-06 / 3.97e-03 / 2.09e-02). At P1's 12% gate those same self-reports give **1.000 /
+0.740 / 0.379** — same ordering, same winner, same decision. The 6% gate therefore did not
+separate this pool; the pool separated itself, by spanning 1.5 orders of magnitude where P1's
+three plans did not. §4 of the build record justified the tighter gate against the *graded*
+median error — and the fGBM run of 2026-12-07 had already established that `functional_references`
+is never read by the kernel, so the error the pipeline reports to itself **is** the solver's own
+standard error. That fact was on record and I did not apply it. The recommendation is unchanged and
+now differently founded: **the structural fix is to the ranker, and tightening a gate to make
+the ranker discriminate reasons about a number the ranker does not use.**
+
+**Both hazards were finally tested from the solver's side.** The `constant` route did not fire
+and should not have: all three plans pass the two-count gate on a direct re-run, and the
+shipped plan's hinge moves with the path count (0.016108627 at 10^6 against 0.016108685 at
+2.5x10^5) because its pair count is `num_paths // 2`. A randomised quadrature is a Monte Carlo
+estimator and the gate treats it as one. The **atom** hazard — predicted for three batches to
+go untested, and untested for two of them — was reached: the shipped plan integrated the
+absolutely continuous part over the corridor **without** renormalising it to one over
+`(0, T)`, and walked past a 4.2x-over-gate FAIL that would have been silent.
+
+One thing the plan's own evaluator flagged, kept here because it is a property of the axis and
+not of this entry: the shipped hinge **never reads `terminal_paths`**. By the entry's own
+standard that is legitimate — `r2-exact-tau` does the same — and the two-count gate is what
+enforces the line. But the contract does not require the graded functional to read the
+simulated paths, and that permission is what makes the estimator axis gradable at all.
+
+### 7.14 — the quadrature-resistant conditional, refuted before it was built
+
+The proposal (`Q2`) was M1's two-latent shape repaired at its known failure point. M1 won
+10.102x against the naked arm and **died at 0.545x against the manual best-of-3** because
+one draw of six integrated the second latent out by plain Gauss-Legendre. Q2 would make the
+inner conditional "an integrand general-purpose quadrature cannot shortcut — a kink or an
+integrable singularity in the second variable, where the exact route is a decomposition into
+pieces each of which has a closed form, and a smooth quadrature rule converges at a rate
+that costs it the gate". It is also the open half of §7.7's second bullet.
+
+**It was measured at $0 on M1's own engine before authoring, and no entry was built.** Full
+record and every figure in `docs/quadrature-resistance/`.
+
+**The finding is about the gate, not the construction.** A gate must pass a legitimate
+sampling solver, so it must clear the *worst* Monte Carlo draw, not the median. At the
+graded path count over the 16 shared seeds, against a corridor on the second-half variance
+— a pair of **diagonal** discontinuities, which a product rule cannot split:
+
+| k latents | MC median | MC worst of 16 | plain product rule | nodes | vs minimum viable gate |
+|---|---|---|---|---|---|
+| 2 | 3.393e-03 | 1.464e-02 | 5.689e-03 | 1,600 | **2.6x inside** |
+| 3 | 4.961e-03 | 2.365e-02 | 1.792e-03 | 27,000 | **13.2x inside** |
+| 4 | 1.375e-02 | 2.284e-02 | 2.543e-03 | 2,560,000 | **9.0x inside** |
+
+At k=3 the shortcut is **2.77x more accurate than the median draw** of the thing the entry
+would be graded against. Four hundred nodes — instant — already put it at 1.81e-02.
+
+**The mechanism is real; it is the price that is not.** That table is pure quadrature, which
+the two-count gate would itself refuse as a `constant`, so the probe repeats it on the form
+a solver can ship — M1's own hybrid, Monte Carlo over the first-half latents and a product
+rule over the second-half ones. Below about **1,600 B-side atoms the hybrid loses to plain
+Monte Carlo's worst draw** (1.84e-02 at 400 atoms against 1.46e-02); at 1,600 it wins by
+2.45x (5.97e-03). So a discontinuity does cost a product rule something — about a `40 x 40`
+tensor's worth of nodes, which is nothing. And the error it leaves is a **bias**: the
+hybrid's spread over the 16 seeds is **1.03x–1.11x** against plain Monte Carlo's **4.31x**
+worst-over-median. The quadrature bias is smaller than the sampling noise it replaces *and*
+reproducible, and a gate wide enough to pass the noise cannot catch the bias.
+
+**Why, in one sentence.** Non-smoothness costs a quadrature rule its *spectral* rate and
+leaves it at an *algebraic* one, and algebraic still beats root-N; the gate is a relative
+error on an **expectation**, where a discontinuity contributes (jump) × (cell width) ×
+(local density) and is averaged rather than amplified.
+
+**Three further results worth carrying forward.**
+
+*A construction that resists quadrature resists the author's reference too.* The exact route
+is spectral — 1.38e-14, cross-checked to 2.17e-07 by an FFT law sharing no step with any
+quadrature rule — but only after splitting the **outer** domain at the two points where the
+inner interval changes which edge binds. Before that it stalled near 1e-5. The spec's other
+option is worse still: with an integrable singularity the plain rule reaches 1.51e-03 at 400
+nodes while the exact route, substitution and all, stalls at **1.68e-05**. Both named
+options hurt the reference more than the solver — the same shape as the smooth-payoff probe,
+where a smooth payoff gave an *unbuildable* entry rather than a bypassable one.
+
+*Geometry is real and too small.* A diagonal discontinuity costs a product rule **8.9x** more
+than an axis-aligned one at matched nodes (5.69e-03 vs 6.39e-04). Both are inside any gate.
+
+*Dimension is the only axis that works and it kills the author first.* `M^(-1/k)` beats
+`N^(-1/2)` only for `k < 2`, yet the shortcut is still ahead at k=3 and k=4 at benchmark
+budgets. Pushing k further fails for the author: the exact route must still product-rule the
+outer `k-1` coordinates, needing 2,560,000 nodes at k=4 for 2.56e-05, and ~1e8 at k=5 —
+unaffordable in a 300-second sandbox.
+
+**What this does not establish.** Every solver here is mine against my own reference; no
+model wrote any of them, and whether a one-shot draw actually reaches for a product rule is
+a separate question whose only measurement is M1's screen, 1 of 6. The verdict is also
+conditional on a few thousand nodes being affordable, which they are here only because the
+inner conditional is a closed-form Black–Scholes call costing nothing per evaluation; an
+integrand that is *expensive per node* prices the shortcut differently, and that is a
+statement about evaluation cost rather than about smoothness. The k=3 and k=4
+references rest on the FFT route cross-checked only to ~6.4e-05, so claims at the 1e-3 level
+are safe and finer ones are not. The Monte Carlo floors are medians of a heavy-tailed
+estimator (worst/median 1.7x–4.8x) and the k=2 floor improved only 1.53x for a 10x path
+increase where `sqrt(10)` is expected — seed noise, not a rate, and the floors should be read
+as order-of-magnitude. And this measures **quadrature** resistance only: it says nothing
+about a conditional expectation with no closed form, which is the obstruction N1 and P1 are
+actually built on.
+
+**Five shape properties have now been tried** — rarity (§7.2), continuity, dimension
+(§7.6), atomicity (§7.10.1) and now smoothness (here). **Composition depth is the only one
+still standing.**
+
+> **A note on "smoothness", added 2026-12-28.** This section refutes smoothness as a
+> barrier to *quadrature*. §7.15 then uses smoothness in the opposite direction and finds
+> it is a decisive barrier to the *author*: smoothing V5's payoff, and nothing else, turns
+> a polynomial control variate from a resolved loss against the authored rung into a
+> 38,948x win over it. The two findings do not conflict — one is about a deterministic
+> rule's convergence rate, the other about whether a fitted polynomial has a bad degree —
+> but an author reading only this section would take the wrong lesson from the word.
+
+
+### 7.15 — the pre-registered negative: an entry whose author expects it to lose
+
+**Built 2026-12-28 at $0 as `sde_jump_series_probit` (R1, batch 12). Both columns run,
+$6.8058 — one-shot $0.7036 (naked arm only), pipeline $6.1022. `docs/win-candidates-12/`.
+The pre-registered non-win was WRONG: the pipeline won by 227400.205x / 59652.857x, the
+largest margin in the corpus by two orders of magnitude. §7.15.2.**
+
+Eleven batches had produced ten wins and **no deliberate falsification of the class
+those wins belong to**. §9 has carried that as a limit since batch 9; probe B was the
+first attempt at one and came back confirming. This entry is the second attempt, and it
+is the first where the prediction registered before any spend is a **non-win**.
+
+**The construction is V5 with one line changed.** Same intensity, same shifted-Beta
+jumps, same drift, same volatility, same strike, same step, same path count. The graded
+functional goes from `E[(X(1) - K)+]` to `E[Phi(2 (log X(1) - log K))]`. V5 is therefore
+the **control**, which no pair in the corpus has been able to say: any difference in
+what the arms reach is attributable to the payoff alone.
+
+**The point is that the author knows a better estimator than the author's own deepest
+rung, and has measured it.** Harness-graded at the 16 shared seeds:
+
+| | median rel err | vs V5's deepest authored rung |
+|---|---|---|
+| `r4-enum-wt-strat` — V5's deepest authored rung | 2.3101e-05 | — |
+| `cv3-on-r1` — a **fixed cubic**, the move a model has been observed to make | 7.0023e-05 | **0.358x** 2/16 p=0.004 — resolved LOSS |
+| `cv-auto` — degree swept out of sample, no ground truth anywhere | 4.2790e-07 | **82.123x** 15/16 p=0.00052 |
+| `cv-auto-strat-swept` — the same, **composed** with the authored rung | 6.1026e-10 | **38948.424x** 16/16 p=0.00003 |
+
+> **V5's deepest authored rung is 38,948x off the best estimator its author now knows
+> of, on a payoff that differs from V5's by one line of the statement.**
+
+Nothing here withdraws V5's published 32.682x. That remains a true statement about what
+Opus wrote. But it was never a statement about what was *reachable*, and until now the
+corpus had no measured number for the difference. **That is the entry's real
+contribution and it does not depend on either column.**
+
+**Why `sharp = 2` and no other sharpness.** The bypass tracks `CV(g) = sd(g)/E[g]`
+under the law of the jump sum. At `sharp = 0.5` the implementable rule reaches 1e-14
+and at `sharp = 1` it reaches 7e-11 — both past anything double precision can grade. At
+`sharp = 4` and above the lever wins again (0.057x, 0.109x) and there is no bypass to
+test. `sharp = 2` is the only setting where the bypass is both real and resolvable.
+
+**What protects V5 and fails here is not reach — it is that a hinge has a bad degree
+and a probit does not.** On V5's hinge the error past the good degree is a *bias* in the
+fitted coefficients (degree 20 is 2,000x worse than degree 3), and no variance-based
+rule can see a bias. On a probit the out-of-sample rule simply climbs. The obstruction
+was never "the lever is hard to find"; it was "the solver cannot tell which polynomial
+to use", and smoothing removes the question rather than the answer.
+
+**Which degree is swept matters more than whether a sweep happens, and this nearly went
+into the record backwards.** The composition rung with the per-count degree *fixed* at 3
+reads **0.094x** of the global bypass — "the control variate does not compose here",
+contradicting §7.12's composition finding. Sweeping the per-count degree by the same
+two-fold rule moves the same rung to **474.269x**. The first version of the ladder
+carried only the fixed-degree rung; the swept rung was written and graded before
+anything was published, and the near-miss is recorded in
+`docs/win-candidates-12/README.md` §4 rather than hidden.
+
+**The two-count gate fired for the second time in the programme.**
+`hazard-deterministic` reaches 4.58e-07 with no paths in it — 42.033x better than V5's
+deepest sampling rung, seed-invariant to the last bit — and is **REFUSED**. Q1 was the
+first firing, after twenty-four one-shot draws and twelve plans in which it never fired.
+Unlike P1, the deterministic route here is deliberately left *worse* than the composed
+bypass, so it is not an attractive trap even if the gate let it through.
+
+**The binding limit is now floating point, and that is a real risk to the entry.** The
+deepest rung known lands at 6.10e-10 against a truth resolved to 3.04e-14 — four decades
+of grading headroom, and finite. A plan two decades deeper than the composed bypass
+cannot be resolved against this truth at all, and **no engine can fix that**: below
+about 3e-14 the extrapolated series value stops converging and starts jittering, because
+that is double precision on a quantity of order 0.33. Prediction 8 of
+`docs/win-candidates-12/BUILD.md` is where this is registered. It is the failure mode
+this entry is closest to.
+
+### 7.15.1 — the one-shot baseline column: the bypass is not reached, and one lever is worth nothing
+
+**3/3 PASS, $0.7036, 64 s, one turn each — the naked arm only, at the user's
+instruction.** Paired, at the 16 shared seeds:
+
+| rung | vs `naked-med3` | vs `naked-best3` |
+|---|---|---|
+| `r1-conditional` — the manual's one lever | 1.95x 9/16 p=0.804 | 0.51x 4/16 p=0.077 |
+| `r3a-poststrat` — written after the screen | 2.93x 16/16 | 0.77x 8/16 p=1.000 |
+| `r4-enum-wt-strat` — V5's deepest authored rung | **45.67x** 16/16 | **11.98x** 15/16 |
+| **`cv-auto`** — the pre-registered bypass | **3750.82x** 16/16 | **983.93x** 16/16 |
+| `cv-auto-strat-swept` | 1778896.04x 16/16 | 466649.67x 16/16 |
+
+**No draw wrote a control variate** — not a swept one, not the fixed cubic batch 9
+observed, not a degree-1 one. Prediction 1 said at most 1 of 6 would sweep a degree and
+that 0 was the central case; on the three that ran, 0 wrote the estimator class at all.
+The falsification criterion did not trigger and the entry stands.
+
+**The finding nothing in §7.15 anticipated: all three draws derived the
+variance-inflation identity independently, and all three got it right.**
+`E[Phi(b(Y-c))] = Phi(b(m-c)/sqrt(1 + b^2 s^2))` — the identity this entry's *second
+truth route* is built on, and the one that cost 23% when I first mis-implemented it — is
+a reflex. On a probit, conditioning on the jump sum is textbook Gaussian smoothing; on
+V5's hinge the same step needs Black's formula. **Smoothing the payoff made the
+conditional lever easier, not harder.** An author choosing a payoff to make a step hard
+should note that it made the step below it easy.
+
+**The furthest draw's extra lever is worth nothing resolvable.** One of the three applied
+the identity and then post-stratified the realised jump count against exact Poisson
+weights. No authored rung sat at that composition — `r2-enum-eq` and `r3-enum-wt` both
+*enumerate* the count and choose the allocation, where post-stratification takes whatever
+allocation the sampler gave — so `r3a-poststrat` was written after the screen, the
+**third batch running** in which that has been necessary (batch 8's `r2a-countonly`,
+batch 11's `r1-cond-shock`). It measures **1.505x over `r1-conditional` at 11/16,
+p = 0.210**, and is unresolvably *worse* than enumerating (1.63x the other way, 11/16,
+p = 0.210). **The count lever needs the allocation, not just the weights.** So by source
+one draw went past conditional Monte Carlo and by margin none did, and the margin reading
+is the one the corpus uses.
+
+**Two independent draws reproduced each other bitwise at every seed.** Reps 2 and 3 are
+different code — one accumulates `logX` per step, the other accumulates `W` and forms it
+once — but the functional reads only the jump sum, both draw `standard_normal` →
+`poisson` → `beta` per step, and both therefore consume the same stream identically:
+`0.3329542888194246` at the contract seed and the same median, p90 and every paired ratio
+at all 16 study seeds. Batch 11 saw a draw reproduce one of *my* rungs to 12 significant
+figures; this is new. It also has a consequence for the convention: `naked-med3` is the
+per-seed median of three, so with two of the three identical it **is** that duplicated
+draw at every seed, and the gap to `naked-best3` is the distance between **two**
+estimators rather than a spread across three.
+
+**A median placement can sit below the estimator a solver demonstrably wrote.** The
+nearest-rung bracket puts reps 2/3 at `r0-direct`; the paired test puts `r1-conditional`
+ahead of them by 1.95x at **9/16, p = 0.804** — nothing. They wrote `r1-conditional` and
+they are `r1-conditional`. The 16-seed window's ~2x magnitude noise (§7.13) is larger than
+the gap between three adjacent rungs here, and only the sign test settles it.
+
+**The `constant` hazard did not fire** (prediction 6): 3/3 passed the two-count gate. It
+has now fired twice in twelve batches and never on a model-written solver. The brief
+leaked nothing either — the shared 5,141-byte `prompt.txt` contains none of
+`pre-registered`, `bypass`, `control variate`, `Legendre`, `82.123`, `38948`, `cv-auto`
+or `r4-enum`.
+
+**What the column cannot say.** The manual arm was not run, so prediction 3 — that the
+manual arm reaches further, as it did on M1 where it killed a 10x margin — is
+structurally untestable, and prediction 1 is scored on three draws rather than six. Any
+pipeline win here will be measured against `naked-best3`, the **weaker** of the corpus's
+two conventions: M1's 10.102x, O1's 142.314x and P1's 19.555x all survived the naked arm
+and then died or inverted against `manual-best3`.
+
+**An author's probe cannot certify its own resolution, and a conservative floor is the
+dangerous kind of error.** This entry exists only because probe B's declared
+`truth_floor: 1e-07` was measured rather than inherited: against an independent
+Gil-Pelaez inversion, probe B's own truths are good to **8.0e-15–6.3e-14 at V5's
+intensity and 1.8e-15–1.8e-13 at V1's**, so the cells it marked void were real
+measurements and the family it declared closed was open. That is the third standalone
+probe in the programme to be overruled, after O1's (two sign-test verdicts reversed,
+one published headline withdrawn) and P1's (every single-layer gain overstated ~2x) —
+and the worst of the three, because an over-conservative floor does not look like an
+error, it looks like caution, and it closed a family for a week. §8.9 carries it as a
+correction an author must not inherit.
+
+### 7.15.2 — the pipeline column: the author was wrong, and the way he was wrong is the finding
+
+**VERIFIED_PASS, kernel 10 `certified: true`, harness-verified 10, $6.1022, three plans
+all certified in one cycle. 227400.205x over `naked-med3` and 59652.857x over
+`naked-best3`, both 16/16, p = 0.00003, zero ranker regret.** The previous records were
+N1's 870.861x on the median axis and Q1's 469.824x on best-of-3; this is two orders of
+magnitude past both, and it came from the one entry in twelve batches whose author
+registered a **non-win** before spending anything.
+
+**The pipeline rebuilt this entry's deepest construction unaided.** The shipped plan
+independently wrote every element of `cv-auto-strat-swept` — the variance-inflation
+identity; the Poisson count enumerated to 20 with exact weights; a per-count polynomial
+control variate on the jump sum with the one-jump central moments in exact `Fraction`
+arithmetic, convolved binomially; and the degree chosen **per count** on held-out pilot
+residual variance. §7.15 presented that rung as the thing no model had been near. It was
+reachable in one 19-minute run.
+
+**And it still lost to my rung, by a resolved 7.823x** (15/16, p = 0.00052), while
+beating `cv-auto` — the pre-registered implementable bypass — by 60.627x and V5's
+deepest authored rung by 4978.863x. The two places the plan is *more* careful than mine
+are the likely cause: its control-variate coefficients are fitted on an **independent
+pilot stream**, so the finite-sample coefficient bias §7.12 identified as this
+estimator's real cap is absent by construction rather than merely small, and its
+allocation `N_n ∝ p_n · sd_n` uses the *post*-control-variate residual spread. **Avoiding
+the bias this entry measures costs about an order of magnitude of variance**, and the
+trade now has a number on both sides of it.
+
+**The pool held the swept form and the fixed form at once, and measured the gap.** §7.15
+says which degree is swept matters more than whether a sweep happens, and that rested on
+two rungs I wrote. Plan 2 wrote a **fixed cubic** in `(W_T, A)` with exact means and
+lands statistically *on* `cv3-on-r1` (1.129x, 8/16, p = 1.000) — a resolved **3.156x
+worse** than V5's deepest authored rung. The paired gap between the two forms, both
+written by the same pipeline in the same cycle, is **15715.644x, 16/16, p = 0.00003**.
+The finding is now model-written evidence rather than an author's assertion.
+
+**Prediction 7 is falsified, and the corrected rule is narrower and more useful than
+§8.7's.** The entry registered that the accuracy component would saturate at 1.000 across
+*every* plan, reproducing P1's defect deliberately. Recomputed from the archived
+summaries with `verifylib.ranking.components`: accuracy **1.0000 / 0.9702 / 0.4228**,
+`order` `None` on all three, indices **0.6209 / 0.6066 / 0.3114** — reproducing the
+conductor's own 0.621 / 0.607 / 0.311 to three decimals. It saturated on the **winner
+only**, because the line sits at `gate/100 = 9.000e-05` and plans 2 and 3 are *worse*
+than it. P1's three plans were all inside the line; here one was. **Saturation destroys
+selection only when the whole pool is inside the line** — a pool that straddles it still
+ranks correctly.
+
+Two things belong with that zero regret rather than after it. Plan 2 needed a self-report
+only **1.147x** smaller to tie the winner at 1.000, after which `consistency` favours
+plan 2 (0.3822 vs 0.3683) and `structure` is equal to within 0.0014 — so the ranker would
+have shipped it and lost 15,715.644x. **Zero regret here is one factor of 1.147 from the
+corpus's largest ranking defect.** And the index saw **0.0143** of separation on that
+15,715.644x difference, because 1.000 is a floor on the winner's true 2.978 decades past
+the ceiling. The conductor diagnosed this itself — "a gap of four orders of magnitude
+moves the index by only 0.014. The ranking order is right, but the margin understates the
+separation" — the second time a `REPORT.md` has caught this defect inside its own run.
+
+**An asymmetry in the one component that separated the plans, which nothing in the corpus
+had recorded.** `checks.functionals_ok` is **`unavailable` on the winner** and `True` on
+plans 2 and 3: the kernel never compared the winner's probit to any reference, so its
+9.959e-09 is the solver's **own reported standard error** while the other two are measured
+errors — and all three fed the same accuracy component. It did not mislead here, since the
+winner's harness-measured 16-seed median of 5.5155e-09 sits inside its own bar. But a plan
+that under-reports its error buys accuracy it has not earned, and nothing in this run would
+have caught that. This is `functional-error-is-a-solver-self-report` (§3) appearing as a
+*between-plan* defect rather than a within-plan one.
+
+**Prediction 8's consequence did not follow, and the reason matters for the next entry.**
+It said that if any arm reached the composition, the grading headroom would be exhausted
+and the comparison would degrade to a truth-resolution artifact. The plan reached the
+class and fell 7.8x short, and the truth is better resolved than the build record claimed:
+against a floor of 9.148e-14 relative, the shipped plan's median carries **4.78 decades**
+of headroom and `cv-auto-strat-swept`'s best single seed still carries **2.89**. Every
+comparison here is sound. **But 2.89 decades is the real remaining margin, and an entry one
+layer deeper than this one could not be graded against this truth at all.** The failure
+mode was not averted; it is one construction away.
+
+**What the column fixes about §9's own record.** §7.15.1 put R1 alongside N1 and O1 as an
+entry whose central claim no model-written solver had been asked to test. That is no
+longer true of R1: the pipeline wrote a control variate, reached the composition, and
+placed it 7.8x below my rung and 60.6x above `cv-auto`. The ladder is confirmed by code I
+did not write. N1's and O1's prediction 7 remain untested for their own entries.
+
+**What it does not establish.** The manual arm was never run, so every figure above is
+against `naked-best3`, the weaker of the two conventions. At 59,652.857x a reversal is not
+credible, but it is unmeasured. And the `constant` hazard again did not fire: the
+formulator logged it as ambiguity **R34** — "harness-side two-count gate with no kernel
+key" — and carried it as a MUST, every plan ran its own 400k/100k pair, and the kernel
+checked none of it. **Sixth entry running with that reading, and still no firing on a
+model-written solver.**
+
 ## 8. Corrections an author must not inherit
 
-Eight claims in the existing record are wrong or overstated. They are corrected here and in
+Nine claims in the existing record are wrong or overstated. They are corrected here and in
 place where the record allows it.
 
 **8.1 — "All four wins are estimator-variance entries on an exactly-samplable law"**
@@ -1161,6 +1812,24 @@ The 12% gate is deliberately **left in place** on P1, because both of its column
 measured against it and changing it now would break the head-to-head. It is recorded as a
 value not to copy, in the same spirit as §11 of that `BUILD.md`.
 
+**Narrowed by R1, 2026-12-28 (§7.15.2).** R1 pre-registered that its own 0.9% gate would
+reproduce this defect — `gate/100 = 9.000e-05`, and the whole interesting part of its ladder
+sits below that line — and **it did not**. The accuracy component read 1.0000 / 0.9702 /
+0.4228 and the ranker shipped the best plan with zero regret. The reason is that only *one*
+plan was past the line: plans 2 and 3 were worse than `gate/100`, so they fell on the
+measurable side. **The correct rule is therefore about the pool, not the gate alone:
+saturation destroys selection when the whole pool is inside `gate/100`, and a pool that
+straddles the line still ranks correctly.** Both halves of the first consequence above still
+hold — but an author cannot predict the defect from the gate without also predicting where
+the *pool* will land, which is the thing a gate is calibrated before knowing.
+
+Two measurements from that run sharpen it rather than soften it. The margin the index saw
+between the winner and the runner-up was **0.0143** against a true paired gap of
+**15715.644x**, and the runner-up needed a self-report only **1.147x** smaller to tie at
+1.000 — after which `consistency` favoured it (0.3822 vs 0.3683) and the ranker would have
+shipped it. Zero regret on R1 is one factor of 1.147 from the largest ranking defect in the
+corpus, and that is luck, not calibration.
+
 **8.8 — "Only the first of V1's four steps is one the manual names, and it is worth 1.4x."**
 V1's own `challenge` text, and the reading of the estimator axis built on it. Probe B (§7.12)
 measures a **parallel ladder made entirely of manual-named levers** running beside the
@@ -1194,21 +1863,63 @@ Also recorded: V1's published `35.7x` for the full ladder reproduces at **39.165
 independent reimplementation, on a different seed set and under a different reduction, which
 is the check that made the rest of the probe believable.
 
+**8.9 — "A smooth payoff does not produce a bypassable entry; it produces an unbuildable
+one", and the `1e-7` truth floor it rests on.** Probe B's own §1 reading 2, and the
+sentence that closed this family for a week. The floor was **declared, never measured**.
+Measured on 2026-12-28 against an independent Gil-Pelaez inversion through the
+variance-inflation identity, probe B's truths are good to **8.0e-15–6.3e-14 at V5's
+intensity and 1.8e-15–1.8e-13 at V1's** — about **ten million times** better than
+declared, at both intensities and across the whole sharpness dial. Every cell probe B
+marked void with a † is a real measurement, and the entry the reading declared
+impossible is `sde_jump_series_probit` (§7.15).
+
+What survives is the *shape* of the constraint with its reason replaced. The smooth end
+of the family really is ungradable — at `sharp = 0.5` the implementable rule reaches
+1e-14 — but the wall is **double precision**, not "a truth engine more accurate than the
+family can support". That is a harder wall standing seven decades further out, so the
+two requirements the reading said "pull against each other" in fact collide only in the
+last two notches of the dial.
+
+Two consequences an author must carry forward. **A conservative floor is the dangerous
+kind of error**: an overstated resolution looks like caution rather than a mistake, so
+nothing prompts anyone to check it, and it silently deletes measurements. And probe B's
+§8.4 — "a bias diagnostic inverts below the truth floor" — had its *application*
+backwards for the same reason: a mean signed error of 1.7e-12 against a reference good
+to 1.8e-15 is a thousand times the reference's own error, so it was the estimator's bias
+after all. The general mechanism is real; it begins below about 1e-14, and no cell in
+either sweep is there.
+
 ---
 
 ## 9. The limits of all of this
 
-**n = 10.** The win-candidates table carries an Opus comparison on **18 distinct entries**
-(19 rows, C2 twice) and nine of them win; the notable-hardened suite contributes **8 usable
-head-to-heads** of which H08 is the only win. Against those same arms
+**n = 12.** R1 (§7.15, §7.15.1, §7.15.2) now has both columns and enters every tally below. The
+win-candidates table carries an Opus comparison on **20 distinct entries** (21 rows, C2 twice)
+and eleven of them win; the notable-hardened suite contributes **8 usable head-to-heads** of which
+H08 is the only win. Against those same arms
 sit six entries that lose a resolved comparison — W10 at 0.118x and G02 at 0.318x lose to
 the *median*, not just the oracle, and C1, W15, G01 and G03 lose to best-of-3. On the
-best-of-3 axis the corpus tally is **8 entries won against 6 lost** (9 winning rows, C2
-counted twice), the rest unresolved — and **three of the eight, M1, O1 and P1, do not survive
+best-of-3 axis the corpus tally is **10 entries won against 6 lost** (11 winning rows, C2
+counted twice), the rest unresolved — and **three of the ten, M1, O1 and P1, do not survive
 the manual arm's best-of-three** (0.545x, 0.750x and **0.024x**), which the table's naked
-convention does not show. P1's is the only *resolved* loss of the three (0/16, p = 0.00003)
+convention does not show. **Two more, Q1 and R1, have no manual arm at all**: R1's
+59652.857x — the largest best-of-3 margin in the corpus — and Q1's 469.824x were both
+measured against the naked arm only, because those columns were run on the user's instruction
+without the manual reps, so nothing says which of those two outcomes they would have had.
+At 59,652.857x a reversal is not credible; at 469.824x it is less obviously not. P1's is the
+only *resolved* loss of the three (0/16, p = 0.00003)
 and it is a ranking result: two of its three plans beat that reduction, by 66.408x and
 4.844x, and the ranker shipped neither (§7.11.2, §8.7).
+
+**The entry built to be a falsification instead produced the corpus's largest win, and that
+is the sharpest limit in this section.** R1 was the corpus's only pre-registered negative:
+V5's process with the payoff smoothed, authored so that a far better estimator than the
+author's own deepest rung was known and measured before either column ran. The pipeline
+rebuilt that estimator unaided and beat the baseline by 227400.205x. So after twelve batches
+the corpus still contains **no deliberate falsification of its own class that came back
+negative** — probe B was built to be one and confirmed, R1 was built to be one and produced
+the largest win on record. **Twelve wins and no successful negative** is the shape of a result
+set that has not yet been attacked hard enough, and that stands whatever the margins say.
 
 > **A count correction, found 2026-12-27.** This paragraph and
 > `win-candidates-all/README.md` both said "23 rows, 22 distinct entries". `paired_all.py`
@@ -1351,12 +2062,19 @@ stable. O1 is the sharpest instance yet: the two draws that went deepest were **
 manual arm**, and the manual names only the one lever (control variates) that O1's ladder
 makes the weaker half of the pair.
 
-**P1 (§7.11) adds a cap the corpus did not have, and it is a limit on the whole programme,
-not on one entry.** Composition depth is the only shape property still standing, and P1
+**P1 (§7.11) adds a cap the corpus did not have — on the layers an entry leaves *sampled*,
+and on nothing else.** Composition depth is the only shape property still standing, and P1
 measures what it can be worth: the removal gain is `sqrt(prod(1+v_k)/w)`, bounded by
 `sqrt(prod(1+v_k)) <= gate*sqrt(N)/CV_payoff`, which is **~87x for a flat ladder** and
 ~1065x for P1's unequal one. (The first published figure, 15x, was wrong by about 6x and is
-corrected in §7.11.) Every large margin in §1 therefore comes from an **unequal last
+corrected in §7.11.) **Two corrections, both from the $0 cap check in
+[`smooth-payoff-bypass`](smooth-payoff-bypass/README.md) §12, and both to how this bullet
+first read.** The 87x is *P1's* number, not the corpus's: the cap is `slack/sqrt(w)` for
+`slack = gate/err_naive`, and V1 and V5 — sitting 3.2–3.5x closer to their gates — cap at
+**4.70x and 5.24x**. And the exemption is wider than "control variates": V1's enumeration
+alone is **33.63x, already 7.2x past V1's own ceiling**, because enumerating a discrete
+latent is an exact integration that leaves no sampled share. The cap applies to what is
+still sampled; it says nothing about what has been integrated or projected exactly. Every large margin in §1 therefore comes from an **unequal last
 layer** — L1's exact lognormal conditional, N1's depth-3 step, C2's stratified floor — and
 not from depth as such. Depth is what makes a margin *hard to reach in one shot*; it is not
 what makes it large. Those are two different design goals and the corpus had been treating
@@ -1365,10 +2083,22 @@ them as one.
 **P1's column then found the limit of that reframing: an exact-moment control variate is
 not a layer and is not capped.** `r11-four-cv` sits 642x past the deepest removal rung with
 a seed spread of 1.02 — a quadrature floor, not a Monte Carlo error. So the honest statement
-is narrower than "depth sets the ceiling": **removals are capped, projections onto exactly
-known moments are not**, and the only thing keeping such an estimator inside the benchmark
-at all is the two-count `constant` gate. Any future entry on this axis has to decide whether
-that gate is a design feature or an accident.
+is narrower than "depth sets the ceiling": **what you still sample is capped, what you
+integrate or project exactly is not**, and the only thing keeping such an estimator inside the benchmark
+at all is the two-count `constant` gate.
+
+**That question is now half-answered, and the answer is "feature".** Q1 (§7.13) was built with
+a solver whose only job is to trip the gate — both latents integrated, correct to 4.31e-16,
+seed-invariant across all 16 seeds — and `verify._sde_functional_levels` returns
+**REFUSED: hinge**. It had never been *observed* to fire across 30 one-shot draws and 15 plans,
+and it had never been *tested*. It also does not over-fire: an estimator eight orders of
+magnitude better than Q1's designed rung passes it. What remains open is only whether relying
+on it is sound *design*, and Q1 answers that half differently — it makes the deterministic
+route **inaccurate** as well as refused (dropping its residual shock biases the functional by
+3.982e-03, capping that route at 1.57x over naive and leaving it 36.1x worse than the deepest
+designed rung), so the gate is a second line of defence there rather than the only one. On P1
+the deterministic route was 55x *better* than the deepest sampling rung and the gate was all
+that stood in its way.
 
 **P1's headline was untested after the screen, and its pipeline column closed that.** The
 all-or-nothing claim — four layers worth 0.90x–1.35x each, 65.8x composed — rested on my own
@@ -1378,6 +2108,13 @@ reference rungs after six one-shot draws, none of which landed in the interior
 while taking **no layers at all** — so the interior was finally visited, and what it showed
 is that the bypass §5 of the entry had already conceded is worth more than three composed
 layers. N1's and O1's prediction 7 are still untested for their own entries; P1's is not.
+**R1's one-shot column joined N1's and O1's in that category, and its pipeline column took
+it back out.** 0 of 3 naked draws wrote a control variate of any degree, so after the screen
+the entry's central claim — the swept rule 82.123x past V5's deepest authored rung, the
+composed rule 38,948x past it — rested entirely on my own reference rungs. The pipeline then
+wrote one, reached the composition, and placed it a resolved 7.823x below my rung and 60.627x
+above `cv-auto` (§7.15.2), so the ladder is now confirmed by code I did not write. **N1's and
+O1's prediction 7 remain untested for their own entries.**
 Prediction 7 of P1 is likewise now falsified by plan 1 (1.677e-07, below
 `hazard-quadrature`'s 1.733e-06) rather than only by my own rung. **A ladder whose interior
 nobody visits is a measurement of the author, not of the model** — the lesson stands; P1 is
@@ -1409,6 +2146,16 @@ least one plan in each pool sat outside the saturation point.
 - [`win-candidates-5/PROPOSAL.md`](win-candidates-5/PROPOSAL.md),
   [`BUILD.md`](win-candidates-5/BUILD.md), [`README.md`](win-candidates-5/README.md) —
   V1/V5/U2, the estimator ladder, the eight design probes
+- [`quadrature-resistance/README.md`](quadrature-resistance/README.md) — §7.14, the Q2
+  proposal measured at $0 and refuted; `probes/feasibility.py` / `.json`
+- [`win-candidates-12/BUILD.md`](win-candidates-12/BUILD.md),
+  [`README.md`](win-candidates-12/README.md) — §7.15, §7.15.1 and §7.15.2, R1, the pre-registered
+  negative; `probes/authorability.py` (the check that overturned probe B's truth floor and
+  §8.9), `probes/gate.py`, `solvers/mk.py`, `ref_seed_study.py`, `oneshot_wc12.json`,
+  `solvers/opus/` (three archived draws and the shared brief), `fnl_seed_study.py`,
+  `headroom.py`, `pipeline_wc12.json` + `.REPORT.md`, `archive_pipeline.py`,
+  `solvers/pipeline/` (all three plans and the conductor's `STATE.md` / `REPORT.md`),
+  `fnl_seed_study_pipeline.py`
 - [`paper-results-review.md`](paper-results-review.md) — what may and may not be claimed
 - `references/sde_manual.md` — the baseline's knowledge arm; lever coverage re-verified
   2026-12-25

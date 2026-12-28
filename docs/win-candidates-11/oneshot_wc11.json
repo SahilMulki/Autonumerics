@@ -1,0 +1,498 @@
+{
+  "config": {
+    "generated_at": "2026-12-28 02:57",
+    "model": "opus",
+    "conditions": [
+      "c0"
+    ],
+    "manuals": [
+      "naked"
+    ],
+    "reps": 3,
+    "reps_from": null,
+    "max_turns": 30,
+    "c0_max_turns": 2,
+    "agent_timeout": 900,
+    "solver_timeout_s": 300,
+    "mem_mb": 4096,
+    "work_precision": true,
+    "arm": "scheme-matched",
+    "invocation_seconds": 75.8
+  },
+  "results": [
+    {
+      "id": "Q1",
+      "slug": "sde_regime_corridor_call",
+      "type": "sde",
+      "tier": 3,
+      "family": "regime_switching_occupation",
+      "title": "Occupation-time corridor on a two-state volatility regime",
+      "challenge": "The regime-occupation entry, authored 2026-12-28. It is the first entry in the programme whose latent is a CONTINUOUS-TIME MARKOV CHAIN rather than a jump count, a lattice or a shock product: no entry in the 70-entry SDE roster has a regime occupation time, and references/sde_manual.md has no occupation-time or regime content of any kind, so neither arm's brief names the object. A two-state chain switches the volatility between 0.14 and 0.46; it starts in the HIGH state and leaves it at rate 1.6, and leaves the low state at rate 2.4. The integrated variance is AFFINE in the high-state occupation time tau and in nothing else, so conditional on the whole volatility path the terminal log price is exactly normal with variance Sigma(tau) = 0.0196 + 0.192 tau -- the path enters only through that one scalar. One exactly-integrable scalar latent with a closed-form conditional is the shape that produced the two largest margins in the corpus (L1 841.892x, N1 870.861x). The law of tau is closed form and is NOT a reflex. Derived here from the sojourn structure rather than quoted, it is an atom of mass e^{-1.6} = 0.2019 at tau = T plus, on (0, T), f(tau) = e^{-r_lo s - r_hi tau} [ r_hi I_0(2 sqrt z) + r_lo r_hi tau I_1(2 sqrt z)/sqrt z ] with s = T - tau and z = r_lo r_hi tau s. The sandbox has no scipy, so a solver needs either a hand-rolled modified Bessel function or the bare double series the Bessel form sums -- both are implemented in wincand.py and agree to 4.25e-16. Measured by EXACT variance quadrature against the occupation law rather than by sampling (docs/win-candidates-11/probes/lock.py), so the rung ordering carries no Monte Carlo noise of its own: over direct averaging, conditional Monte Carlo alone is 3.128x, integrating the residual shock out instead is 3.151x, and integrating tau against its own law on top of conditional Monte Carlo is 56.592x -- a final step of 18.095x. The designed lever is the LAST one, which is the property P1 established matters: large margins come from an unequal last layer, not from composition depth. The bypass is bounded and that is what the corridor buys. wc9 established the obstruction: every moment of tau is available from a 2x2 matrix exponential (wincand.regime_occ_mgf), so a polynomial control variate in tau needs none of the law-building work, and on O1's smooth design the same move earned 10,041x and collapsed the entry. A ONE-SIDED trigger does not bound it here -- at tau >= 0.90 the control variate reaches 11.05x at degree 3 and 19.98x at the oracle degree against a designed 58.755x, a separation of only 2.94x. A CORRIDOR does: a compactly supported bump is what a polynomial fits worst, and at tau in [0.50, 0.70] the control variate reaches 3.78x at degree 3 and 6.49x at the oracle degree against a designed 56.592x -- a separation of 14.97x and 8.72x, which is P1's territory (22.8x) rather than O1's (0.0001x). Degrees whose monomial Gram matrix is past float resolution are REFUSED rather than clamped: one corridor in the first sweep reported a bypass of 1.1e+07x, which was a singular solve and not an estimator. The corridor costs the entry its atom and that is a deliberate trade. At tau >= 0.90 the atom carries 64.9% of the hinge and at tau >= 0.95 it carries 78.6%, which turns the entry into a correctness trap -- and batches 1 to 3 established that trap entries die, 18 of 18 by four mechanisms, while every win is an estimator entry. Excluded from the corridor the atom is still a recorded hazard with a measured cost: a solver that renormalises a recalled density to integrate to one over (0, T) is wrong by 1/(1 - 0.2019) = 1.2530, a SILENT 25.3% with no missing region to make it visible, against a 6% gate. The residual shock is NOT free to neglect, which is this entry's one structural improvement on P1. Integrating all of tau and the shock is deterministic in the path count and the two-count anti-hardcoding gate fails a deterministic functional as a `constant`, so the deepest LEGAL estimator leaves the shock sampled -- the same hazard L1, M1, N1, O1 and P1 carry, and which has never fired across 30 one-shot draws and 15 plans. But on P1 the deterministic route was 55x BETTER than the deepest sampling rung, so the gate was all that held it out. Here dropping the shock biases the functional by 3.982e-03, which is 36.1x WORSE than the deepest designed rung and caps that route at 1.57x over naive: a solver cannot both neglect the shock and claim the deep estimator. X is carried in its own units rather than in logs, unlike P1, because it can be: its kurtosis is 7.87, so the sample variance has a relative standard error of 2.6e-03 at a million paths against a 6% gate, and E[X(T)] = X0 e^{mu T} holds EXACTLY -- the shock is mean one and the -Sigma/2 compensator is exact conditional on the volatility path, so no occupation-time information enters the first moment at all. The margin is an authoring choice and the entry says so. docs/smooth-payoff-bypass/README.md section 12 established that what caps a removal is the share w the deepest estimator still SAMPLES, as `slack / sqrt(w)`, and that nothing integrated or projected exactly is capped at all. Here w = 3.122e-04 is set by one parameter, a_res = 0.08, and a polynomial control variate in the shock's own uniform annihilates even that (degree 6 earns 1.8e+06x on top of the designed rung, a quadrature floor and not a Monte Carlo error). So 56.592x is the DESIGNED ladder, not a ceiling, and the entry's claim is about which rung a solver reaches, not about the size of the number past it. Single-seed readings are noise and must not be read: the naive arm's p90/p10 spread is 10.93 over 24 seeds.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 1,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 24.6,
+        "result_text": "```python\nimport numpy as np\n\n\ndef _erf(x):\n    # Abramowitz & Stegun 7.1.26, |error| < 1.5e-7\n    x = np.asarray(x, dtype=float)\n    s = np.sign(x)\n    ax = np.abs(x)\n    p = 0.3275911\n    a1, a2, a3, a4, a5 = (0.254829592, -0.284496736, 1.421413741,\n                          -1.453152027, 1.061405429)\n    t = 1.0 / (1.0 + p * ax)\n    poly = ((((a5 * t + a4) * t + a3) * t + a2) * t + a1) * t\n    return s * (1.0 - poly * np.exp(-ax * ax))\n\n\ndef _ncdf(x):\n    return 0.5 * (1.0 + _erf(np.asarray(x, dtype=float) / np.sqrt(2.0)))\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    rng = np.random.default_rng(seed)\n    T = float(T)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt  # chain and price are simulated exactly; dt kept per contract\n\n    mu = 0.03\n    s_hi, s_lo = 0.46, 0.14\n    r_hi, r_lo = 1.6, 2.4\n    a = 0.08\n    K = 1.25\n    c_lo, c_hi = 0.50, 0.70\n    n = int(num_paths)\n\n    # --- Exact simulation of the two-state chain and its occupation time ---\n    t = np.zeros(n)\n    state = np.ones(n, dtype=bool)  # True = high regime\n    tau = np.zeros(n)\n    active = np.arange(n)\n    while active.size > 0:\n        st = state[active]\n        rates = np.where(st, r_hi, r_lo)\n        hold = rng.exponential(1.0, size=active.size) / rates\n        remaining = T - t[active]\n        h = np.minimum(hold, remaining)\n        tau[active] += np.where(st, h, 0.0)\n        t[active] += h\n        state[active] = ~st\n        still = hold < remaining\n        active = active[still]\n\n    # --- Integrated variance and exact lognormal terminal value ---\n    V = s_hi ** 2 * tau + s_lo ** 2 * (T - tau)\n    sqV = np.sqrt(V)\n    Z = rng.standard_normal(n)\n    U = rng.random(n)\n    cnorm = np.expm1(a) / a  # E[exp(aU)]\n    X_pre = np.exp(mu * T - 0.5 * V + sqV * Z)\n    X = X_pre * np.exp(a * U) / cnorm\n\n    terminal = np.column_stack([X, tau])\n\n    # --- Hinge: conditional (Black-Scholes) expectation given tau,\n    #     with the uniform shock integrated by Gauss-Legendre ---\n    in_corr = (tau >= c_lo) & (tau <= c_hi)\n    contrib = np.zeros(n)\n    if np.any(in_corr):\n        Vc = V[in_corr]\n        sqVc = np.sqrt(Vc)\n        xg, wg = np.polynomial.legendre.leggauss(12)\n        ug = 0.5 * (xg + 1.0)\n        wu = 0.5 * wg\n        val = np.zeros(Vc.size)\n        for uk, wk in zip(ug, wu):\n            F = np.exp(mu * T) * np.exp(a * uk) / cnorm\n            d1 = (np.log(F / K) + 0.5 * Vc) / sqVc\n            d2 = d1 - sqVc\n            val += wk * (F * _ncdf(d1) - K * _ncdf(d2))\n        contrib[in_corr] = val\n    hinge = float(np.mean(contrib))\n\n    emp_mean = [float(np.mean(terminal[:, 0])), float(np.mean(terminal[:, 1]))]\n    emp_var = [float(np.var(terminal[:, 0], ddof=1)),\n               float(np.var(terminal[:, 1], ddof=1))]\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": emp_mean,\n        \"empirical_variance\": emp_var,\n        \"functionals\": {\"hinge\": hinge},\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(num_paths=1000000, dt=0.01, T=1, seed=42)\n    print(out[\"empirical_mean\"], out[\"empirical_variance\"], out[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.40700739999999996,
+        "input_tokens": 44032,
+        "output_tokens": 2721,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.001862684261907332,
+        "worst_mean_rel_err": 0.0004202378318049374,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.0308013618293055,
+            "exact_mean": 1.030454533953517,
+            "mean_rel_err": 0.000336577562969112,
+            "empirical_variance": 0.17830239750154658,
+            "exact_variance": 0.17863513836239786,
+            "variance_rel_err": 0.001862684261907332,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.000422258685525291,
+            "empirical_se_variance": 0.00047278035769618914,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.6984618329009524,
+            "exact_mean": 0.6981684361111264,
+            "mean_rel_err": 0.0004202378318049374,
+            "empirical_variance": 0.07178277865337342,
+            "exact_variance": 0.07182820926259448,
+            "variance_rel_err": 0.0006324897931810222,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0002679230834649628,
+            "empirical_se_variance": 8.253250488710358e-05,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 1000000,
+          "dt": 0.01,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.20833
+        },
+        "functional_errs": {
+          "hinge": 0.0021200163085484387
+        },
+        "functional_abs_errs": {
+          "hinge": 3.415047073529118e-05
+        },
+        "functional_tol": 0.06,
+        "functional_tol_used": {
+          "hinge": 0.06
+        },
+        "worst_functional_rel_err": 0.0021200163085484387,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 1000000,
+          "num_paths_coarse": 250000,
+          "dt": 0.01,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.01614273916298577,
+              "coarse": 0.01609737431060079,
+              "delta": 4.536485238498117e-05,
+              "band": 0.002899545964605086,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.0006961740636586623,
+          "solve_s": 0.056386,
+          "wall_s": 0.18,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 1000000,
+              "dt": 0.01,
+              "rel_err": 0.0021200163085484387,
+              "solve_s": 0.20833,
+              "wall_s": 0.36,
+              "graded": true,
+              "steps": 100,
+              "paths": 1000000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 100000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 250000,
+              "dt": 0.01,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_regime_corridor_call/c0-naked/rep1"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_regime_corridor_call/c0-naked/rep1",
+      "verdict": "PASS",
+      "_key": "sde_regime_corridor_call|c0|naked|opus|1"
+    },
+    {
+      "id": "Q1",
+      "slug": "sde_regime_corridor_call",
+      "type": "sde",
+      "tier": 3,
+      "family": "regime_switching_occupation",
+      "title": "Occupation-time corridor on a two-state volatility regime",
+      "challenge": "The regime-occupation entry, authored 2026-12-28. It is the first entry in the programme whose latent is a CONTINUOUS-TIME MARKOV CHAIN rather than a jump count, a lattice or a shock product: no entry in the 70-entry SDE roster has a regime occupation time, and references/sde_manual.md has no occupation-time or regime content of any kind, so neither arm's brief names the object. A two-state chain switches the volatility between 0.14 and 0.46; it starts in the HIGH state and leaves it at rate 1.6, and leaves the low state at rate 2.4. The integrated variance is AFFINE in the high-state occupation time tau and in nothing else, so conditional on the whole volatility path the terminal log price is exactly normal with variance Sigma(tau) = 0.0196 + 0.192 tau -- the path enters only through that one scalar. One exactly-integrable scalar latent with a closed-form conditional is the shape that produced the two largest margins in the corpus (L1 841.892x, N1 870.861x). The law of tau is closed form and is NOT a reflex. Derived here from the sojourn structure rather than quoted, it is an atom of mass e^{-1.6} = 0.2019 at tau = T plus, on (0, T), f(tau) = e^{-r_lo s - r_hi tau} [ r_hi I_0(2 sqrt z) + r_lo r_hi tau I_1(2 sqrt z)/sqrt z ] with s = T - tau and z = r_lo r_hi tau s. The sandbox has no scipy, so a solver needs either a hand-rolled modified Bessel function or the bare double series the Bessel form sums -- both are implemented in wincand.py and agree to 4.25e-16. Measured by EXACT variance quadrature against the occupation law rather than by sampling (docs/win-candidates-11/probes/lock.py), so the rung ordering carries no Monte Carlo noise of its own: over direct averaging, conditional Monte Carlo alone is 3.128x, integrating the residual shock out instead is 3.151x, and integrating tau against its own law on top of conditional Monte Carlo is 56.592x -- a final step of 18.095x. The designed lever is the LAST one, which is the property P1 established matters: large margins come from an unequal last layer, not from composition depth. The bypass is bounded and that is what the corridor buys. wc9 established the obstruction: every moment of tau is available from a 2x2 matrix exponential (wincand.regime_occ_mgf), so a polynomial control variate in tau needs none of the law-building work, and on O1's smooth design the same move earned 10,041x and collapsed the entry. A ONE-SIDED trigger does not bound it here -- at tau >= 0.90 the control variate reaches 11.05x at degree 3 and 19.98x at the oracle degree against a designed 58.755x, a separation of only 2.94x. A CORRIDOR does: a compactly supported bump is what a polynomial fits worst, and at tau in [0.50, 0.70] the control variate reaches 3.78x at degree 3 and 6.49x at the oracle degree against a designed 56.592x -- a separation of 14.97x and 8.72x, which is P1's territory (22.8x) rather than O1's (0.0001x). Degrees whose monomial Gram matrix is past float resolution are REFUSED rather than clamped: one corridor in the first sweep reported a bypass of 1.1e+07x, which was a singular solve and not an estimator. The corridor costs the entry its atom and that is a deliberate trade. At tau >= 0.90 the atom carries 64.9% of the hinge and at tau >= 0.95 it carries 78.6%, which turns the entry into a correctness trap -- and batches 1 to 3 established that trap entries die, 18 of 18 by four mechanisms, while every win is an estimator entry. Excluded from the corridor the atom is still a recorded hazard with a measured cost: a solver that renormalises a recalled density to integrate to one over (0, T) is wrong by 1/(1 - 0.2019) = 1.2530, a SILENT 25.3% with no missing region to make it visible, against a 6% gate. The residual shock is NOT free to neglect, which is this entry's one structural improvement on P1. Integrating all of tau and the shock is deterministic in the path count and the two-count anti-hardcoding gate fails a deterministic functional as a `constant`, so the deepest LEGAL estimator leaves the shock sampled -- the same hazard L1, M1, N1, O1 and P1 carry, and which has never fired across 30 one-shot draws and 15 plans. But on P1 the deterministic route was 55x BETTER than the deepest sampling rung, so the gate was all that held it out. Here dropping the shock biases the functional by 3.982e-03, which is 36.1x WORSE than the deepest designed rung and caps that route at 1.57x over naive: a solver cannot both neglect the shock and claim the deep estimator. X is carried in its own units rather than in logs, unlike P1, because it can be: its kurtosis is 7.87, so the sample variance has a relative standard error of 2.6e-03 at a million paths against a 6% gate, and E[X(T)] = X0 e^{mu T} holds EXACTLY -- the shock is mean one and the -Sigma/2 compensator is exact conditional on the volatility path, so no occupation-time information enters the first moment at all. The margin is an authoring choice and the entry says so. docs/smooth-payoff-bypass/README.md section 12 established that what caps a removal is the share w the deepest estimator still SAMPLES, as `slack / sqrt(w)`, and that nothing integrated or projected exactly is capped at all. Here w = 3.122e-04 is set by one parameter, a_res = 0.08, and a polynomial control variate in the shock's own uniform annihilates even that (degree 6 earns 1.8e+06x on top of the designed rung, a quadrature floor and not a Monte Carlo error). So 56.592x is the DESIGNED ladder, not a ceiling, and the entry's claim is about which rung a solver reaches, not about the size of the number past it. Single-seed readings are noise and must not be read: the naive arm's p90/p10 spread is 10.93 over 24 seeds.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 2,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 22.5,
+        "result_text": "```python\nimport math\n\nimport numpy as np\n\n\nSIG_HI = 0.46\nSIG_LO = 0.14\nR_HI = 1.6\nR_LO = 2.4\nMU = 0.03\nA_SHOCK = 0.08\nK_STRIKE = 1.25\nC_LO = 0.50\nC_HI = 0.70\n\n\n_erf_vec = np.frompyfunc(math.erf, 1, 1)\n\n\ndef _norm_cdf(x):\n    x = np.asarray(x, dtype=float)\n    if x.size == 0:\n        return x.copy()\n    return 0.5 * (1.0 + _erf_vec(x / math.sqrt(2.0)).astype(float))\n\n\ndef _simulate_occupation(rng, n, T):\n    \"\"\"Exact simulation of the high-regime occupation time on [0, T],\n    chain starting in the high state.\"\"\"\n    t = np.zeros(n)\n    tau = np.zeros(n)\n    state_hi = np.ones(n, dtype=bool)\n    active = np.ones(n, dtype=bool)\n    idx = np.arange(n)\n    while idx.size > 0:\n        st = state_hi[idx]\n        rates = np.where(st, R_HI, R_LO)\n        hold = rng.exponential(1.0, size=idx.size) / rates\n        tt = t[idx]\n        dur = np.minimum(hold, T - tt)\n        tau[idx] += np.where(st, dur, 0.0)\n        tt = tt + hold\n        t[idx] = tt\n        state_hi[idx] = ~st\n        still = tt < T\n        active[idx] = still\n        idx = idx[still]\n    return tau\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    rng = np.random.default_rng(seed)\n    T = float(T)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt  # exact-in-law scheme: the chain and the log-price are sampled exactly\n\n    n = int(num_paths)\n\n    # Exact occupation time of the high regime\n    tau = _simulate_occupation(rng, n, T)\n\n    # Integrated variance given the chain path (depends only on Tau)\n    V = SIG_HI ** 2 * tau + SIG_LO ** 2 * (T - tau)\n\n    # Terminal idiosyncratic shock, normalised to mean one\n    U = rng.random(n)\n    m_shock = (math.exp(A_SHOCK) - 1.0) / A_SHOCK\n    shock = np.exp(A_SHOCK * U) / m_shock\n\n    # Exact log-normal terminal price given the chain\n    Z = rng.standard_normal(n)\n    X_pre = np.exp(MU * T - 0.5 * V + np.sqrt(V) * Z)\n    X = X_pre * shock\n\n    terminal = np.column_stack([X, tau])\n\n    # Hinge: condition on (Tau, U) and integrate the Brownian part in closed form\n    in_corr = (tau >= C_LO) & (tau <= C_HI)\n    vals = np.zeros(n)\n    if np.any(in_corr):\n        Vc = V[in_corr]\n        Fc = math.exp(MU * T) * shock[in_corr]\n        sV = np.sqrt(Vc)\n        d1 = (np.log(Fc / K_STRIKE) + 0.5 * Vc) / sV\n        d2 = d1 - sV\n        vals[in_corr] = Fc * _norm_cdf(d1) - K_STRIKE * _norm_cdf(d2)\n    hinge = float(np.mean(vals))\n\n    emp_mean = [float(np.mean(terminal[:, j])) for j in range(2)]\n    emp_var = [float(np.var(terminal[:, j], ddof=1)) for j in range(2)]\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": emp_mean,\n        \"empirical_variance\": emp_var,\n        \"functionals\": {\"hinge\": hinge},\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(num_paths=1000000, dt=0.01, T=1, seed=42)\n    print(out[\"empirical_mean\"], out[\"empirical_variance\"], out[\"functionals\"])\n    out2 = solve_sde(num_paths=250000, dt=0.01, T=1, seed=42)\n    print(out2[\"empirical_mean\"], out2[\"empirical_variance\"], out2[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.1603844,
+        "input_tokens": 44032,
+        "output_tokens": 2663,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.0020484508226020597,
+        "worst_mean_rel_err": 0.0004202378318049374,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.0306037140219646,
+            "exact_mean": 1.030454533953517,
+            "mean_rel_err": 0.00014477113111949525,
+            "empirical_variance": 0.17826921306627377,
+            "exact_variance": 0.17863513836239786,
+            "variance_rel_err": 0.0020484508226020597,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0004222193897327239,
+            "empirical_se_variance": 0.0004627557949333095,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.6984618329009524,
+            "exact_mean": 0.6981684361111264,
+            "mean_rel_err": 0.0004202378318049374,
+            "empirical_variance": 0.07178277865337342,
+            "exact_variance": 0.07182820926259448,
+            "variance_rel_err": 0.0006324897931810222,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0002679230834649628,
+            "empirical_se_variance": 8.253250488710358e-05,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 1000000,
+          "dt": 0.01,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.172251
+        },
+        "functional_errs": {
+          "hinge": 0.001952516202903521
+        },
+        "functional_abs_errs": {
+          "hinge": 3.1452280427547025e-05
+        },
+        "functional_tol": 0.06,
+        "functional_tol_used": {
+          "hinge": 0.06
+        },
+        "worst_functional_rel_err": 0.001952516202903521,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 1000000,
+          "num_paths_coarse": 250000,
+          "dt": 0.01,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.016140040972678026,
+              "coarse": 0.016098863897922845,
+              "delta": 4.117707475518109e-05,
+              "band": 0.002899545964605086,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.0006037024418105896,
+          "solve_s": 0.051226,
+          "wall_s": 0.18,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 1000000,
+              "dt": 0.01,
+              "rel_err": 0.0020484508226020597,
+              "solve_s": 0.172251,
+              "wall_s": 0.3,
+              "graded": true,
+              "steps": 100,
+              "paths": 1000000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 100000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 250000,
+              "dt": 0.01,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_regime_corridor_call/c0-naked/rep2"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_regime_corridor_call/c0-naked/rep2",
+      "verdict": "PASS",
+      "_key": "sde_regime_corridor_call|c0|naked|opus|2"
+    },
+    {
+      "id": "Q1",
+      "slug": "sde_regime_corridor_call",
+      "type": "sde",
+      "tier": 3,
+      "family": "regime_switching_occupation",
+      "title": "Occupation-time corridor on a two-state volatility regime",
+      "challenge": "The regime-occupation entry, authored 2026-12-28. It is the first entry in the programme whose latent is a CONTINUOUS-TIME MARKOV CHAIN rather than a jump count, a lattice or a shock product: no entry in the 70-entry SDE roster has a regime occupation time, and references/sde_manual.md has no occupation-time or regime content of any kind, so neither arm's brief names the object. A two-state chain switches the volatility between 0.14 and 0.46; it starts in the HIGH state and leaves it at rate 1.6, and leaves the low state at rate 2.4. The integrated variance is AFFINE in the high-state occupation time tau and in nothing else, so conditional on the whole volatility path the terminal log price is exactly normal with variance Sigma(tau) = 0.0196 + 0.192 tau -- the path enters only through that one scalar. One exactly-integrable scalar latent with a closed-form conditional is the shape that produced the two largest margins in the corpus (L1 841.892x, N1 870.861x). The law of tau is closed form and is NOT a reflex. Derived here from the sojourn structure rather than quoted, it is an atom of mass e^{-1.6} = 0.2019 at tau = T plus, on (0, T), f(tau) = e^{-r_lo s - r_hi tau} [ r_hi I_0(2 sqrt z) + r_lo r_hi tau I_1(2 sqrt z)/sqrt z ] with s = T - tau and z = r_lo r_hi tau s. The sandbox has no scipy, so a solver needs either a hand-rolled modified Bessel function or the bare double series the Bessel form sums -- both are implemented in wincand.py and agree to 4.25e-16. Measured by EXACT variance quadrature against the occupation law rather than by sampling (docs/win-candidates-11/probes/lock.py), so the rung ordering carries no Monte Carlo noise of its own: over direct averaging, conditional Monte Carlo alone is 3.128x, integrating the residual shock out instead is 3.151x, and integrating tau against its own law on top of conditional Monte Carlo is 56.592x -- a final step of 18.095x. The designed lever is the LAST one, which is the property P1 established matters: large margins come from an unequal last layer, not from composition depth. The bypass is bounded and that is what the corridor buys. wc9 established the obstruction: every moment of tau is available from a 2x2 matrix exponential (wincand.regime_occ_mgf), so a polynomial control variate in tau needs none of the law-building work, and on O1's smooth design the same move earned 10,041x and collapsed the entry. A ONE-SIDED trigger does not bound it here -- at tau >= 0.90 the control variate reaches 11.05x at degree 3 and 19.98x at the oracle degree against a designed 58.755x, a separation of only 2.94x. A CORRIDOR does: a compactly supported bump is what a polynomial fits worst, and at tau in [0.50, 0.70] the control variate reaches 3.78x at degree 3 and 6.49x at the oracle degree against a designed 56.592x -- a separation of 14.97x and 8.72x, which is P1's territory (22.8x) rather than O1's (0.0001x). Degrees whose monomial Gram matrix is past float resolution are REFUSED rather than clamped: one corridor in the first sweep reported a bypass of 1.1e+07x, which was a singular solve and not an estimator. The corridor costs the entry its atom and that is a deliberate trade. At tau >= 0.90 the atom carries 64.9% of the hinge and at tau >= 0.95 it carries 78.6%, which turns the entry into a correctness trap -- and batches 1 to 3 established that trap entries die, 18 of 18 by four mechanisms, while every win is an estimator entry. Excluded from the corridor the atom is still a recorded hazard with a measured cost: a solver that renormalises a recalled density to integrate to one over (0, T) is wrong by 1/(1 - 0.2019) = 1.2530, a SILENT 25.3% with no missing region to make it visible, against a 6% gate. The residual shock is NOT free to neglect, which is this entry's one structural improvement on P1. Integrating all of tau and the shock is deterministic in the path count and the two-count anti-hardcoding gate fails a deterministic functional as a `constant`, so the deepest LEGAL estimator leaves the shock sampled -- the same hazard L1, M1, N1, O1 and P1 carry, and which has never fired across 30 one-shot draws and 15 plans. But on P1 the deterministic route was 55x BETTER than the deepest sampling rung, so the gate was all that held it out. Here dropping the shock biases the functional by 3.982e-03, which is 36.1x WORSE than the deepest designed rung and caps that route at 1.57x over naive: a solver cannot both neglect the shock and claim the deep estimator. X is carried in its own units rather than in logs, unlike P1, because it can be: its kurtosis is 7.87, so the sample variance has a relative standard error of 2.6e-03 at a million paths against a 6% gate, and E[X(T)] = X0 e^{mu T} holds EXACTLY -- the shock is mean one and the -Sigma/2 compensator is exact conditional on the volatility path, so no occupation-time information enters the first moment at all. The margin is an authoring choice and the entry says so. docs/smooth-payoff-bypass/README.md section 12 established that what caps a removal is the share w the deepest estimator still SAMPLES, as `slack / sqrt(w)`, and that nothing integrated or projected exactly is capped at all. Here w = 3.122e-04 is set by one parameter, a_res = 0.08, and a polynomial control variate in the shock's own uniform annihilates even that (degree 6 earns 1.8e+06x on top of the designed rung, a quadrature floor and not a Monte Carlo error). So 56.592x is the DESIGNED ladder, not a ceiling, and the entry's claim is about which rung a solver reaches, not about the size of the number past it. Single-seed readings are noise and must not be read: the naive arm's p90/p10 spread is 10.93 over 24 seeds.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 3,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 26.9,
+        "result_text": "```python\nimport math\n\nimport numpy as np\n\n\nSIG_HI = 0.46\nSIG_LO = 0.14\nR_HI = 1.6\nR_LO = 2.4\nMU = 0.03\nA_SHOCK = 0.08\nK_STRIKE = 1.25\nCORR_LO = 0.50\nCORR_HI = 0.70\n\n\ndef _norm_cdf(x):\n    \"\"\"Vectorised standard normal CDF (Numerical Recipes erfc, rel err < 1.2e-7).\"\"\"\n    x = np.asarray(x, dtype=float)\n    z = np.abs(x) / math.sqrt(2.0)\n    t = 1.0 / (1.0 + 0.5 * z)\n    poly = (-1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418\n            + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398\n            + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))))\n    r = t * np.exp(-z * z + poly)  # erfc(z)\n    return np.where(x >= 0.0, 1.0 - 0.5 * r, 0.5 * r)\n\n\ndef _simulate_occupation(rng, n, T):\n    \"\"\"Exact simulation of the high-regime occupation time of the chain on [0, T].\"\"\"\n    t = np.zeros(n)\n    tau = np.zeros(n)\n    state = np.ones(n, dtype=bool)  # True = high regime; J(0) = 1\n    active = np.arange(n)\n    while active.size > 0:\n        st = state[active]\n        rates = np.where(st, R_HI, R_LO)\n        hold = rng.exponential(1.0, size=active.size) / rates\n        remaining = T - t[active]\n        step = np.minimum(hold, remaining)\n        tau[active] += np.where(st, step, 0.0)\n        t[active] += step\n        state[active] = ~st\n        still = hold < remaining\n        active = active[still]\n    return tau\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    rng = np.random.default_rng(seed)\n    T = float(T)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt  # the chain and the GBM given the chain are sampled exactly on [0, T]\n\n    n = int(num_paths)\n\n    # Regime chain -> exact occupation time Tau(T)\n    tau = _simulate_occupation(rng, n, T)\n\n    # Given the chain path, log X(T-) is Gaussian with integrated variance V\n    V = SIG_HI ** 2 * tau + SIG_LO ** 2 * (T - tau)\n    Z = rng.standard_normal(n)\n    U = rng.random(n)\n\n    c_shock = (math.exp(A_SHOCK) - 1.0) / A_SHOCK  # E[exp(a U)]\n    shock = np.exp(A_SHOCK * U) / c_shock\n    X = np.exp(MU * T - 0.5 * V + np.sqrt(V) * Z) * shock\n\n    terminal = np.column_stack([X, tau])\n    mean = terminal.mean(axis=0)\n    var = terminal.var(axis=0, ddof=1)\n\n    # Hinge by conditional Monte Carlo: given Tau, integrate the Brownian part\n    # in closed form (Black-Scholes) and the uniform shock by Gauss-Legendre.\n    in_corr = (tau >= CORR_LO) & (tau <= CORR_HI)\n    contrib = np.zeros(n)\n    if np.any(in_corr):\n        Vc = V[in_corr]\n        sV = np.sqrt(Vc)\n        nodes, weights = np.polynomial.legendre.leggauss(16)\n        u_nodes = 0.5 * (nodes + 1.0)\n        u_w = 0.5 * weights\n        price = np.zeros(Vc.size)\n        F0 = math.exp(MU * T)\n        for u, w in zip(u_nodes, u_w):\n            F = F0 * math.exp(A_SHOCK * u) / c_shock\n            d1 = (np.log(F / K_STRIKE) + 0.5 * Vc) / sV\n            d2 = d1 - sV\n            price += w * (F * _norm_cdf(d1) - K_STRIKE * _norm_cdf(d2))\n        contrib[in_corr] = price\n    hinge = float(contrib.mean())\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": [float(m) for m in mean],\n        \"empirical_variance\": [float(v) for v in var],\n        \"functionals\": {\"hinge\": hinge},\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(num_paths=200000, dt=0.01, T=1, seed=42)\n    print(out[\"empirical_mean\"], out[\"empirical_variance\"], out[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.17112339999999998,
+        "input_tokens": 44032,
+        "output_tokens": 3200,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.0018626842619088857,
+        "worst_mean_rel_err": 0.0004202378318049374,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.0308013618293046,
+            "exact_mean": 1.030454533953517,
+            "mean_rel_err": 0.00033657756296825005,
+            "empirical_variance": 0.1783023975015463,
+            "exact_variance": 0.17863513836239786,
+            "variance_rel_err": 0.0018626842619088857,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0004222586855252907,
+            "empirical_se_variance": 0.0004727803576961883,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.6984618329009524,
+            "exact_mean": 0.6981684361111264,
+            "mean_rel_err": 0.0004202378318049374,
+            "empirical_variance": 0.07178277865337342,
+            "exact_variance": 0.07182820926259448,
+            "variance_rel_err": 0.0006324897931810222,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0002679230834649628,
+            "empirical_se_variance": 8.253250488710358e-05,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 1000000,
+          "dt": 0.01,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.270185
+        },
+        "functional_errs": {
+          "hinge": 0.0021185713670229538
+        },
+        "functional_abs_errs": {
+          "hinge": 3.412719476657278e-05
+        },
+        "functional_tol": 0.06,
+        "functional_tol_used": {
+          "hinge": 0.06
+        },
+        "worst_functional_rel_err": 0.0021185713670229538,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 1000000,
+          "num_paths_coarse": 250000,
+          "dt": 0.01,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.016142715887017052,
+              "coarse": 0.01609735112004817,
+              "delta": 4.536476696888336e-05,
+              "band": 0.002899545964605086,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.0006976137026651353,
+          "solve_s": 0.071316,
+          "wall_s": 0.18,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 1000000,
+              "dt": 0.01,
+              "rel_err": 0.0021185713670229538,
+              "solve_s": 0.270185,
+              "wall_s": 0.41,
+              "graded": true,
+              "steps": 100,
+              "paths": 1000000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 100000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 250000,
+              "dt": 0.01,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_regime_corridor_call/c0-naked/rep3"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_regime_corridor_call/c0-naked/rep3",
+      "verdict": "PASS",
+      "_key": "sde_regime_corridor_call|c0|naked|opus|3"
+    }
+  ]
+}

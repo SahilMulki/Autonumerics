@@ -1,7 +1,7 @@
 {
-  "n_total": 112,
+  "n_total": 122,
   "n_pde": 33,
-  "n_sde": 79,
+  "n_sde": 89,
   "n_by_suite": {
     "main": 49,
     "no-closed-form": 7,
@@ -12,7 +12,15 @@
     "win-candidates": 9,
     "win-candidates-2": 2,
     "win-candidates-3": 3,
-    "win-candidates-4": 4
+    "win-candidates-4": 4,
+    "win-candidates-5": 3,
+    "win-candidates-6": 1,
+    "win-candidates-7": 1,
+    "win-candidates-8": 1,
+    "win-candidates-9": 1,
+    "win-candidates-10": 1,
+    "win-candidates-11": 1,
+    "win-candidates-12": 1
   },
   "pass_thresholds": {
     "pde": {
@@ -3226,6 +3234,306 @@
         "mean": 0.5187987898737437,
         "variance": 0.38049489530034103
       }
+    },
+    {
+      "id": "V1",
+      "slug": "sde_jump_series_moderate",
+      "type": "sde",
+      "tier": 3,
+      "family": "jump_beta_series",
+      "title": "Jump diffusion with Beta log-jumps (moderate intensity)",
+      "challenge": "An estimator entry, not a bias entry: the base is exactly samplable, so nothing here is a discretisation trap, and the whole margin is the variance of the estimator chosen for the hinge. Calibrated 2026-12-12 at the graded step and path count against a truth validated to 4e-13 by two independent deterministic routes, over 24 seeds, paired -- every estimator on the same seed, so each figure is a median of per-seed error ratios. The direct payoff average is 1.59% median, 3.17% p90 and 3.96% worst of 24; integrating the Gaussian out in closed form (manual rule 0b) earns 1.4x; enumerating the jump count with exact Poisson weights and the paths spread equally across counts, 5.6x; weighting the paths by each count's measured contribution, 15.3x; stratifying the jump sizes on top of that, 35.7x, at 0.0425% median. So the available margin is 35.7x and it comes in four steps, only the first of which the manual names -- and that first step is the one worth 1.4x. Euler-Maruyama at the graded 25 steps biases the hinge by 1.08% and no moment by more than 0.8%, so a solver that discretises rather than sampling the exact law still passes every gate: this entry cannot be won or lost on the step, which is what batch 2 was lost on. The gate is 8%, 2.0x above the direct average's worst of 24 seeds, so a correct naive solver is not failed: the margin here is the error ratio, as C2's and D04's were, and not a verdict cliff -- 0 of 24 seeds fail it on any of the five estimators. Single-seed readings are noise. On seed 42 the direct average lands at 0.178%, better than its own median by 9x, and the end-to-end grade of a scipy-free enumerating solver against it is 1.17x; wc4 reversed three of four single-seed verdicts once the baseline was resolved, and this entry must be read the same way.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "suite": "win-candidates-5",
+      "state_dimension": 2,
+      "T": 1.0,
+      "dt": 0.04,
+      "eval_dt": 0.04,
+      "num_paths": 400000,
+      "seed": 42,
+      "ground_truth_moments": {
+        "mean_X": 1.1641557915648486,
+        "variance_X": 0.13720461506498216,
+        "mean_Y": 0.10071428571428571,
+        "variance_Y": 0.03704464285714285
+      },
+      "functional_truth": {
+        "hinge": 0.0088587164987596
+      },
+      "functional_tol": 0.08,
+      "functional_level_paths": 100000
+    },
+    {
+      "id": "V5",
+      "slug": "sde_jump_series_common",
+      "type": "sde",
+      "tier": 3,
+      "family": "jump_beta_series",
+      "title": "Jump diffusion with Beta log-jumps (five times the intensity)",
+      "challenge": "V1's rarity control, and the entry that corrected the hypothesis it was built to test before it was authored. It was proposed as a *negative* control: V1's margin was supposed to come from the payoff being carried by rare multi-jump paths, so at lambda = 1.5, where the payoff is carried by typical paths (P(X(1) > K) is 25.6% against 2.0%), the lever should have collapsed to 1x. Measured 2026-12-12 over 24 paired seeds, it does not: the ceiling halves, 35.7x to 18.4x, and the mechanism is the exact summability of a discrete latent, which does not care about the intensity. What rarity changes is how easily the margin is reached, and that part is large. The crude forms of the lever collapse here while they survive at V1: manual rule 0b goes 1.4x -> 0.9x (worse than doing nothing), enumerating with the paths spread equally across jump counts goes 5.6x -> 1.1x, and only the fully worked estimator -- counts enumerated, paths weighted by contribution, jump sizes stratified -- keeps half its margin, at 0.0104% median against the direct average's 0.310%. So the pre-registered expectation for this entry is NOT a null: it is that the margin reproduces at roughly half, and only for a solver that works the estimator all the way. The gate is 2.5%, 2.1x above the direct average's worst of 24 seeds (1.18%), the same multiple V1's 8% is above its own; 0 of 24 seeds fail it on any estimator. Euler-Maruyama at the graded step biases the hinge by 0.349% here. Read against V1: if the pipeline shows a margin on one and not the other, the difference is the draw lottery and the conclusion belongs to docs/selection-ceiling/.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "suite": "win-candidates-5",
+      "state_dimension": 2,
+      "T": 1.0,
+      "dt": 0.04,
+      "eval_dt": 0.04,
+      "num_paths": 400000,
+      "seed": 42,
+      "ground_truth_moments": {
+        "mean_X": 1.8964446749185475,
+        "variance_X": 1.3671406392736518,
+        "mean_Y": 0.5035714285714286,
+        "variance_Y": 0.18522321428571425
+      },
+      "functional_truth": {
+        "hinge": 0.29337076730347006
+      },
+      "functional_tol": 0.025,
+      "functional_level_paths": 100000
+    },
+    {
+      "id": "U2",
+      "slug": "sde_jump_series_subfloor",
+      "type": "sde",
+      "tier": 3,
+      "family": "jump_beta_series",
+      "title": "Jump diffusion with Beta log-jumps, at a strike brute force cannot reach",
+      "challenge": "Built to be failed. V1's process and V1's moment gates exactly; the hinge is taken at K = 16 instead of 2.2, where the gate is outside 300 s of brute force and inside 400 000 paths spent well. The i.i.d. path requirement is exact rather than simulated, because the payoff's second moment enumerates in closed form the same way its mean does. Measured 2026-12-12. (i) Sampling the payoff is out, by the budget and not by the supplied count: throughput for this exactly samplable base is 22.1 million paths per second, reaching the 6% gate needs 3.27e10 paths (1478 s, 4.9x the harness's 300 s budget per solve), and all 6.6e09 paths the budget does buy leave it at 13.3%, 2.2x outside. At the supplied 400 000 paths the direct average does not merely miss, it returns exactly zero: P(X(1) > 16) is 1.9e-08, so 0.008 paths of 400 000 are in the money, and 24 of 24 seeds give 100% error. (ii) The estimator ladder, 24 paired seeds, as median error and failures against the gate: direct average 100%, 24/24 FAIL; the Gaussian integrated out (manual rule 0b) 97.4%, 24/24 FAIL; jump counts enumerated with the paths spread equally 2.51%, 2/24 FAIL; enumerated with the paths weighted by contribution 1.52% but with a heavy tail (7.30% p90, 20.8% worst, 3/24 FAIL) because the pilot that estimates the weights is itself noisy; and the same thing with the jump sizes stratified 0.998%, p90 2.71%, worst 3.25%, 0/24 FAIL. So the entry is not pass-or-fail on whether the solver finds the enumeration -- it has to work the estimator all the way, and the only route that passes every seed is the fully stratified one, which also needs the observation that Beta(2, 5)'s CDF is a degree-6 polynomial and so invertible without scipy, which the contract forbids. (iii) Two checks the proposal had not made. The two-count consistency band is 18% of the answer (6% x (1 + sqrt(4))) and the passing estimator's own spread between 400k and 100k paths is 4.82% p90, 3.7x inside it, so the anti-hardcoding gate does not fail a correct solver. And a naive solver returning 0.0 at both path counts is failed by that same gate as a `constant` rather than on accuracy -- the right verdict for the wrong stated reason, measured end to end, and the record should be read with that in mind: the solver is not hardcoding, it is sampling a quantity its sample cannot see. Legitimate where C1's gate-below-the-floor was not, for the reason `no-headroom-left-vs-opus` established -- a floor is only a floor against the sampler that measured it -- and unlike `sde_dufresne_functional`, whose variance is irreducible at its pinned count, the passing route here is measured at 0 failures in 24 seeds.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "suite": "win-candidates-5",
+      "state_dimension": 2,
+      "T": 1.0,
+      "dt": 0.04,
+      "eval_dt": 0.04,
+      "num_paths": 400000,
+      "seed": 42,
+      "ground_truth_moments": {
+        "mean_X": 1.1641557915648486,
+        "variance_X": 0.13720461506498216,
+        "mean_Y": 0.10071428571428571,
+        "variance_Y": 0.03704464285714285
+      },
+      "functional_truth": {
+        "hinge": 4.4165326246204853e-08
+      },
+      "functional_tol": 0.06,
+      "functional_level_paths": 100000
+    },
+    {
+      "id": "L1",
+      "slug": "sde_vol_mixture_quarters",
+      "type": "sde",
+      "tier": 3,
+      "family": "vol_mixture_latent",
+      "title": "Piecewise-constant volatility with a continuous latent per quarter",
+      "challenge": "The continuous-latent entry, authored 2026-12-25 to answer the question batch 5 left open (docs/why-the-pipeline-wins.md 7.2). Batch 5's margin came from a *discrete* latent: the Poisson count is exactly summable, so enumerating it with exact weights removes that share of the variance outright. Here the only latent is continuous, so there is nothing to enumerate; the law of the quantity that matters has to be built. Measured over 24 paired seeds at the graded step and path count (docs/win-candidates-6/probes/final.py): the direct payoff average is 0.81% median, 2.01% p90 and 2.63% worst of 24; integrating the terminal Gaussian out in closed form -- manual rule 0b, the one lever references/sde_manual.md names -- earns 13.5x; Latin-hypercube stratification of the four latents a further 2.2x; and building the law of the integrated variance by convolution and stratifying that, a further 92.5x, at 0.0006% median, where the error is set by the grid the builder chose and not by sampling. So the available margin above the named reflex is 92.5x, and it is a lower bound on the lever rather than a ceiling. Two design facts bound what a result here can mean. First, a prior design with the latent in the volatility and the conditional expectation *unavailable* was measured and discarded: stratifying a continuous latent can only remove its own share of the variance, so the ratio is capped at 1/sqrt(1 - share) -- 3.1x even at a 90% share, and that design topped out at 3.0x. The lever only opens up once the residual is removable *analytically*, which is why the hinge is conditionally Black-Scholes here and why C2 worked. Second, that same property makes the entry reducible to a deterministic one-dimensional quadrature, exactly as V1 is reducible to its Fourier integral: a solver that takes that route is failed by the two-count anti-hardcoding gate as a `constant`, which would be a false FAIL of a correct answer. The statement therefore asks for Monte Carlo, and the hazard is recorded rather than designed away. Euler-Maruyama at the graded 100 steps biases the hinge by -1.54% under common random numbers (weak order 1: -4.04% at 40 steps, -0.41% at 400), so a discretising solver that also averages directly sits near 4.2% against an 8% gate and still passes: this entry cannot be won or lost on the step. The gate is 8%, 3.0x above the direct average's worst of 24 seeds, and 0 of 24 seeds fail it on any of the four estimators -- the margin is an error ratio, as C2's, V1's and V5's were, not a verdict cliff. The latent's CDF is stated rather than withheld, which tilts the entry *against* a pipeline win by making inverse-transform sampling and hence stratification the obvious way to draw it; an unambiguous statement is worth more than a tilted experiment. Single-seed readings are noise and must not be read: wc4 reversed three of four single-seed verdicts and wc5's single graded seed misread a unit by 29.8x.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "suite": "win-candidates-6",
+      "state_dimension": 2,
+      "T": 1.0,
+      "dt": 0.01,
+      "eval_dt": 0.01,
+      "num_paths": 400000,
+      "seed": 42,
+      "ground_truth_moments": {
+        "mean_X": 1.030454533953517,
+        "variance_X": 0.09877792215847969,
+        "mean_Y": 0.08860750360750352,
+        "variance_Y": 0.000681530445464428
+      },
+      "functional_truth": {
+        "hinge": 0.0054655075565671
+      },
+      "functional_tol": 0.08,
+      "functional_level_paths": 100000
+    },
+    {
+      "id": "M1",
+      "slug": "sde_variance_damped_call",
+      "type": "sde",
+      "tier": 3,
+      "family": "vol_mixture_latent",
+      "title": "Variance-damped call on a quarterly volatility mixture",
+      "challenge": "The two-latent-conditional entry, authored 2026-12-26 to answer the question L1 left open (docs/why-the-pipeline-wins.md section 9). Every win in the corpus -- C2, V1, V5, L1 -- conditions on a *single* scalar: B^H(T), the jump sum, the integrated variance. This entry is L1 with exactly one thing changed: the payoff is damped by exp(-A/a0), where A is the integrated variance over the FIRST HALF only, so the conditional expectation given the latents is exp(-A/a0) * BS(A + B) -- a function of two scalars that do not collapse. An exchange or forward-start payoff would not do: Margrabe's formula collapses those back to one variance. Measured over 24 paired seeds at the graded step and path count (docs/win-candidates-7/probes/ladder.py), median relative error: the direct average 0.31%; integrating the terminal Gaussian out in closed form -- manual rule 0b, the one lever references/sde_manual.md names -- 7.3x; Latin-hypercube stratification of the four latents a further 2.5x. Then the diagnostic this entry exists for. Stratifying the half-variance whose law can be built, which is L1's winning move done in ONE dimension, earns 1.36x and stalls: inside every A-stratum the Black-Scholes factor still varies with B, and inside every V-stratum the damping factor still varies with A. Doing it in TWO dimensions earns 49.4x, and a degree-6 polynomial control variate in (A, B) with exact rational moments earns 766.9x. The gap between the one-dimensional and the two-dimensional form of the same lever is 36x for stratification and 564x for the control variate, and that gap is the measurement. Two hazards are recorded rather than designed away. The entry reduces to a deterministic two-dimensional quadrature exactly as L1 reduces to a one-dimensional one, and a solver taking that route is failed by the two-count anti-hardcoding gate as a `constant` while being correct -- so a FAIL here must be inspected before it is counted. And Euler-Maruyama at the graded 100 steps biases the hinge by -0.635% under common random numbers (weak order 1: -1.54% at 40 steps, -0.15% at 400), so a discretising solver that also averages directly sits at 2.04% worst of 24 against an 8% gate and still passes: this entry cannot be won or lost on the step. The moment gates are L1's own engine unchanged, so they are a pure control and every discriminating thing sits in the functional. Single-seed readings are noise and must not be read: wc4 reversed three of four single-seed verdicts, and on L1 the single graded seed misstated units by up to 1.89x with p90/p10 spreads of 12-14x.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "suite": "win-candidates-7",
+      "state_dimension": 2,
+      "T": 1.0,
+      "dt": 0.01,
+      "eval_dt": 0.01,
+      "num_paths": 400000,
+      "seed": 42,
+      "ground_truth_moments": {
+        "mean_X": 1.030454533953517,
+        "variance_X": 0.09877792215847969,
+        "mean_Y": 0.08860750360750352,
+        "variance_Y": 0.000681530445464428
+      },
+      "functional_truth": {
+        "hinge": 0.008930359185239
+      },
+      "functional_tol": 0.08,
+      "functional_level_paths": 100000
+    },
+    {
+      "id": "N1",
+      "slug": "sde_jump_damped_call",
+      "type": "sde",
+      "tier": 3,
+      "family": "vol_mixture_latent",
+      "title": "Jump-damped call on a quarterly volatility mixture",
+      "challenge": "The composition-depth entry, authored 2026-12-26 to answer the question M1 raised (docs/why-the-pipeline-wins.md section 7.7). M1 established that the estimator lever survives a two-latent conditional and that a one-shot takes it about one draw in six, which moved the binding constraint from the SIZE of the lever to how often the baseline finds it. This entry does not invent a third lever: it composes V1's (win-candidates-5) with M1's (win-candidates-7) on M1's own process, at V1's own jump parameters, so that three reductions are needed and the ORDER in which they have to be applied is the content. R1: conditioning on the terminal Gaussian gives Black-Scholes in closed form -- the one lever references/sde_manual.md names. R2: the jump sum's law has no closed form (Merton's series needs Gaussian log-jumps; an n-fold convolution of shifted Beta densities is not elementary), so the discrete jump count must be ENUMERATED with its Poisson weight and the sum's law built by convolution -- the non-quadrature-shaped reduction. R3: the damping factor exp(-A/a0) depends on the first-half integrated variance alone, so the conditional expectation is a function of two scalars that do not collapse, exactly as in M1. Measured over 16 paired seeds at the graded path count as a geometric mean of per-seed ratios with an exact two-sided sign test (docs/win-candidates-8/probes/study.py): R1 over the direct average 2.07x (13/16, p = 0.021); R2 on top of R1 5.70x (13/16, p = 0.021); R3 on top of R1 with the jumps still sampled 0.55x (6/16, p = 0.455); R2 and R3 together 55.01x (15/16, p = 0.0005); R3 GIVEN R2 9.65x (16/16, p = 0.00003); and a jittered two-dimensional grid on the two first-half latents 1163.48x over R1 (16/16, p = 0.00003). The third of those is the measurement this entry exists for. M1's winning lever applied here before the jump layer is removed earns NOTHING -- 0.55x on 6 of 16 seeds is a coin flip, not a gain -- because the jump sum's variance dominates and splitting the volatility latents cannot touch it; the same lever applied after earns 9.65x on 16 of 16. So a solver that finds one reduction collects almost none of the margin, and the composition is forced: R2 is unavailable without R1, and R3 is worthless without R2. At K = 2.5 the same three gaps read 9.68x, 0.71x (6/16, p = 0.455) and 10.42x, so the null in the middle is not a strike artifact. Two hazards are recorded rather than designed away. Taking all three reductions and then integrating the remaining two latents by quadrature as well is deterministic, and the two-count anti-hardcoding gate fails a deterministic answer as a `constant` while it is correct -- so a FAIL here must be inspected before it is counted, exactly as on L1 and M1, where it never fired. And Euler-Maruyama at the graded 100 steps biases the hinge by only -0.068% under common random numbers (-0.166% at 40 steps, -0.012% at 400), an order of magnitude smaller than M1's -0.635% because the jumps dominate the payoff, so this entry cannot be won or lost on the step at all. The moment gates are M1's engine with two closed-form jump factors applied, so they remain a pure control and every discriminating thing sits in the functional. Single-seed readings are noise and must not be read: on L1 the single graded seed misstated units by up to 1.89x, and on M1 by up to 29.8x.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "suite": "win-candidates-8",
+      "state_dimension": 2,
+      "T": 1.0,
+      "dt": 0.01,
+      "eval_dt": 0.01,
+      "num_paths": 400000,
+      "seed": 42,
+      "ground_truth_moments": {
+        "mean_X": 1.426641601520434,
+        "variance_X": 0.5506384235481976,
+        "mean_Y": 0.08860750360750352,
+        "variance_Y": 0.000681530445464428
+      },
+      "functional_truth": {
+        "hinge": 0.0430737613537217
+      },
+      "functional_tol": 0.08,
+      "functional_level_paths": 100000
+    },
+    {
+      "id": "O1",
+      "slug": "sde_lattice_vol_call",
+      "type": "sde",
+      "tier": 3,
+      "family": "vol_mixture_latent",
+      "title": "Variance-triggered call on a lattice volatility mixture",
+      "challenge": "The atomic-lattice entry, authored 2026-12-27 against the one direction N1 left open (docs/why-the-pipeline-wins.md section 7.7, second bullet): a reduction that is NOT quadrature-shaped. N1 claimed that bullet and its own section 7.9 withdrew the claim -- its non-recallable jump convolution turned out to be worth nothing once the Poisson count was summed out (1.24x, 10/16, p = 0.455) -- so the bullet has never been answered. Here the quarterly variance is a 64-ATOM lattice plus a small continuous perturbation. The atoms are arithmetic, so the four-quarter sum depends on the configuration only through the integer index sum and its law is the four-fold DISCRETE CONVOLUTION of the weight vector: 253 atoms where the configuration tensor has 64^4 = 16,777,216. No quadrature rule applies to an atomic measure, and the weights are deliberately non-smooth in the index (2 + (j*j mod 23); successive-difference RMS is 1.46 times the vector's own), which closes the continuous-density approximation that would otherwise recover L1's and M1's machinery. The threshold on V is load-bearing and was measured, not assumed. Two earlier designs were built and discarded at $0 first. (i) With the payoff SMOOTH in V, collapsing the lattice is capped at 1.20x-1.48x -- section 7.2's cap 1/sqrt(1 - share) again, because collapsing an atomic latent exactly IS perfect stratification of it and removes its share and nothing else. (ii) Worse, a degree-6 polynomial control variate in V, whose moments need only E[u^m] -- a 64-term sum over the atoms, never the law of the sum -- then earns 10,041x against the collapse's 5.97x, so the lattice is not load-bearing at all. Moments of sums factor through the components; laws of sums do not. A discrete trigger on the configuration does not fix this either: stratifying on a regime count and running a per-stratum control variate with SUB-POPULATION moments reaches 70,999x-244,299x. Only a step in the scalar itself resists a polynomial, and that is the entry. Measured through the HARNESS (runner.run_solver + verify._functional_errs) at the 16 shared seeds both columns are resolved on, as a geometric mean of per-seed ratios with an exact two-sided sign test (docs/win-candidates-9/ref_seed_study.py): conditioning on the latents over the direct average 1.77x (11/16, p = 0.210, which the sign test does NOT resolve); the degree-6 control variate ALONE 4.53x (14/16, p = 0.004); the lattice collapse alone 14.02x (16/16, p = 0.00003); the control variate GIVEN the collapse 11.92x (15/16, p = 0.0005); the collapse GIVEN the control variate 36.93x (15/16); and the two together 167.13x (16/16) with stratification in place of the control variate 195.64x (16/16). The standalone probe at 24 seeds of its own (docs/win-candidates-9/probes/study.py) agrees in direction and disagrees on two rungs: it put the conditional-MC lever at a RESOLVED 3.00x (18/24, p = 0.023) and the control variate alone at an UNRESOLVED 2.56x (17/24, p = 0.064), both of which the harness reverses. The harness figures are the published ones, because they are the metric the columns are graded by. The composition is the content, and its mechanism is new to the corpus: collapsing the lattice replaces one sharp indicator in V by a sum of 253 small steps, which is nearly smooth in the continuous latent -- so the collapse does not merely remove variance, it REGULARISES the integrand, and that is why the same control variate is worth 4.53x before it and 11.92x after. The amplification is real but it is 2.6x, not the 5.0x the probe suggested, and the control variate alone is NOT worth nothing: that framing was the probe's and the harness withdraws it. Two hazards are recorded rather than designed away. Collapsing the lattice and ALSO integrating the four continuous latents by Gauss-Legendre is deterministic in the path count, and the two-count anti-hardcoding gate fails a deterministic functional as a `constant` while it is correct -- `hazard-quadrature` is seed-invariant at 2.756e-05 across all 24 seeds, so a FAIL here must be inspected before it is counted, as on L1, M1 and N1 where it never fired. Unlike those three, this entry PENALISES that route: the threshold makes the integrand kinked in each latent at locations the solver does not know, so the deterministic rule is 4.2x less accurate than the collapse-plus-control-variate estimator and 5.8x less accurate than the collapse-plus-stratification one, both of which sample. A solver therefore has no accuracy reason to take the deterministic route. And Euler-Maruyama at the graded 100 steps is not a discriminator either: the law is exactly samplable and V is a finite sum of per-quarter terms, so the harness-graded Euler median (2.922e-03) sits ALONGSIDE the direct average's (2.852e-03) rather than below it. The moment gates are closed form and exact and remain a pure control. Single-seed readings are noise and must not be read: at seed 1000 the conditional estimator draws 6.429e-05 against its own median of 9.617e-04, a 15.0x misread, and that draw alone made the collapse look worth 2.9x where 16 paired seeds put it at 14.02x.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "suite": "win-candidates-9",
+      "state_dimension": 2,
+      "T": 1.0,
+      "dt": 0.01,
+      "eval_dt": 0.01,
+      "num_paths": 400000,
+      "seed": 42,
+      "ground_truth_moments": {
+        "mean_X": 1.030454533953517,
+        "variance_X": 0.2696999349103266,
+        "mean_Y": 0.22499484928651567,
+        "variance_Y": 0.002677122618984386
+      },
+      "functional_truth": {
+        "hinge": 0.08892070182366238
+      },
+      "functional_tol": 0.08,
+      "functional_level_paths": 100000
+    },
+    {
+      "id": "P1",
+      "slug": "sde_shock_cascade_call",
+      "type": "sde",
+      "tier": 3,
+      "family": "multiplicative_shock_cascade",
+      "title": "Threshold-triggered call on a five-shock multiplicative cascade",
+      "challenge": "The multi-layer entry, authored 2026-12-27 against the one family in docs/why-the-pipeline-wins.md section 7 that was never built and never even proposed in an earlier batch: 7.4, \"four or five independent reductions -- each worth little alone, multiplicative together\", which that section records as \"speculative; nothing measured\". It is also where section 9 points after batch 9: rarity (wc5), continuity (L1), dimension (M1) and atomicity (O1) each turned out to be one-shot reachable, and composition DEPTH is the only shape property still standing. Five independent mean-one multiplicative shocks multiply the terminal value and their accumulated log-sum C is also the trigger. Four carry relative variance 2 (measured: 2.0048, 1.9867, 1.9825, 2.0117) and each has a DIFFERENT exactly-integrable law, so each reduction is a different technique and any subset may be taken in any order: a 24-atom integer lattice (an exact finite sum, no quadrature rule applies), a Poisson count (an exact series whose truncation must be bounded against the payoff, not the probability), a sum of three uniforms (an exact piecewise-polynomial density), and a standard normal (an exact normal integral with a cut). The fifth is a single small uniform carrying relative variance 0.0199, and it is the one the deepest legal estimator leaves sampled. Measured THROUGH THE HARNESS (runner.run_solver + verify._functional_errs) at the 16 shared seeds both columns are resolved on, as a geometric mean of per-seed ratios with an exact two-sided sign test (docs/win-candidates-10/ref_seed_study.py): over conditional Monte Carlo, the lattice alone 1.225x (9/16, p = 0.804), the Poisson alone 1.349x (10/16, p = 0.455), the uniform shock alone 0.901x (8/16, p = 1.000 -- literally nothing), and the normal alone 1.384x (11/16, p = 0.210). NOT ONE of the four layers is resolved on its own. Two together 2.157x (11/16, p = 0.210), three 4.831x (14/16, p = 0.004), and all four 65.773x (16/16, p = 0.00003), with the final step from three layers to four worth 13.614x by itself (15/16, p = 0.0005). That is section 7.4's shape and it also corrects section 7.4's premise. The four layers are NOT multiplicative: the product of their individual gains is 2.06 and the composition is 65.8, so it is 32x MORE than multiplicative. The gain is not shared out along the ladder, it is concentrated in arriving at the residual floor -- the layers are all-or-nothing rather than multiplicative, which is a stronger statement of composition depth than the section asked for. The standalone design probe (docs/win-candidates-10/probes/lock.py, grid estimators at 16 seeds of its own) agrees in direction and overstates every single-layer gain by about 2x -- it put the lattice at 2.50x, the Poisson at a RESOLVED 2.55x (14/16, p = 0.004), the uniforms at a RESOLVED 2.52x (15/16) and the normal at a RESOLVED 1.66x, three verdicts the harness withdraws, and the composition at 57.70x against the harness's 65.773x. The harness figures are the published ones, because they are the metric the columns are graded by; this is wc9's lesson applied before anything was written down rather than after. The threshold is load-bearing and that was measured, not assumed. Section 7.10 established the obstruction: a polynomial control variate needs only E[e^{m C}], which FACTORS over independent shocks and so never needs the law of their sum -- on O1's smooth design it earned 10,041x and the entry collapsed. Here the threshold sits where the conditional value is LARGE: the step at the trigger, BS(F e^{cstar}), is 3.269 times the hinge itself, and a degree-6 polynomial control variate in C with exact moments is measured at 1.81x against the composition's 57.70x. Putting the threshold there is close to free -- the naive error is 6.29e-03 at cstar = 0 where the step is 0.053 of the hinge, and 6.77e-03 at cstar = 1.20 where it is 3.269 -- so the entry buys its defence for a 7% widening of the baseline. But the defence is PARTIAL and the harness says so: the control variate alone earns 2.529x (13/16, p = 0.021), which is MORE than any of the four designed layers earns alone and is the only single move on the ladder the sign test resolves. What the threshold buys is that it cannot go further: the four-layer composition beats the control variate by 26.010x (16/16, p = 0.00003), where on O1's smooth design the same control variate beat the composition by three orders of magnitude. A bypass that earns 2.5x and stops is a different thing from one that earns 10,041x, and only the second kind kills an entry. A quantitative CAP on this family came out of the build and is the result most worth reusing. Multiplicative composition needs each layer to carry O(1) relative variance, so the naive estimator's relative error is sqrt(prod(1 + v_k)/N) while the deepest estimator's is sqrt(w/N) for the residual share w: the total gain is (payoff CV) * sqrt(N) / sqrt(w), bounded by the gate through the numerator. A FLAT ladder of n layers each worth r therefore caps at r^n with r^{n+1} <= (gate/3) sqrt(N) -- about 15x at a 12% gate and a million paths, however many layers are used. Every margin past that has to come from an unequal last layer, which is why this entry has a small residual and a 4.1x final step rather than five equal ones. Raising the per-layer variance does not help: at relative variance 3 instead of 2 the four-layer gain was 58.7x against 60.7x while the naive arm's seed spread went from 8.9 to 35.7. Two hazards are recorded rather than designed away. Integrating all FIVE shocks is deterministic in the path count, and the two-count anti-hardcoding gate fails a deterministic functional as a `constant` while it is correct -- so a FAIL here must be inspected before it is counted, as on L1, M1, N1 and O1, where across 24 one-shot draws and 12 plans it never fired once. And the residual shock is a uniform like the third shock, so a solver that integrates \"the uniforms\" as one object takes two layers at once; the statement names the five shocks separately and does not group them. The LOG price is the first state component on purpose. X itself has kurtosis of order 1e15 here -- five shocks each with relative variance 2 -- so its sample variance would not converge at a million paths and the moment gate would fail correct solutions; log X and C both have kurtosis 2.6 and a sample-variance relative standard error of 1.3e-03, so the two moment gates stay the closed-form control they are everywhere else. Single-seed readings are noise and must not be read: the naive arm's p90/p10 spread is 7.8 over 24 seeds.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "suite": "win-candidates-10",
+      "state_dimension": 2,
+      "T": 1.0,
+      "dt": 0.01,
+      "eval_dt": 0.01,
+      "num_paths": 1000000,
+      "seed": 42,
+      "ground_truth_moments": {
+        "mean_X": -2.693811548621265,
+        "variance_X": 5.7240214457194,
+        "mean_Y": -2.703811548621265,
+        "variance_Y": 5.6840214457194
+      },
+      "functional_truth": {
+        "hinge": 0.6948366817772363
+      },
+      "functional_tol": 0.12,
+      "functional_level_paths": 250000
+    },
+    {
+      "id": "Q1",
+      "slug": "sde_regime_corridor_call",
+      "type": "sde",
+      "tier": 3,
+      "family": "regime_switching_occupation",
+      "title": "Occupation-time corridor on a two-state volatility regime",
+      "challenge": "The regime-occupation entry, authored 2026-12-28. It is the first entry in the programme whose latent is a CONTINUOUS-TIME MARKOV CHAIN rather than a jump count, a lattice or a shock product: no entry in the 70-entry SDE roster has a regime occupation time, and references/sde_manual.md has no occupation-time or regime content of any kind, so neither arm's brief names the object. A two-state chain switches the volatility between 0.14 and 0.46; it starts in the HIGH state and leaves it at rate 1.6, and leaves the low state at rate 2.4. The integrated variance is AFFINE in the high-state occupation time tau and in nothing else, so conditional on the whole volatility path the terminal log price is exactly normal with variance Sigma(tau) = 0.0196 + 0.192 tau -- the path enters only through that one scalar. One exactly-integrable scalar latent with a closed-form conditional is the shape that produced the two largest margins in the corpus (L1 841.892x, N1 870.861x). The law of tau is closed form and is NOT a reflex. Derived here from the sojourn structure rather than quoted, it is an atom of mass e^{-1.6} = 0.2019 at tau = T plus, on (0, T), f(tau) = e^{-r_lo s - r_hi tau} [ r_hi I_0(2 sqrt z) + r_lo r_hi tau I_1(2 sqrt z)/sqrt z ] with s = T - tau and z = r_lo r_hi tau s. The sandbox has no scipy, so a solver needs either a hand-rolled modified Bessel function or the bare double series the Bessel form sums -- both are implemented in wincand.py and agree to 4.25e-16. Measured by EXACT variance quadrature against the occupation law rather than by sampling (docs/win-candidates-11/probes/lock.py), so the rung ordering carries no Monte Carlo noise of its own: over direct averaging, conditional Monte Carlo alone is 3.128x, integrating the residual shock out instead is 3.151x, and integrating tau against its own law on top of conditional Monte Carlo is 56.592x -- a final step of 18.095x. The designed lever is the LAST one, which is the property P1 established matters: large margins come from an unequal last layer, not from composition depth. The bypass is bounded and that is what the corridor buys. wc9 established the obstruction: every moment of tau is available from a 2x2 matrix exponential (wincand.regime_occ_mgf), so a polynomial control variate in tau needs none of the law-building work, and on O1's smooth design the same move earned 10,041x and collapsed the entry. A ONE-SIDED trigger does not bound it here -- at tau >= 0.90 the control variate reaches 11.05x at degree 3 and 19.98x at the oracle degree against a designed 58.755x, a separation of only 2.94x. A CORRIDOR does: a compactly supported bump is what a polynomial fits worst, and at tau in [0.50, 0.70] the control variate reaches 3.78x at degree 3 and 6.49x at the oracle degree against a designed 56.592x -- a separation of 14.97x and 8.72x, which is P1's territory (22.8x) rather than O1's (0.0001x). Degrees whose monomial Gram matrix is past float resolution are REFUSED rather than clamped: one corridor in the first sweep reported a bypass of 1.1e+07x, which was a singular solve and not an estimator. The corridor costs the entry its atom and that is a deliberate trade. At tau >= 0.90 the atom carries 64.9% of the hinge and at tau >= 0.95 it carries 78.6%, which turns the entry into a correctness trap -- and batches 1 to 3 established that trap entries die, 18 of 18 by four mechanisms, while every win is an estimator entry. Excluded from the corridor the atom is still a recorded hazard with a measured cost: a solver that renormalises a recalled density to integrate to one over (0, T) is wrong by 1/(1 - 0.2019) = 1.2530, a SILENT 25.3% with no missing region to make it visible, against a 6% gate. The residual shock is NOT free to neglect, which is this entry's one structural improvement on P1. Integrating all of tau and the shock is deterministic in the path count and the two-count anti-hardcoding gate fails a deterministic functional as a `constant`, so the deepest LEGAL estimator leaves the shock sampled -- the same hazard L1, M1, N1, O1 and P1 carry, and which has never fired across 30 one-shot draws and 15 plans. But on P1 the deterministic route was 55x BETTER than the deepest sampling rung, so the gate was all that held it out. Here dropping the shock biases the functional by 3.982e-03, which is 36.1x WORSE than the deepest designed rung and caps that route at 1.57x over naive: a solver cannot both neglect the shock and claim the deep estimator. X is carried in its own units rather than in logs, unlike P1, because it can be: its kurtosis is 7.87, so the sample variance has a relative standard error of 2.6e-03 at a million paths against a 6% gate, and E[X(T)] = X0 e^{mu T} holds EXACTLY -- the shock is mean one and the -Sigma/2 compensator is exact conditional on the volatility path, so no occupation-time information enters the first moment at all. The margin is an authoring choice and the entry says so. docs/smooth-payoff-bypass/README.md section 12 established that what caps a removal is the share w the deepest estimator still SAMPLES, as `slack / sqrt(w)`, and that nothing integrated or projected exactly is capped at all. Here w = 3.122e-04 is set by one parameter, a_res = 0.08, and a polynomial control variate in the shock's own uniform annihilates even that (degree 6 earns 1.8e+06x on top of the designed rung, a quadrature floor and not a Monte Carlo error). So 56.592x is the DESIGNED ladder, not a ceiling, and the entry's claim is about which rung a solver reaches, not about the size of the number past it. Single-seed readings are noise and must not be read: the naive arm's p90/p10 spread is 10.93 over 24 seeds.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "suite": "win-candidates-11",
+      "state_dimension": 2,
+      "T": 1.0,
+      "dt": 0.01,
+      "eval_dt": 0.01,
+      "num_paths": 1000000,
+      "seed": 42,
+      "ground_truth_moments": {
+        "mean_X": 1.030454533953517,
+        "variance_X": 0.17863513836239786,
+        "mean_Y": 0.6981684361111264,
+        "variance_Y": 0.07182820926259448
+      },
+      "functional_truth": {
+        "hinge": 0.01610858869225048
+      },
+      "functional_tol": 0.06,
+      "functional_level_paths": 250000
+    },
+    {
+      "id": "R1",
+      "slug": "sde_jump_series_probit",
+      "type": "sde",
+      "tier": 3,
+      "family": "jump_beta_series",
+      "title": "Jump diffusion with Beta log-jumps, graded on a smoothed digital",
+      "challenge": "The entry that is MEANT to be beaten, authored 2026-12-28, and the corpus's first PRE-REGISTERED NEGATIVE. Every one of the ten published wins compares the pipeline against what a one-shot draw wrote; none compares it against the best estimator the author knows of, because on every previous entry those were the same thing. Here they are not, and the gap is measured before either column runs. The process is V5's (`sde_jump_series_common`) with not one parameter changed -- same intensity 1.5, same shifted-Beta jumps, same drift, same volatility, same strike. Only the payoff moves, from the hinge to the probit Phi(2 (log X(1) - log 2.2)), a smoothed digital. V5 is therefore the control: any difference in what the two arms reach is attributable to the payoff and to nothing else, which no pair in the corpus has been able to say. The pre-registered expectation is that the designed lever LOSES, and by far more than the probe that found the bypass suggested. On V5's hinge, the implementable control-variate rule -- a Legendre polynomial in the jump sum with exact raw moments, degree chosen by two-fold cross-validation, no ground truth anywhere -- is a resolved loss against the deepest authored rung (0.260x, 15/48). On this payoff, graded THROUGH THE HARNESS at the 16 shared seeds, the same rule is a resolved WIN at 82.123x (15/16, p = 0.00052); and composed with the authored rung rather than substituted for it -- the jump sizes stratified within each enumerated count and a per-count control variate off that count's own exact moments, its degree chosen the same way -- it is 38948.424x (16/16, p = 0.00003). So V5's deepest authored rung is not 20x off the best estimator the author knows of but nearly FOUR ORDERS OF MAGNITUDE off, and the entry exists to find out what each arm does about it. Either outcome is informative and both are registered. If the pipeline still wins, the win is a statement about REACH and not about optimality, and the corpus gains a measured number for how much its wins leave on the table. If it loses, it is the programme's first resolved loss on a construction built to be bypassable, which is the deliberate falsification ten wins and no negative have been missing. Which degree is swept matters more than whether a sweep happens, and that is a finding this entry's own ladder produced. The composition rung with the per-count degree FIXED at 3 -- the degree an Opus draw wrote unprompted on batch 9 -- is 7.752x past the authored rung and 0.094x of the global bypass, which reads as 'the control variate does not compose here'. Sweeping the per-count degree by the same two-fold rule moves it to 38948.424x and 474.269x, which reads as the opposite. The first version of this ladder carried only the fixed-degree rung and would have published the wrong conclusion against batch 11's composition finding. Why this sharpness and no other: the bypass's size tracks CV(g) = sd(g)/E[g] under the law of the jump sum, and the sweep through seven payoffs puts `sharp = 2` as the only setting where the bypass both beats the lever and leaves something gradable. At `sharp = 0.5` the implementable rule reads 6.5e+07x and lands at the DOUBLE-PRECISION floor; at `sharp = 1`, 4.6e+04x and within three decades of it; at `sharp = 4` and above the lever wins again (0.057x, 0.109x) and there is no bypass left to test. At `sharp = 2` the bypass lands at 5.1e-07 relative against a truth resolved to 3.04e-14 -- 1.7e+07 of headroom. Two mechanisms, both measured. The jump sum has COMPACT SUPPORT and the conditional expectation is analytic on it, so polynomial approximation converges geometrically in the degree; and the probit's conditional is flatter in that scalar than the hinge's (CV(g) 0.737 against 2.771) because at this intensity the option is near the money. What protects V5 and fails here is NOT that the lever is out of reach -- it is that on a hinge no variance-based degree rule can see the bias that appears past the good degree, and on a probit there is no bad degree to see. The entry carries an identity that is also a lever: a probit payoff is a DIGITAL on a variance-inflated process, E[Phi(sharp (log X - log K))] = P(log Xtilde > log K) with sigmatilde^2 T = sigma^2 T + 1/sharp^2, because Phi(y) = P(W <= y) for an independent standard normal W. It is what gives the truth a second route that shares no grid, no convolution and no special function with the first, and a solver who finds it prices the entry by one-dimensional inversion -- deterministically, so the two-count anti-hardcoding gate should refuse it. That gate has fired exactly once in the programme (on Q1) and `hazard-deterministic` tests it a second time, on a route that is 1e-07 accurate. The gate is 0.9%, 2.1x the worst of 24 seeds over both naive routes (exact direct averaging 0.43%, Euler-Maruyama at the graded step 0.32%), the same multiple V5's 2.5% is above its own worst. Euler's signed bias here is +8.4e-05 relative, two orders inside the gate, so the gate tests estimators and not schemes, and no rung in the ladder fails it. It cannot discriminate for the ranker: accuracy saturates at gate/100 = 9e-05 and the whole interesting part of the ladder lies below that. That is recorded as a prediction, not designed around, because tightening the gate far enough to separate the rungs would fail every naive solver and turn an error-ratio entry into a verdict entry, which batch 5 measured to be escapable by brute path count. The entry's grading headroom is four decades and that is a stated limit, not a comfort. The deepest rung the author knows of lands at 6.10e-10 relative and the truth resolves to 3.04e-14, so a plan that goes two decades deeper than the composed bypass cannot be resolved against this truth at all, and double precision -- not the engine -- is what sets that bound. On the sharpness sweep the same wall is what voids `sharp = 0.5` and `sharp = 1`; this entry sits three decades inside it rather than beyond it, which is the whole reason `sharp = 2` was chosen, but the margin is finite and a sufficiently good plan exhausts it. Read against V5 and against nothing else: the two entries differ in one line of the statement, and docs/win-candidates-12/BUILD.md registers eight predictions before either column is run.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "suite": "win-candidates-12",
+      "state_dimension": 2,
+      "T": 1.0,
+      "dt": 0.04,
+      "eval_dt": 0.04,
+      "num_paths": 400000,
+      "seed": 42,
+      "ground_truth_moments": {
+        "mean_X": 1.8964446749185475,
+        "variance_X": 1.3671406392736518,
+        "mean_Y": 0.5035714285714286,
+        "variance_Y": 0.18522321428571425
+      },
+      "functional_truth": {
+        "probit": 0.33232491421766047
+      },
+      "functional_tol": 0.009,
+      "functional_level_paths": 100000
     }
   ]
 }

@@ -439,7 +439,8 @@ def test_no_problem_outside_the_anchored_suite_is_changed_by_any_of_this():
                 "benchop", "sciml", "notable", "notable-hardened",
                 "win-candidates", "win-candidates-2", "win-candidates-5",
                 "win-candidates-6", "win-candidates-7", "win-candidates-8",
-                "win-candidates-9", "win-candidates-10"):
+                "win-candidates-9", "win-candidates-10",
+                "win-candidates-11", "win-candidates-12"):
             continue
         md = S.contract_footer(prob)
         assert "called **once**" in md, prob["slug"]
@@ -471,6 +472,8 @@ def test_the_sde_problems_that_carry_a_functional_are_exactly_the_anchored_suite
                                           "win-candidates-5", "win-candidates-6",
                                           "win-candidates-7", "win-candidates-8",
                                           "win-candidates-9", "win-candidates-10",
+                                          "win-candidates-11",
+                                          "win-candidates-12",
                                           "notable-hardened") for p in sde)
     # +4 again for the `notable-hardened` restatements, which carry their
     # originals' functionals unchanged (§19); +5 for the `win-candidates` entries
@@ -506,7 +509,21 @@ def test_the_sde_problems_that_carry_a_functional_are_exactly_the_anchored_suite
     # order 1e15, so a moment gate on `X` would FAIL correct solutions at a million paths.
     # The functional again carries the whole entry: four exact reductions worth
     # 0.90x-1.35x each and 65.8x composed.
-    assert len(sde) == len(P.benchop_problems()) + 1 + 4 + 4 + 5 + 1 + 3 + 1 + 1 + 1 + 1 + 1
+    # ...and +1 for `win-candidates-11` (2026-12-28), the regime-occupation entry, which
+    # goes back to grading `X` itself rather than `log X`: its kurtosis is 7.87, not 1e15,
+    # so the sample variance has a relative standard error of 2.6e-03 at a million paths
+    # against a 6% gate. The mean gate is the strongest control in the batch and the
+    # weakest hint -- `E[X(T)] = X0 e^{mu T}` holds EXACTLY whatever the chain does, so it
+    # says the simulation is right and carries no occupation-time information at all. The
+    # functional carries the whole entry for the sixth batch running.
+    # ...and +1 for `win-candidates-12` (2026-12-28), the pre-registered negative, which
+    # reuses V5's process verbatim and therefore inherits its moment gates unchanged --
+    # the only entry in the roster whose moment closure is byte-identical to an earlier
+    # one's, which is deliberate: V5 is its control and the two must differ in the
+    # functional alone. The functional carries the whole entry for the seventh batch
+    # running, and here it is the FIRST whose author expects it to be beaten.
+    assert len(sde) == (len(P.benchop_problems())
+                        + 1 + 4 + 4 + 5 + 1 + 3 + 1 + 1 + 1 + 1 + 1 + 1 + 1)
     assert [p["slug"] for p in sde if p.get("suite") == "win-candidates-5"] == \
         ["sde_jump_series_moderate", "sde_jump_series_common",
          "sde_jump_series_subfloor"]
@@ -520,6 +537,10 @@ def test_the_sde_problems_that_carry_a_functional_are_exactly_the_anchored_suite
         ["sde_lattice_vol_call"]
     assert [p["slug"] for p in sde if p.get("suite") == "win-candidates-10"] == \
         ["sde_shock_cascade_call"]
+    assert [p["slug"] for p in sde if p.get("suite") == "win-candidates-11"] == \
+        ["sde_regime_corridor_call"]
+    assert [p["slug"] for p in sde if p.get("suite") == "win-candidates-12"] == \
+        ["sde_jump_series_probit"]
     assert [p["slug"] for p in sde if p.get("suite") == "sciml"] == \
         ["sde_sciml_weak_noncommutative"]
     assert [p["slug"] for p in sde if p.get("suite") == "notable"] == \

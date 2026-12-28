@@ -1,0 +1,502 @@
+{
+ "metric": "functional error as a fraction of the entry's own gate",
+ "side": "pipeline",
+ "reference_ladder_frac_gate": {
+  "cv-auto-strat-swept": 6.780684442014741e-08,
+  "cv-auto": 4.754412750325735e-05,
+  "cv8-on-r1": 0.00037705298488571146,
+  "cv-auto-strat": 0.0006336148511305032,
+  "r4-enum-wt-strat": 0.002566784046774261,
+  "cv3-on-r1": 0.007780316828511548,
+  "r3-enum-wt": 0.018741551097961464,
+  "r3a-poststrat": 0.04267623743035504,
+  "r1-conditional": 0.07353703357823885,
+  "r2-enum-eq": 0.07709459180957955,
+  "r0-direct": 0.08371048741227684,
+  "euler-naive": 0.13023784728968654
+ },
+ "k": 16,
+ "seeds": [
+  1000,
+  1001,
+  1002,
+  1003,
+  1004,
+  1005,
+  1006,
+  1007,
+  1008,
+  1009,
+  1010,
+  1011,
+  1012,
+  1013,
+  1014,
+  1015
+ ],
+ "rows": [
+  {
+   "id": "R1",
+   "slug": "sde_jump_series_probit",
+   "plan": "1-exact-conditional-stratified-cv",
+   "is_winner": true,
+   "pipeline_verdict": "VERIFIED_PASS",
+   "functional_tol": 0.009,
+   "graded_frac_gate": 2.0921222279238176e-07,
+   "graded_functional_rel_err": 1.8829100051314357e-09,
+   "k": 16,
+   "seeds": [
+    1000,
+    1001,
+    1002,
+    1003,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008,
+    1009,
+    1010,
+    1011,
+    1012,
+    1013,
+    1014,
+    1015
+   ],
+   "median_frac_tol": 6.128364934340985e-07,
+   "p10_frac_tol": 1.1610879216510897e-07,
+   "p90_frac_tol": 1.0082504920778935e-06,
+   "spread_p90_p10": 8.683670489347108,
+   "median_functional_rel_err": 5.515528440906885e-09,
+   "passed_fraction": 1.0,
+   "seed_invariant": false,
+   "graded_over_median": 0.34138342777212477,
+   "rung": {
+    "nearest_rung": "cv-auto-strat-swept",
+    "ratio_to_nearest": 9.037973949013423,
+    "lever_by_error": "the swept control variate COMPOSED with the enumeration rung (cv-auto-strat-swept territory), or past it -- at or beyond the best estimator this author has built",
+    "proxy_ambiguous": false,
+    "caveat": "error placement only; read the plan's source. On THIS entry the proxy cannot resolve the band above r3-enum-wt at all, and that is the entry's own published result rather than a defect of this file: r3a-poststrat, r1-conditional, r2-enum-eq and r0-direct span a factor of 1.96 and every reduction among them is UNRESOLVED at these seeds (0.810x p=0.804, 1.505x p=0.210, 1.616x p=0.077), with euler-naive unresolved against r0-direct too (1.363x p=0.455). All three one-shot draws landed in it. Batch 9's counter-example applies as well: c0-manual/rep3 took the collapse by source yet landed nearest the wrong rung by error. Below r3-enum-wt the separations ARE resolved and the proxy is usable.",
+    "vs_cv_auto_strat_swept": 0.11064426669532049,
+    "vs_cv_auto": 77.58044439690343,
+    "vs_cv8_on_r1": 615.2587010164041,
+    "vs_cv_auto_strat": 1033.9052225496084,
+    "vs_r4_enum_wt_strat": 4188.366838911627,
+    "vs_cv3_on_r1": 12695.583425382625,
+    "vs_r3_enum_wt": 30581.649916017675,
+    "vs_r3a_poststrat": 69637.23258583041,
+    "vs_r1_conditional": 119994.54073984038,
+    "vs_r2_enum_eq": 125799.60990503569,
+    "vs_r0_direct": 136595.1412964911,
+    "vs_euler_naive": 212516.46839744164
+   },
+   "per_seed": [
+    {
+     "seed": 1000,
+     "frac_tol": 3.0666391437603036e-08,
+     "functional_rel_err": 2.759975229384273e-10,
+     "passed": true
+    },
+    {
+     "seed": 1001,
+     "frac_tol": 1.0249771068148134e-07,
+     "functional_rel_err": 9.224793961333319e-10,
+     "passed": true
+    },
+    {
+     "seed": 1002,
+     "frac_tol": 2.87435782414381e-07,
+     "functional_rel_err": 2.5869220417294287e-09,
+     "passed": true
+    },
+    {
+     "seed": 1003,
+     "frac_tol": 7.838985787238543e-07,
+     "functional_rel_err": 7.055087208514688e-09,
+     "passed": true
+    },
+    {
+     "seed": 1004,
+     "frac_tol": 1.4953623641788408e-06,
+     "functional_rel_err": 1.3458261277609567e-08,
+     "passed": true
+    },
+    {
+     "seed": 1005,
+     "frac_tol": 1.0800804193318633e-06,
+     "functional_rel_err": 9.720723773986769e-09,
+     "passed": true
+    },
+    {
+     "seed": 1006,
+     "frac_tol": 4.438174410129501e-07,
+     "functional_rel_err": 3.994356969116551e-09,
+     "passed": true
+    },
+    {
+     "seed": 1007,
+     "frac_tol": 9.364205648239237e-07,
+     "functional_rel_err": 8.427785083415312e-09,
+     "passed": true
+    },
+    {
+     "seed": 1008,
+     "frac_tol": 5.347022438846272e-07,
+     "functional_rel_err": 4.812320194961644e-09,
+     "passed": true
+    },
+    {
+     "seed": 1009,
+     "frac_tol": 9.050537797439704e-07,
+     "functional_rel_err": 8.145484017695732e-09,
+     "passed": true
+    },
+    {
+     "seed": 1010,
+     "frac_tol": 2.996865185601157e-07,
+     "functional_rel_err": 2.697178667041041e-09,
+     "passed": true
+    },
+    {
+     "seed": 1011,
+     "frac_tol": 2.7273104229945955e-07,
+     "functional_rel_err": 2.454579380695136e-09,
+     "passed": true
+    },
+    {
+     "seed": 1012,
+     "frac_tol": 6.909707429835697e-07,
+     "functional_rel_err": 6.218736686852127e-09,
+     "passed": true
+    },
+    {
+     "seed": 1013,
+     "frac_tol": 9.095256122844882e-07,
+     "functional_rel_err": 8.185730510560393e-09,
+     "passed": true
+    },
+    {
+     "seed": 1014,
+     "frac_tol": 1.297198736487366e-07,
+     "functional_rel_err": 1.1674788628386292e-09,
+     "passed": true
+    },
+    {
+     "seed": 1015,
+     "frac_tol": 8.852571776635636e-07,
+     "functional_rel_err": 7.967314598972071e-09,
+     "passed": true
+    }
+   ]
+  },
+  {
+   "id": "R1",
+   "slug": "sde_jump_series_probit",
+   "plan": "2-milstein-cv",
+   "is_winner": false,
+   "pipeline_verdict": "VERIFIED_PASS",
+   "functional_tol": 0.009,
+   "graded_frac_gate": 0.011584138348809591,
+   "graded_functional_rel_err": 0.00010425724513928631,
+   "k": 16,
+   "seeds": [
+    1000,
+    1001,
+    1002,
+    1003,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008,
+    1009,
+    1010,
+    1011,
+    1012,
+    1013,
+    1014,
+    1015
+   ],
+   "median_frac_tol": 0.008141595221297654,
+   "p10_frac_tol": 0.002097650886606494,
+   "p90_frac_tol": 0.014813503345056826,
+   "spread_p90_p10": 7.061948887510825,
+   "median_functional_rel_err": 7.327435699167887e-05,
+   "passed_fraction": 1.0,
+   "seed_invariant": false,
+   "graded_over_median": 1.4228339820317482,
+   "rung": {
+    "nearest_rung": "cv3-on-r1",
+    "ratio_to_nearest": 1.0464349204215146,
+    "lever_by_error": "a FIXED low-degree control variate (cv3-on-r1 territory) -- a resolved LOSS against V5's deepest rung",
+    "proxy_ambiguous": false,
+    "caveat": "error placement only; read the plan's source. On THIS entry the proxy cannot resolve the band above r3-enum-wt at all, and that is the entry's own published result rather than a defect of this file: r3a-poststrat, r1-conditional, r2-enum-eq and r0-direct span a factor of 1.96 and every reduction among them is UNRESOLVED at these seeds (0.810x p=0.804, 1.505x p=0.210, 1.616x p=0.077), with euler-naive unresolved against r0-direct too (1.363x p=0.455). All three one-shot draws landed in it. Batch 9's counter-example applies as well: c0-manual/rep3 took the collapse by source yet landed nearest the wrong rung by error. Below r3-enum-wt the separations ARE resolved and the proxy is usable.",
+    "vs_cv_auto_strat_swept": 8.328447015244755e-06,
+    "vs_cv_auto": 0.005839657488606944,
+    "vs_cv8_on_r1": 0.04631192962030046,
+    "vs_cv_auto_strat": 0.07782441080748229,
+    "vs_r4_enum_wt_strat": 0.31526795142797,
+    "vs_cv3_on_r1": 0.9556256012530524,
+    "vs_r3_enum_wt": 2.3019507342904144,
+    "vs_r3a_poststrat": 5.241753768194958,
+    "vs_r1_conditional": 9.032263528144071,
+    "vs_r2_enum_eq": 9.46922436132753,
+    "vs_r0_direct": 10.281828700264786,
+    "vs_euler_naive": 15.996600635339433
+   },
+   "per_seed": [
+    {
+     "seed": 1000,
+     "frac_tol": 0.0157642301143483,
+     "functional_rel_err": 0.00014187807102913468,
+     "passed": true
+    },
+    {
+     "seed": 1001,
+     "frac_tol": 0.006256275024856681,
+     "functional_rel_err": 5.630647522371013e-05,
+     "passed": true
+    },
+    {
+     "seed": 1002,
+     "frac_tol": 0.004688284516521431,
+     "functional_rel_err": 4.219456064869287e-05,
+     "passed": true
+    },
+    {
+     "seed": 1003,
+     "frac_tol": 0.001061010735948228,
+     "functional_rel_err": 9.54909662353405e-06,
+     "passed": true
+    },
+    {
+     "seed": 1004,
+     "frac_tol": 0.020150573887752887,
+     "functional_rel_err": 0.00018135516498977595,
+     "passed": true
+    },
+    {
+     "seed": 1005,
+     "frac_tol": 0.013862776575765354,
+     "functional_rel_err": 0.00012476498918188817,
+     "passed": true
+    },
+    {
+     "seed": 1006,
+     "frac_tol": 0.01029088271501652,
+     "functional_rel_err": 9.261794443514867e-05,
+     "passed": true
+    },
+    {
+     "seed": 1007,
+     "frac_tol": 0.006612116416577219,
+     "functional_rel_err": 5.950904774919497e-05,
+     "passed": true
+    },
+    {
+     "seed": 1008,
+     "frac_tol": 0.011435356962813661,
+     "functional_rel_err": 0.00010291821266532294,
+     "passed": true
+    },
+    {
+     "seed": 1009,
+     "frac_tol": 0.012810206666472555,
+     "functional_rel_err": 0.00011529185999825298,
+     "passed": true
+    },
+    {
+     "seed": 1010,
+     "frac_tol": 0.009671074026018087,
+     "functional_rel_err": 8.703966623416277e-05,
+     "passed": true
+    },
+    {
+     "seed": 1011,
+     "frac_tol": 0.0054419220358086625,
+     "functional_rel_err": 4.897729832227796e-05,
+     "passed": true
+    },
+    {
+     "seed": 1012,
+     "frac_tol": 0.0013492411795474671,
+     "functional_rel_err": 1.2143170615927203e-05,
+     "passed": true
+    },
+    {
+     "seed": 1013,
+     "frac_tol": 0.005892559366306762,
+     "functional_rel_err": 5.303303429676086e-05,
+     "passed": true
+    },
+    {
+     "seed": 1014,
+     "frac_tol": 0.002846060593665521,
+     "functional_rel_err": 2.5614545342989685e-05,
+     "passed": true
+    },
+    {
+     "seed": 1015,
+     "frac_tol": 0.011550088221776365,
+     "functional_rel_err": 0.00010395079399598728,
+     "passed": true
+    }
+   ]
+  },
+  {
+   "id": "R1",
+   "slug": "sde_jump_series_probit",
+   "plan": "3-euler-maruyama",
+   "is_winner": false,
+   "pipeline_verdict": "VERIFIED_PASS",
+   "functional_tol": 0.009,
+   "graded_frac_gate": 0.01705154471926906,
+   "graded_functional_rel_err": 0.00015346390247342152,
+   "k": 16,
+   "seeds": [
+    1000,
+    1001,
+    1002,
+    1003,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008,
+    1009,
+    1010,
+    1011,
+    1012,
+    1013,
+    1014,
+    1015
+   ],
+   "median_frac_tol": 0.11627591560730602,
+   "p10_frac_tol": 0.032304689247397246,
+   "p90_frac_tol": 0.2019842476569847,
+   "spread_p90_p10": 6.252474559038154,
+   "median_functional_rel_err": 0.001046483240465754,
+   "passed_fraction": 1.0,
+   "seed_invariant": false,
+   "graded_over_median": 0.146647262506679,
+   "rung": {
+    "nearest_rung": "euler-naive",
+    "ratio_to_nearest": 0.8927966641576534,
+    "lever_by_error": "conditional MC, post-stratified or not, or direct averaging, or the literal grid reading -- AMBIGUOUS",
+    "proxy_ambiguous": true,
+    "caveat": "error placement only; read the plan's source. On THIS entry the proxy cannot resolve the band above r3-enum-wt at all, and that is the entry's own published result rather than a defect of this file: r3a-poststrat, r1-conditional, r2-enum-eq and r0-direct span a factor of 1.96 and every reduction among them is UNRESOLVED at these seeds (0.810x p=0.804, 1.505x p=0.210, 1.616x p=0.077), with euler-naive unresolved against r0-direct too (1.363x p=0.455). All three one-shot draws landed in it. Batch 9's counter-example applies as well: c0-manual/rep3 took the collapse by source yet landed nearest the wrong rung by error. Below r3-enum-wt the separations ARE resolved and the proxy is usable.",
+    "vs_cv_auto_strat_swept": 5.831546805371866e-07,
+    "vs_cv_auto": 0.0004088905880029896,
+    "vs_cv8_on_r1": 0.0032427436319582927,
+    "vs_cv_auto_strat": 0.005449235534471173,
+    "vs_r4_enum_wt_strat": 0.022074941602205547,
+    "vs_cv3_on_r1": 0.06691253977984314,
+    "vs_r3_enum_wt": 0.16118171162166164,
+    "vs_r3a_poststrat": 0.36702559775563315,
+    "vs_r1_conditional": 0.6324356440812087,
+    "vs_r2_enum_eq": 0.6630314748064252,
+    "vs_r0_direct": 0.7199297203987531,
+    "vs_euler_naive": 1.120075869619755
+   },
+   "per_seed": [
+    {
+     "seed": 1000,
+     "frac_tol": 0.08033300899839398,
+     "functional_rel_err": 0.0007229970809855457,
+     "passed": true
+    },
+    {
+     "seed": 1001,
+     "frac_tol": 0.1450887527417023,
+     "functional_rel_err": 0.0013057987746753206,
+     "passed": true
+    },
+    {
+     "seed": 1002,
+     "frac_tol": 0.1963391226704521,
+     "functional_rel_err": 0.0017670521040340685,
+     "passed": true
+    },
+    {
+     "seed": 1003,
+     "frac_tol": 0.17211197473302067,
+     "functional_rel_err": 0.001549007772597186,
+     "passed": true
+    },
+    {
+     "seed": 1004,
+     "frac_tol": 0.1544249665352487,
+     "functional_rel_err": 0.0013898246988172382,
+     "passed": true
+    },
+    {
+     "seed": 1005,
+     "frac_tol": 0.1996960934680076,
+     "functional_rel_err": 0.0017972648412120681,
+     "passed": true
+    },
+    {
+     "seed": 1006,
+     "frac_tol": 0.05761704602348369,
+     "functional_rel_err": 0.0005185534142113532,
+     "passed": true
+    },
+    {
+     "seed": 1007,
+     "frac_tol": 0.001699343643443158,
+     "functional_rel_err": 1.529409279098842e-05,
+     "passed": true
+    },
+    {
+     "seed": 1008,
+     "frac_tol": 0.08746307847290974,
+     "functional_rel_err": 0.0007871677062561876,
+     "passed": true
+    },
+    {
+     "seed": 1009,
+     "frac_tol": 0.17244168500043897,
+     "functional_rel_err": 0.0015519751650039505,
+     "passed": true
+    },
+    {
+     "seed": 1010,
+     "frac_tol": 0.04965069840760688,
+     "functional_rel_err": 0.0004468562856684619,
+     "passed": true
+    },
+    {
+     "seed": 1011,
+     "frac_tol": 0.20427240184596177,
+     "functional_rel_err": 0.0018384516166136558,
+     "passed": true
+    },
+    {
+     "seed": 1012,
+     "frac_tol": 0.2829741054209302,
+     "functional_rel_err": 0.002546766948788372,
+     "passed": true
+    },
+    {
+     "seed": 1013,
+     "frac_tol": 0.0370003260703622,
+     "functional_rel_err": 0.0003330029346332598,
+     "passed": true
+    },
+    {
+     "seed": 1014,
+     "frac_tol": 0.03631288638417054,
+     "functional_rel_err": 0.00032681597745753483,
+     "passed": true
+    },
+    {
+     "seed": 1015,
+     "frac_tol": 0.028296492110623957,
+     "functional_rel_err": 0.0002546684289956156,
+     "passed": true
+    }
+   ]
+  }
+ ],
+ "skipped": []
+}

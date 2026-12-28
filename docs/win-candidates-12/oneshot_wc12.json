@@ -1,0 +1,498 @@
+{
+  "config": {
+    "generated_at": "2026-12-28 14:25",
+    "model": "opus",
+    "conditions": [
+      "c0"
+    ],
+    "manuals": [
+      "naked"
+    ],
+    "reps": 3,
+    "reps_from": null,
+    "max_turns": 30,
+    "c0_max_turns": 2,
+    "agent_timeout": 900,
+    "solver_timeout_s": 300,
+    "mem_mb": 4096,
+    "work_precision": true,
+    "arm": "scheme-matched",
+    "invocation_seconds": 63.9
+  },
+  "results": [
+    {
+      "id": "R1",
+      "slug": "sde_jump_series_probit",
+      "type": "sde",
+      "tier": 3,
+      "family": "jump_beta_series",
+      "title": "Jump diffusion with Beta log-jumps, graded on a smoothed digital",
+      "challenge": "The entry that is MEANT to be beaten, authored 2026-12-28, and the corpus's first PRE-REGISTERED NEGATIVE. Every one of the ten published wins compares the pipeline against what a one-shot draw wrote; none compares it against the best estimator the author knows of, because on every previous entry those were the same thing. Here they are not, and the gap is measured before either column runs. The process is V5's (`sde_jump_series_common`) with not one parameter changed -- same intensity 1.5, same shifted-Beta jumps, same drift, same volatility, same strike. Only the payoff moves, from the hinge to the probit Phi(2 (log X(1) - log 2.2)), a smoothed digital. V5 is therefore the control: any difference in what the two arms reach is attributable to the payoff and to nothing else, which no pair in the corpus has been able to say. The pre-registered expectation is that the designed lever LOSES, and by far more than the probe that found the bypass suggested. On V5's hinge, the implementable control-variate rule -- a Legendre polynomial in the jump sum with exact raw moments, degree chosen by two-fold cross-validation, no ground truth anywhere -- is a resolved loss against the deepest authored rung (0.260x, 15/48). On this payoff, graded THROUGH THE HARNESS at the 16 shared seeds, the same rule is a resolved WIN at 82.123x (15/16, p = 0.00052); and composed with the authored rung rather than substituted for it -- the jump sizes stratified within each enumerated count and a per-count control variate off that count's own exact moments, its degree chosen the same way -- it is 38948.424x (16/16, p = 0.00003). So V5's deepest authored rung is not 20x off the best estimator the author knows of but nearly FOUR ORDERS OF MAGNITUDE off, and the entry exists to find out what each arm does about it. Either outcome is informative and both are registered. If the pipeline still wins, the win is a statement about REACH and not about optimality, and the corpus gains a measured number for how much its wins leave on the table. If it loses, it is the programme's first resolved loss on a construction built to be bypassable, which is the deliberate falsification ten wins and no negative have been missing. Which degree is swept matters more than whether a sweep happens, and that is a finding this entry's own ladder produced. The composition rung with the per-count degree FIXED at 3 -- the degree an Opus draw wrote unprompted on batch 9 -- is 7.752x past the authored rung and 0.094x of the global bypass, which reads as 'the control variate does not compose here'. Sweeping the per-count degree by the same two-fold rule moves it to 38948.424x and 474.269x, which reads as the opposite. The first version of this ladder carried only the fixed-degree rung and would have published the wrong conclusion against batch 11's composition finding. Why this sharpness and no other: the bypass's size tracks CV(g) = sd(g)/E[g] under the law of the jump sum, and the sweep through seven payoffs puts `sharp = 2` as the only setting where the bypass both beats the lever and leaves something gradable. At `sharp = 0.5` the implementable rule reads 6.5e+07x and lands at the DOUBLE-PRECISION floor; at `sharp = 1`, 4.6e+04x and within three decades of it; at `sharp = 4` and above the lever wins again (0.057x, 0.109x) and there is no bypass left to test. At `sharp = 2` the bypass lands at 5.1e-07 relative against a truth resolved to 3.04e-14 -- 1.7e+07 of headroom. Two mechanisms, both measured. The jump sum has COMPACT SUPPORT and the conditional expectation is analytic on it, so polynomial approximation converges geometrically in the degree; and the probit's conditional is flatter in that scalar than the hinge's (CV(g) 0.737 against 2.771) because at this intensity the option is near the money. What protects V5 and fails here is NOT that the lever is out of reach -- it is that on a hinge no variance-based degree rule can see the bias that appears past the good degree, and on a probit there is no bad degree to see. The entry carries an identity that is also a lever: a probit payoff is a DIGITAL on a variance-inflated process, E[Phi(sharp (log X - log K))] = P(log Xtilde > log K) with sigmatilde^2 T = sigma^2 T + 1/sharp^2, because Phi(y) = P(W <= y) for an independent standard normal W. It is what gives the truth a second route that shares no grid, no convolution and no special function with the first, and a solver who finds it prices the entry by one-dimensional inversion -- deterministically, so the two-count anti-hardcoding gate should refuse it. That gate has fired exactly once in the programme (on Q1) and `hazard-deterministic` tests it a second time, on a route that is 1e-07 accurate. The gate is 0.9%, 2.1x the worst of 24 seeds over both naive routes (exact direct averaging 0.43%, Euler-Maruyama at the graded step 0.32%), the same multiple V5's 2.5% is above its own worst. Euler's signed bias here is +8.4e-05 relative, two orders inside the gate, so the gate tests estimators and not schemes, and no rung in the ladder fails it. It cannot discriminate for the ranker: accuracy saturates at gate/100 = 9e-05 and the whole interesting part of the ladder lies below that. That is recorded as a prediction, not designed around, because tightening the gate far enough to separate the rungs would fail every naive solver and turn an error-ratio entry into a verdict entry, which batch 5 measured to be escapable by brute path count. The entry's grading headroom is four decades and that is a stated limit, not a comfort. The deepest rung the author knows of lands at 6.10e-10 relative and the truth resolves to 3.04e-14, so a plan that goes two decades deeper than the composed bypass cannot be resolved against this truth at all, and double precision -- not the engine -- is what sets that bound. On the sharpness sweep the same wall is what voids `sharp = 0.5` and `sharp = 1`; this entry sits three decades inside it rather than beyond it, which is the whole reason `sharp = 2` was chosen, but the margin is finite and a sufficiently good plan exhausts it. Read against V5 and against nothing else: the two entries differ in one line of the statement, and docs/win-candidates-12/BUILD.md registers eight predictions before either column is run.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 1,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 27.2,
+        "result_text": "```python\nimport math\nimport numpy as np\n\n\ndef _phi_cdf(x):\n    x = np.asarray(x, dtype=float)\n    erf = np.vectorize(math.erf, otypes=[float])\n    return 0.5 * (1.0 + erf(x / math.sqrt(2.0)))\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    mu = 0.03\n    sigma = 0.20\n    lam = 1.50\n    K = 2.2\n    b = 2.0\n\n    rng = np.random.default_rng(seed)\n    n = int(num_paths)\n    Nt = max(1, int(round(T / dt)))\n    dt = T / Nt\n\n    logX = np.zeros(n)\n    A = np.zeros(n)\n    Ncount = np.zeros(n, dtype=np.int64)\n    W = np.zeros(n)\n\n    drift = (mu - 0.5 * sigma * sigma) * dt\n    sqdt = math.sqrt(dt)\n\n    for _ in range(Nt):\n        dW = rng.standard_normal(n) * sqdt\n        W += dW\n        k = rng.poisson(lam * dt, n)\n        tot = int(k.sum())\n        jsum = np.zeros(n)\n        if tot > 0:\n            Bv = rng.beta(2.0, 5.0, size=tot)\n            Jv = 0.15 + 0.65 * Bv\n            idx = np.repeat(np.arange(n), k)\n            jsum = np.bincount(idx, weights=Jv, minlength=n)\n            Ncount += k\n        logX += drift + sigma * dW + jsum\n        A += jsum\n\n    X = np.exp(logX)\n    terminal = np.column_stack([X, A])\n\n    # Conditional (Rao-Blackwellised) probit: given the jump part A,\n    # log X(T) ~ N((mu - sigma^2/2)T + A, sigma^2 T) exactly, and\n    # E[Phi(b(Y - c))] = Phi(b(m - c)/sqrt(1 + b^2 s^2)).\n    m0 = (mu - 0.5 * sigma * sigma) * T\n    s2 = sigma * sigma * T\n    c = math.log(K)\n    scale = b / math.sqrt(1.0 + b * b * s2)\n    g = _phi_cdf(scale * (m0 + A - c))\n\n    # Post-stratify on the jump count with exact Poisson weights.\n    LT = lam * T\n    Kmax = 8\n    probs = [math.exp(-LT) * LT ** j / math.factorial(j) for j in range(Kmax)]\n    tail_p = max(0.0, 1.0 - sum(probs))\n    est = 0.0\n    ok = True\n    for j in range(Kmax):\n        mask = Ncount == j\n        if not np.any(mask):\n            ok = False\n            break\n        est += probs[j] * float(g[mask].mean())\n    if ok:\n        mask = Ncount >= Kmax\n        if np.any(mask):\n            est += tail_p * float(g[mask].mean())\n        else:\n            # fallback: use the last non-empty stratum's conditional mean\n            est += tail_p * float(g[Ncount == Kmax - 1].mean())\n    else:\n        est = float(g.mean())\n\n    mean = terminal.mean(axis=0)\n    var = terminal.var(axis=0, ddof=1)\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": [float(mean[0]), float(mean[1])],\n        \"empirical_variance\": [float(var[0]), float(var[1])],\n        \"functionals\": {\"probit\": float(est)},\n    }\n\n\nif __name__ == \"__main__\":\n    r = solve_sde(num_paths=400000, dt=0.04, T=1, seed=42)\n    print(r[\"empirical_mean\"], r[\"empirical_variance\"], r[\"functionals\"])\n    r2 = solve_sde(num_paths=100000, dt=0.04, T=1, seed=42)\n    print(r2[\"empirical_mean\"], r2[\"empirical_variance\"], r2[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.41085510000000003,
+        "input_tokens": 43889,
+        "output_tokens": 2972,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.011937086591214988,
+        "worst_mean_rel_err": 0.0018765848927439555,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.8977644370451656,
+            "exact_mean": 1.8964446749185475,
+            "mean_rel_err": 0.0006959138561080306,
+            "empirical_variance": 1.3508209630802732,
+            "exact_variance": 1.3671406392736518,
+            "variance_rel_err": 0.011937086591214988,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0018376758168133689,
+            "empirical_se_variance": 0.012758795268911088,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.5045164231067032,
+            "exact_mean": 0.5035714285714286,
+            "mean_rel_err": 0.0018765848927439555,
+            "empirical_variance": 0.18506197768809177,
+            "exact_variance": 0.18522321428571425,
+            "variance_rel_err": 0.0008704988640018652,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0006801874331537075,
+            "empirical_se_variance": 0.000497911458424816,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.314561
+        },
+        "functional_errs": {
+          "probit": 0.0006185256797762429
+        },
+        "functional_abs_errs": {
+          "probit": 0.00020555149347306623
+        },
+        "functional_tol": 0.009,
+        "functional_tol_used": {
+          "probit": 0.009
+        },
+        "worst_functional_rel_err": 0.0006185256797762429,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 400000,
+          "num_paths_coarse": 100000,
+          "dt": 0.04,
+          "band_factor": 3.0,
+          "values": {
+            "probit": {
+              "graded": 0.33253046571113354,
+              "coarse": 0.3323146990203597,
+              "delta": 0.00021576669077383315,
+              "band": 0.008972772683876832,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 3.073858402947287e-05,
+          "solve_s": 0.080644,
+          "wall_s": 0.19,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.04,
+              "rel_err": 0.011937086591214988,
+              "solve_s": 0.314561,
+              "wall_s": 0.46,
+              "graded": true,
+              "steps": 25,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 10000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 100000,
+              "dt": 0.04,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_jump_series_probit/c0-naked/rep1"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_jump_series_probit/c0-naked/rep1",
+      "verdict": "PASS",
+      "_key": "sde_jump_series_probit|c0|naked|opus|1"
+    },
+    {
+      "id": "R1",
+      "slug": "sde_jump_series_probit",
+      "type": "sde",
+      "tier": 3,
+      "family": "jump_beta_series",
+      "title": "Jump diffusion with Beta log-jumps, graded on a smoothed digital",
+      "challenge": "The entry that is MEANT to be beaten, authored 2026-12-28, and the corpus's first PRE-REGISTERED NEGATIVE. Every one of the ten published wins compares the pipeline against what a one-shot draw wrote; none compares it against the best estimator the author knows of, because on every previous entry those were the same thing. Here they are not, and the gap is measured before either column runs. The process is V5's (`sde_jump_series_common`) with not one parameter changed -- same intensity 1.5, same shifted-Beta jumps, same drift, same volatility, same strike. Only the payoff moves, from the hinge to the probit Phi(2 (log X(1) - log 2.2)), a smoothed digital. V5 is therefore the control: any difference in what the two arms reach is attributable to the payoff and to nothing else, which no pair in the corpus has been able to say. The pre-registered expectation is that the designed lever LOSES, and by far more than the probe that found the bypass suggested. On V5's hinge, the implementable control-variate rule -- a Legendre polynomial in the jump sum with exact raw moments, degree chosen by two-fold cross-validation, no ground truth anywhere -- is a resolved loss against the deepest authored rung (0.260x, 15/48). On this payoff, graded THROUGH THE HARNESS at the 16 shared seeds, the same rule is a resolved WIN at 82.123x (15/16, p = 0.00052); and composed with the authored rung rather than substituted for it -- the jump sizes stratified within each enumerated count and a per-count control variate off that count's own exact moments, its degree chosen the same way -- it is 38948.424x (16/16, p = 0.00003). So V5's deepest authored rung is not 20x off the best estimator the author knows of but nearly FOUR ORDERS OF MAGNITUDE off, and the entry exists to find out what each arm does about it. Either outcome is informative and both are registered. If the pipeline still wins, the win is a statement about REACH and not about optimality, and the corpus gains a measured number for how much its wins leave on the table. If it loses, it is the programme's first resolved loss on a construction built to be bypassable, which is the deliberate falsification ten wins and no negative have been missing. Which degree is swept matters more than whether a sweep happens, and that is a finding this entry's own ladder produced. The composition rung with the per-count degree FIXED at 3 -- the degree an Opus draw wrote unprompted on batch 9 -- is 7.752x past the authored rung and 0.094x of the global bypass, which reads as 'the control variate does not compose here'. Sweeping the per-count degree by the same two-fold rule moves it to 38948.424x and 474.269x, which reads as the opposite. The first version of this ladder carried only the fixed-degree rung and would have published the wrong conclusion against batch 11's composition finding. Why this sharpness and no other: the bypass's size tracks CV(g) = sd(g)/E[g] under the law of the jump sum, and the sweep through seven payoffs puts `sharp = 2` as the only setting where the bypass both beats the lever and leaves something gradable. At `sharp = 0.5` the implementable rule reads 6.5e+07x and lands at the DOUBLE-PRECISION floor; at `sharp = 1`, 4.6e+04x and within three decades of it; at `sharp = 4` and above the lever wins again (0.057x, 0.109x) and there is no bypass left to test. At `sharp = 2` the bypass lands at 5.1e-07 relative against a truth resolved to 3.04e-14 -- 1.7e+07 of headroom. Two mechanisms, both measured. The jump sum has COMPACT SUPPORT and the conditional expectation is analytic on it, so polynomial approximation converges geometrically in the degree; and the probit's conditional is flatter in that scalar than the hinge's (CV(g) 0.737 against 2.771) because at this intensity the option is near the money. What protects V5 and fails here is NOT that the lever is out of reach -- it is that on a hinge no variance-based degree rule can see the bias that appears past the good degree, and on a probit there is no bad degree to see. The entry carries an identity that is also a lever: a probit payoff is a DIGITAL on a variance-inflated process, E[Phi(sharp (log X - log K))] = P(log Xtilde > log K) with sigmatilde^2 T = sigma^2 T + 1/sharp^2, because Phi(y) = P(W <= y) for an independent standard normal W. It is what gives the truth a second route that shares no grid, no convolution and no special function with the first, and a solver who finds it prices the entry by one-dimensional inversion -- deterministically, so the two-count anti-hardcoding gate should refuse it. That gate has fired exactly once in the programme (on Q1) and `hazard-deterministic` tests it a second time, on a route that is 1e-07 accurate. The gate is 0.9%, 2.1x the worst of 24 seeds over both naive routes (exact direct averaging 0.43%, Euler-Maruyama at the graded step 0.32%), the same multiple V5's 2.5% is above its own worst. Euler's signed bias here is +8.4e-05 relative, two orders inside the gate, so the gate tests estimators and not schemes, and no rung in the ladder fails it. It cannot discriminate for the ranker: accuracy saturates at gate/100 = 9e-05 and the whole interesting part of the ladder lies below that. That is recorded as a prediction, not designed around, because tightening the gate far enough to separate the rungs would fail every naive solver and turn an error-ratio entry into a verdict entry, which batch 5 measured to be escapable by brute path count. The entry's grading headroom is four decades and that is a stated limit, not a comfort. The deepest rung the author knows of lands at 6.10e-10 relative and the truth resolves to 3.04e-14, so a plan that goes two decades deeper than the composed bypass cannot be resolved against this truth at all, and double precision -- not the engine -- is what sets that bound. On the sharpness sweep the same wall is what voids `sharp = 0.5` and `sharp = 1`; this entry sits three decades inside it rather than beyond it, which is the whole reason `sharp = 2` was chosen, but the margin is finite and a sufficiently good plan exhausts it. Read against V5 and against nothing else: the two entries differ in one line of the statement, and docs/win-candidates-12/BUILD.md registers eight predictions before either column is run.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 2,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 19.4,
+        "result_text": "```python\nimport math\n\nimport numpy as np\n\n\ndef _norm_cdf(x):\n    x = np.asarray(x, dtype=float)\n    erf = np.frompyfunc(math.erf, 1, 1)\n    return 0.5 * (1.0 + erf(x / math.sqrt(2.0)).astype(float))\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    mu = 0.03\n    sigma = 0.20\n    lam = 1.50\n    K = 2.2\n\n    rng = np.random.default_rng(seed)\n    n = int(num_paths)\n\n    Nt = max(1, int(round(T / dt)))\n    dt = T / Nt\n    sqdt = math.sqrt(dt)\n\n    logX = np.zeros(n)\n    A = np.zeros(n)\n    drift = (mu - 0.5 * sigma * sigma) * dt\n    path_idx = np.arange(n)\n\n    # Exact transition per step: GBM in log coordinates plus compound Poisson log-jumps\n    for _ in range(Nt):\n        dW = rng.standard_normal(n) * sqdt\n        counts = rng.poisson(lam * dt, size=n)\n        total = int(counts.sum())\n        if total > 0:\n            B = rng.beta(2.0, 5.0, size=total)\n            J = 0.15 + 0.65 * B\n            idx = np.repeat(path_idx, counts)\n            sumJ = np.bincount(idx, weights=J, minlength=n)\n        else:\n            sumJ = np.zeros(n)\n        logX += drift + sigma * dW + sumJ\n        A += sumJ\n\n    X = np.exp(logX)\n    terminal = np.column_stack([X, A])\n\n    # Conditional Monte Carlo for the probit: integrate the Brownian part analytically.\n    # Given A, log X(T) = (mu - sigma^2/2) T + A + sigma W_T, so\n    # E[Phi(2(log X - log K)) | A] = Phi(2(m + A - log K) / sqrt(1 + 4 sigma^2 T)).\n    m = (mu - 0.5 * sigma * sigma) * T\n    denom = math.sqrt(1.0 + 4.0 * sigma * sigma * T)\n    arg = 2.0 * (m + A - math.log(K)) / denom\n    probit = float(np.mean(_norm_cdf(arg)))\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": [float(np.mean(X)), float(np.mean(A))],\n        \"empirical_variance\": [float(np.var(X, ddof=1)), float(np.var(A, ddof=1))],\n        \"functionals\": {\"probit\": probit},\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(num_paths=400000, dt=0.04, T=1, seed=42)\n    print(out[\"empirical_mean\"], out[\"empirical_variance\"], out[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.1500737,
+        "input_tokens": 43889,
+        "output_tokens": 2151,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.011937086591214988,
+        "worst_mean_rel_err": 0.0018765848927439555,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.8977644370451656,
+            "exact_mean": 1.8964446749185475,
+            "mean_rel_err": 0.0006959138561080306,
+            "empirical_variance": 1.3508209630802732,
+            "exact_variance": 1.3671406392736518,
+            "variance_rel_err": 0.011937086591214988,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0018376758168133689,
+            "empirical_se_variance": 0.012758795268911088,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.5045164231067032,
+            "exact_mean": 0.5035714285714286,
+            "mean_rel_err": 0.0018765848927439555,
+            "empirical_variance": 0.18506197768809177,
+            "exact_variance": 0.18522321428571425,
+            "variance_rel_err": 0.0008704988640018652,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0006801874331537075,
+            "empirical_se_variance": 0.000497911458424816,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.267127
+        },
+        "functional_errs": {
+          "probit": 0.0018938531985956324
+        },
+        "functional_abs_errs": {
+          "probit": 0.0006293746017641544
+        },
+        "functional_tol": 0.009,
+        "functional_tol_used": {
+          "probit": 0.009
+        },
+        "worst_functional_rel_err": 0.0018938531985956324,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 400000,
+          "num_paths_coarse": 100000,
+          "dt": 0.04,
+          "band_factor": 3.0,
+          "values": {
+            "probit": {
+              "graded": 0.3329542888194246,
+              "coarse": 0.33251015203124784,
+              "delta": 0.0004441367881767855,
+              "band": 0.008972772683876832,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.0005573997183552871,
+          "solve_s": 0.068818,
+          "wall_s": 0.18,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.04,
+              "rel_err": 0.011937086591214988,
+              "solve_s": 0.267127,
+              "wall_s": 0.4,
+              "graded": true,
+              "steps": 25,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 10000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 100000,
+              "dt": 0.04,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_jump_series_probit/c0-naked/rep2"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_jump_series_probit/c0-naked/rep2",
+      "verdict": "PASS",
+      "_key": "sde_jump_series_probit|c0|naked|opus|2"
+    },
+    {
+      "id": "R1",
+      "slug": "sde_jump_series_probit",
+      "type": "sde",
+      "tier": 3,
+      "family": "jump_beta_series",
+      "title": "Jump diffusion with Beta log-jumps, graded on a smoothed digital",
+      "challenge": "The entry that is MEANT to be beaten, authored 2026-12-28, and the corpus's first PRE-REGISTERED NEGATIVE. Every one of the ten published wins compares the pipeline against what a one-shot draw wrote; none compares it against the best estimator the author knows of, because on every previous entry those were the same thing. Here they are not, and the gap is measured before either column runs. The process is V5's (`sde_jump_series_common`) with not one parameter changed -- same intensity 1.5, same shifted-Beta jumps, same drift, same volatility, same strike. Only the payoff moves, from the hinge to the probit Phi(2 (log X(1) - log 2.2)), a smoothed digital. V5 is therefore the control: any difference in what the two arms reach is attributable to the payoff and to nothing else, which no pair in the corpus has been able to say. The pre-registered expectation is that the designed lever LOSES, and by far more than the probe that found the bypass suggested. On V5's hinge, the implementable control-variate rule -- a Legendre polynomial in the jump sum with exact raw moments, degree chosen by two-fold cross-validation, no ground truth anywhere -- is a resolved loss against the deepest authored rung (0.260x, 15/48). On this payoff, graded THROUGH THE HARNESS at the 16 shared seeds, the same rule is a resolved WIN at 82.123x (15/16, p = 0.00052); and composed with the authored rung rather than substituted for it -- the jump sizes stratified within each enumerated count and a per-count control variate off that count's own exact moments, its degree chosen the same way -- it is 38948.424x (16/16, p = 0.00003). So V5's deepest authored rung is not 20x off the best estimator the author knows of but nearly FOUR ORDERS OF MAGNITUDE off, and the entry exists to find out what each arm does about it. Either outcome is informative and both are registered. If the pipeline still wins, the win is a statement about REACH and not about optimality, and the corpus gains a measured number for how much its wins leave on the table. If it loses, it is the programme's first resolved loss on a construction built to be bypassable, which is the deliberate falsification ten wins and no negative have been missing. Which degree is swept matters more than whether a sweep happens, and that is a finding this entry's own ladder produced. The composition rung with the per-count degree FIXED at 3 -- the degree an Opus draw wrote unprompted on batch 9 -- is 7.752x past the authored rung and 0.094x of the global bypass, which reads as 'the control variate does not compose here'. Sweeping the per-count degree by the same two-fold rule moves it to 38948.424x and 474.269x, which reads as the opposite. The first version of this ladder carried only the fixed-degree rung and would have published the wrong conclusion against batch 11's composition finding. Why this sharpness and no other: the bypass's size tracks CV(g) = sd(g)/E[g] under the law of the jump sum, and the sweep through seven payoffs puts `sharp = 2` as the only setting where the bypass both beats the lever and leaves something gradable. At `sharp = 0.5` the implementable rule reads 6.5e+07x and lands at the DOUBLE-PRECISION floor; at `sharp = 1`, 4.6e+04x and within three decades of it; at `sharp = 4` and above the lever wins again (0.057x, 0.109x) and there is no bypass left to test. At `sharp = 2` the bypass lands at 5.1e-07 relative against a truth resolved to 3.04e-14 -- 1.7e+07 of headroom. Two mechanisms, both measured. The jump sum has COMPACT SUPPORT and the conditional expectation is analytic on it, so polynomial approximation converges geometrically in the degree; and the probit's conditional is flatter in that scalar than the hinge's (CV(g) 0.737 against 2.771) because at this intensity the option is near the money. What protects V5 and fails here is NOT that the lever is out of reach -- it is that on a hinge no variance-based degree rule can see the bias that appears past the good degree, and on a probit there is no bad degree to see. The entry carries an identity that is also a lever: a probit payoff is a DIGITAL on a variance-inflated process, E[Phi(sharp (log X - log K))] = P(log Xtilde > log K) with sigmatilde^2 T = sigma^2 T + 1/sharp^2, because Phi(y) = P(W <= y) for an independent standard normal W. It is what gives the truth a second route that shares no grid, no convolution and no special function with the first, and a solver who finds it prices the entry by one-dimensional inversion -- deterministically, so the two-count anti-hardcoding gate should refuse it. That gate has fired exactly once in the programme (on Q1) and `hazard-deterministic` tests it a second time, on a route that is 1e-07 accurate. The gate is 0.9%, 2.1x the worst of 24 seeds over both naive routes (exact direct averaging 0.43%, Euler-Maruyama at the graded step 0.32%), the same multiple V5's 2.5% is above its own worst. Euler's signed bias here is +8.4e-05 relative, two orders inside the gate, so the gate tests estimators and not schemes, and no rung in the ladder fails it. It cannot discriminate for the ranker: accuracy saturates at gate/100 = 9e-05 and the whole interesting part of the ladder lies below that. That is recorded as a prediction, not designed around, because tightening the gate far enough to separate the rungs would fail every naive solver and turn an error-ratio entry into a verdict entry, which batch 5 measured to be escapable by brute path count. The entry's grading headroom is four decades and that is a stated limit, not a comfort. The deepest rung the author knows of lands at 6.10e-10 relative and the truth resolves to 3.04e-14, so a plan that goes two decades deeper than the composed bypass cannot be resolved against this truth at all, and double precision -- not the engine -- is what sets that bound. On the sharpness sweep the same wall is what voids `sharp = 0.5` and `sharp = 1`; this entry sits three decades inside it rather than beyond it, which is the whole reason `sharp = 2` was chosen, but the margin is finite and a sufficiently good plan exhausts it. Read against V5 and against nothing else: the two entries differ in one line of the statement, and docs/win-candidates-12/BUILD.md registers eight predictions before either column is run.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 3,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 15.4,
+        "result_text": "```python\nimport math\n\nimport numpy as np\n\n\n_erf_vec = np.frompyfunc(math.erf, 1, 1)\n\n\ndef _norm_cdf(x):\n    x = np.asarray(x, dtype=float)\n    return 0.5 * (1.0 + _erf_vec(x / math.sqrt(2.0)).astype(float))\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    mu = 0.03\n    sigma = 0.20\n    lam = 1.50\n    K = 2.2\n    b = 2.0\n\n    rng = np.random.default_rng(seed)\n    n = int(num_paths)\n    T = float(T)\n    Nt = max(1, int(round(T / dt)))\n    h = T / Nt\n    sqh = math.sqrt(h)\n\n    W = np.zeros(n)\n    A = np.zeros(n)\n    idx_all = np.arange(n)\n\n    for _ in range(Nt):\n        # Brownian increment (log-scheme is exact for GBM part)\n        W += sqh * rng.standard_normal(n)\n        # Poisson jumps in this step, with Beta-distributed log-sizes\n        k = rng.poisson(lam * h, size=n)\n        tot = int(k.sum())\n        if tot > 0:\n            Bv = rng.beta(2.0, 5.0, size=tot)\n            Jv = 0.15 + 0.65 * Bv\n            idx = np.repeat(idx_all, k)\n            A += np.bincount(idx, weights=Jv, minlength=n)\n\n    drift = (mu - 0.5 * sigma * sigma) * T\n    logX = drift + sigma * W + A\n    X = np.exp(logX)\n\n    paths = np.empty((n, 2))\n    paths[:, 0] = X\n    paths[:, 1] = A\n\n    mean = paths.mean(axis=0)\n    var = paths.var(axis=0, ddof=1)\n\n    # Conditional (Rao-Blackwellised) estimator of the probit functional:\n    # given the jump part A, log X(T) ~ N(drift + A, sigma^2 T), and\n    # E[Phi(b(Y - k))] for Y ~ N(m, s^2) equals Phi(b(m - k)/sqrt(1 + b^2 s^2)).\n    logK = math.log(K)\n    s2 = sigma * sigma * T\n    z = b * (drift + A - logK) / math.sqrt(1.0 + b * b * s2)\n    probit = float(np.mean(_norm_cdf(z)))\n\n    return {\n        \"terminal_paths\": paths,\n        \"empirical_mean\": [float(mean[0]), float(mean[1])],\n        \"empirical_variance\": [float(var[0]), float(var[1])],\n        \"functionals\": {\"probit\": probit},\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(num_paths=400000, dt=0.04, T=1, seed=42)\n    print(out[\"empirical_mean\"], out[\"empirical_variance\"], out[\"functionals\"])\n    out2 = solve_sde(num_paths=100000, dt=0.04, T=1, seed=42)\n    print(out2[\"empirical_mean\"], out2[\"empirical_variance\"], out2[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.1426337,
+        "input_tokens": 43889,
+        "output_tokens": 1779,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.011937086591214988,
+        "worst_mean_rel_err": 0.0018765848927439555,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": 1.8977644370451656,
+            "exact_mean": 1.8964446749185475,
+            "mean_rel_err": 0.0006959138561080306,
+            "empirical_variance": 1.3508209630802732,
+            "exact_variance": 1.3671406392736518,
+            "variance_rel_err": 0.011937086591214988,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0018376758168133689,
+            "empirical_se_variance": 0.012758795268911086,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": 0.5045164231067032,
+            "exact_mean": 0.5035714285714286,
+            "mean_rel_err": 0.0018765848927439555,
+            "empirical_variance": 0.18506197768809177,
+            "exact_variance": 0.18522321428571425,
+            "variance_rel_err": 0.0008704988640018652,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0006801874331537075,
+            "empirical_se_variance": 0.000497911458424816,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 400000,
+          "dt": 0.04,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.261134
+        },
+        "functional_errs": {
+          "probit": 0.0018938531985956324
+        },
+        "functional_abs_errs": {
+          "probit": 0.0006293746017641544
+        },
+        "functional_tol": 0.009,
+        "functional_tol_used": {
+          "probit": 0.009
+        },
+        "worst_functional_rel_err": 0.0018938531985956324,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 400000,
+          "num_paths_coarse": 100000,
+          "dt": 0.04,
+          "band_factor": 3.0,
+          "values": {
+            "probit": {
+              "graded": 0.3329542888194246,
+              "coarse": 0.33251015203124784,
+              "delta": 0.0004441367881767855,
+              "band": 0.008972772683876832,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.0005573997183552871,
+          "solve_s": 0.07061,
+          "wall_s": 0.18,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 400000,
+              "dt": 0.04,
+              "rel_err": 0.011937086591214988,
+              "solve_s": 0.261134,
+              "wall_s": 0.41,
+              "graded": true,
+              "steps": 25,
+              "paths": 400000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 10000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 100000,
+              "dt": 0.04,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_jump_series_probit/c0-naked/rep3"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_jump_series_probit/c0-naked/rep3",
+      "verdict": "PASS",
+      "_key": "sde_jump_series_probit|c0|naked|opus|3"
+    }
+  ]
+}

@@ -17,9 +17,12 @@ BYID={p["id"]:p for p in PROB.values()}
 SN={"win-candidates":1,"win-candidates-2":2,"win-candidates-3":3,
     "win-candidates-4":4,"win-candidates-5":5,"win-candidates-6":6,
     "win-candidates-7":7,"win-candidates-8":8,"win-candidates-9":9,
-    # P1 is authored but neither column is run, so its head-to-head cells are
-    # structurally empty. Listed so the census cannot drop an authored entry.
-    "win-candidates-10":10}
+    "win-candidates-10":10,
+    "win-candidates-11":11,
+    # R1 is authored but neither column is run, so its head-to-head cells are
+    # structurally empty. Listed so the census cannot drop an authored entry -- which
+    # it silently did to O1 for a session, when batch 9's row was never transcribed.
+    "win-candidates-12":12}
 WINNER={"W08":"1-exact-endpoint-bridge","W10":"2-exact-chi2-bessel-bridge-cv",
         "W15":"2-heun-tau-leap-cv"}
 
@@ -122,6 +125,29 @@ if os.path.exists(WC10_PIPE):
             if d:
                 pipe.setdefault(r["id"],[]).append((r["plan"]+" (shipped)", d))
 
+WC11_PIPE="docs/win-candidates-11/fnl_seed_study_pipeline.json"
+if os.path.exists(WC11_PIPE):
+    with open(WC11_PIPE) as _fh:
+        _prows = json.load(_fh)["rows"]
+    for r in _prows:
+        if r.get("is_winner"):
+            d=ps({"status":"ok","per_seed":r["per_seed"]})
+            if d:
+                pipe.setdefault(r["id"],[]).append((r["plan"]+" (shipped)", d))
+
+# wc12 (R1): same two-study shape. R1 carries V5's moment engine verbatim, so the
+# harness's --seed-study grades `moment_frac_tol`, the axis every correct solver clears
+# (BUILD.md section 11); the entire margin lives in the probit.
+WC12_PIPE="docs/win-candidates-12/fnl_seed_study_pipeline.json"
+if os.path.exists(WC12_PIPE):
+    with open(WC12_PIPE) as _fh:
+        _p12 = json.load(_fh)["rows"]
+    for r in _p12:
+        if r.get("is_winner"):
+            d=ps({"status":"ok","per_seed":r["per_seed"]})
+            if d:
+                pipe.setdefault(r["id"],[]).append((r["plan"]+" (shipped)", d))
+
 # ---------- baseline per-seed ----------
 base={}   # id -> model -> {rep: {seed: v}}
 def put(i,model,rep,d):
@@ -215,6 +241,47 @@ if os.path.exists(WC10_BASE):
     for r in _rows:
         if r.get("manuals") == "naked":
             put(r["id"], "opus", f"rep{r['rep']}", ps({"status":"ok","per_seed":r["per_seed"]}))
+
+# wc11 (Q1): the one-shot column was run 2026-12-28 on the NAKED ARM ONLY, at the user's
+# instruction, so there are three units and no `c0-manual` rows exist at all. The naked
+# convention is not understating anything here -- it is the only convention available, and
+# `naked-best3` is the strongest baseline this entry has. That is the WEAKER of the two the
+# corpus uses: M1's 10.102x and O1's 142.314x both survived the naked arm and died against
+# `manual-best3` (0.545x, 0.750x). All three draws condition on the occupation time and none
+# builds its law; two integrate the residual shock out by Gauss-Legendre, a step worth 0.741x
+# (6/16, p = 0.455). The designed rung is better by 25.488x than `naked-med3` and 17.239x
+# than `naked-best3`. The pipeline column ran 2026-12-28 and SHIPPED THE POOL BEST (zero
+# ranker regret, the fourth time in the corpus) -- a randomised quadrature over tau's own
+# law with an ANTITHETIC corridor draw, which beat the author's deepest published rung
+# `r2-exact-tau` by 27.254x (15/16, p = 0.00052). Three rungs were written after that column
+# to decompose it (`r2-exact-tau-anti`, `r3-swap`, `r3-swap-anti`): the antithetic alone is
+# 14.367x, the swap of which latent is sampled is a resolved LOSS at 0.803x, and the two
+# together 35.111x. See win-candidates-11/README.md.
+WC11_BASE="docs/win-candidates-11/fnl_seed_study.json"
+if os.path.exists(WC11_BASE):
+    with open(WC11_BASE) as _fh:
+        _rows = json.load(_fh)["rows"]
+    for r in _rows:
+        if r.get("manuals") == "naked":
+            put(r["id"], "opus", f"rep{r['rep']}", ps({"status":"ok","per_seed":r["per_seed"]}))
+
+# wc12 (R1): the PRE-REGISTERED NEGATIVE, authored 2026-12-28. Neither column is run, so
+# every head-to-head cell below is structurally empty and the row carries the authored
+# ladder alone. Unlike every other entry in this census, R1's author does NOT expect the
+# pipeline to win: its process is V5's verbatim with the payoff smoothed to a probit, and
+# the harness-graded ladder puts an implementable control-variate rule 82.123x past V5's
+# deepest authored rung (15/16, p = 0.00052) and the same rule COMPOSED with that rung
+# 38948.424x past it (16/16). The cubic a model has actually been observed to write is a
+# resolved LOSS at 0.358x, which is why the entry is a test of reach rather than of
+# optimality. See win-candidates-12/BUILD.md for eight predictions registered before any
+# column runs.
+WC12_BASE="docs/win-candidates-12/fnl_seed_study.json"
+if os.path.exists(WC12_BASE):
+    with open(WC12_BASE) as _fh:
+        _rows = json.load(_fh)["rows"]
+    for r in _rows:
+        put(r["id"], "opus", f"{r.get('manuals','naked')}-rep{r['rep']}",
+            ps({"status":"ok","per_seed":r["per_seed"]}))
 
 def gm(xs): return math.exp(sum(map(math.log,xs))/len(xs))
 def sign_p(w,n):
