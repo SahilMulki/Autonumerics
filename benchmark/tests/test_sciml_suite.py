@@ -65,7 +65,8 @@ def test_the_manifest_counts_four_suites_apart(tmp_path):
                                       "win-candidates-6": 1,
                                       "win-candidates-7": 1,
                                       "win-candidates-8": 1,
-                                      "win-candidates-9": 1}
+                                      "win-candidates-9": 1,
+                                      "win-candidates-10": 1}
     assert sum(manifest["n_by_suite"].values()) == manifest["n_total"]
 
 
@@ -475,7 +476,12 @@ def test_the_arm_cannot_reach_a_problem_outside_the_pathwise_route(tmp_path):
     # removes a latent's randomness ENTIRELY and exactly -- the regime component's law
     # is a finite integer convolution, not a sample -- so a route that supplies the
     # increments and pins the count would delete the lever the entry exists to measure.
-    assert len(others) == 88
+    # 89 since `win-candidates-10` added the multi-layer entry on 2026-12-27, where that
+    # reason reaches its limit: FOUR of its five shocks can be removed exactly and the
+    # fifth is a 2% residual, so a route that supplies the increments would leave the
+    # entry with no reduction at all -- the whole 65.8x the entry measures lives in
+    # randomness the pathwise route hands over for free.
+    assert len(others) == 89
     for prob in others:
         assert _brief(prob, "unrestricted", tmp_path / "u") == \
                _brief(prob, "scheme-matched", tmp_path / "s")

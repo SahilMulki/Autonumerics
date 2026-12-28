@@ -1,0 +1,510 @@
+{
+ "metric": "functional error as a fraction of the entry's own gate",
+ "side": "pipeline",
+ "reference_ladder_frac_gate": {
+  "r11-four-cv": 9.032295700005492e-07,
+  "r10-three-nrm-cv": 0.00011793542820341582,
+  "r8-four": 0.0007831951431506978,
+  "r9-three-nrm": 0.011878648046616761,
+  "r7-three": 0.01501420553478274,
+  "cv-poly": 0.01507189306810176,
+  "r6-two": 0.019720737873355543,
+  "r5-normal": 0.029485419899560668,
+  "r3-poisson": 0.033339681891408,
+  "r2-lattice": 0.041471250103657376,
+  "r4-uniforms": 0.05415254497797941,
+  "euler-naive": 0.05654697150416443,
+  "r0-naive": 0.06031909873365602,
+  "r1-conditional": 0.06392316170467424
+ },
+ "k": 16,
+ "seeds": [
+  1000,
+  1001,
+  1002,
+  1003,
+  1004,
+  1005,
+  1006,
+  1007,
+  1008,
+  1009,
+  1010,
+  1011,
+  1012,
+  1013,
+  1014,
+  1015
+ ],
+ "rows": [
+  {
+   "id": "P1",
+   "slug": "sde_shock_cascade_call",
+   "plan": "1-exact-lognormal-full-conditional-cv",
+   "is_winner": false,
+   "pipeline_verdict": "VERIFIED_PASS",
+   "functional_tol": 0.12,
+   "graded_frac_gate": 3.295336503709788e-06,
+   "graded_functional_rel_err": 3.954403804451746e-07,
+   "k": 16,
+   "seeds": [
+    1000,
+    1001,
+    1002,
+    1003,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008,
+    1009,
+    1010,
+    1011,
+    1012,
+    1013,
+    1014,
+    1015
+   ],
+   "median_frac_tol": 1.3977450487033746e-06,
+   "p10_frac_tol": 1.1002710135085484e-07,
+   "p90_frac_tol": 4.149011778110307e-06,
+   "spread_p90_p10": 37.70899830288106,
+   "median_functional_rel_err": 1.6772940584440497e-07,
+   "passed_fraction": 1.0,
+   "seed_invariant": false,
+   "graded_over_median": 2.3576091410709874,
+   "rung": {
+    "nearest_rung": "r11-four-cv",
+    "ratio_to_nearest": 1.5474969986894083,
+    "lever_by_error": "four layers + CV (r11 territory)",
+    "proxy_ambiguous": false,
+    "caveat": "error placement only; read the plan's source. On THIS entry the proxy is weakest in the 1.1e-02..1.7e-02 band, where cv-poly (a CV and NO layers, 1.507e-02) and r7-three (three composed layers, 1.501e-02) agree to three digits -- indistinguishable by accuracy, opposite in mechanism. Batch 9's counter-example applies too: c0-manual/rep3 took the collapse by source yet landed nearest the wrong rung by error.",
+    "vs_r11_four_cv": 0.6462048074063541,
+    "vs_r10_three_nrm_cv": 84.3754934512694,
+    "vs_r8_four": 560.3276104445748,
+    "vs_r9_three_nrm": 8498.436862742637,
+    "vs_r7_three": 10741.734015592288,
+    "vs_cv_poly": 10783.00587226782,
+    "vs_r6_two": 14108.966360960883,
+    "vs_r5_normal": 21094.991484257425,
+    "vs_r3_poisson": 23852.477189839254,
+    "vs_r2_lattice": 29670.110541352584,
+    "vs_r4_uniforms": 38742.791489917494,
+    "vs_euler_naive": 40455.855348312994,
+    "vs_r0_naive": 43154.57871921016,
+    "vs_r1_conditional": 45733.06252379352
+   },
+   "per_seed": [
+    {
+     "seed": 1000,
+     "frac_tol": 5.457486236865181e-07,
+     "functional_rel_err": 6.548983484238217e-08,
+     "passed": true
+    },
+    {
+     "seed": 1001,
+     "frac_tol": 1.3877295244712128e-07,
+     "functional_rel_err": 1.6652754293654552e-08,
+     "passed": true
+    },
+    {
+     "seed": 1002,
+     "frac_tol": 4.057778631426135e-06,
+     "functional_rel_err": 4.869334357711361e-07,
+     "passed": true
+    },
+    {
+     "seed": 1003,
+     "frac_tol": 1.7935462885066867e-06,
+     "functional_rel_err": 2.152255546208024e-07,
+     "passed": true
+    },
+    {
+     "seed": 1004,
+     "frac_tol": 1.7352831541329088e-06,
+     "functional_rel_err": 2.0823397849594905e-07,
+     "passed": true
+    },
+    {
+     "seed": 1005,
+     "frac_tol": 1.0602069432738406e-06,
+     "functional_rel_err": 1.2722483319286086e-07,
+     "passed": true
+    },
+    {
+     "seed": 1006,
+     "frac_tol": 1.991426304536558e-06,
+     "functional_rel_err": 2.3897115654438695e-07,
+     "passed": true
+    },
+    {
+     "seed": 1007,
+     "frac_tol": 5.096661697859675e-07,
+     "functional_rel_err": 6.115994037431611e-08,
+     "passed": true
+    },
+    {
+     "seed": 1008,
+     "frac_tol": 2.6454470760868884e-06,
+     "functional_rel_err": 3.174536491304266e-07,
+     "passed": true
+    },
+    {
+     "seed": 1009,
+     "frac_tol": 4.240244924794478e-06,
+     "functional_rel_err": 5.088293909753374e-07,
+     "passed": true
+    },
+    {
+     "seed": 1010,
+     "frac_tol": 8.128125025458842e-08,
+     "functional_rel_err": 9.753750030550611e-09,
+     "passed": true
+    },
+    {
+     "seed": 1011,
+     "frac_tol": 3.983964555054733e-07,
+     "functional_rel_err": 4.780757466065679e-08,
+     "passed": true
+    },
+    {
+     "seed": 1012,
+     "frac_tol": 3.4752215250069218e-06,
+     "functional_rel_err": 4.170265830008306e-07,
+     "passed": true
+    },
+    {
+     "seed": 1013,
+     "frac_tol": 4.376183008711266e-09,
+     "functional_rel_err": 5.251419610453519e-10,
+     "passed": true
+    },
+    {
+     "seed": 1014,
+     "frac_tol": 4.75420625353578e-06,
+     "functional_rel_err": 5.705047504242936e-07,
+     "passed": true
+    },
+    {
+     "seed": 1015,
+     "frac_tol": 3.3856029394721147e-07,
+     "functional_rel_err": 4.0627235273665376e-08,
+     "passed": true
+    }
+   ]
+  },
+  {
+   "id": "P1",
+   "slug": "sde_shock_cascade_call",
+   "plan": "2-milstein-lattice-z4-conditional-cv",
+   "is_winner": false,
+   "pipeline_verdict": "VERIFIED_PASS",
+   "functional_tol": 0.12,
+   "graded_frac_gate": 1.0401635434048737e-05,
+   "graded_functional_rel_err": 1.2481962520858484e-06,
+   "k": 16,
+   "seeds": [
+    1000,
+    1001,
+    1002,
+    1003,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008,
+    1009,
+    1010,
+    1011,
+    1012,
+    1013,
+    1014,
+    1015
+   ],
+   "median_frac_tol": 1.018509102780532e-05,
+   "p10_frac_tol": 1.0093645399199507e-05,
+   "p90_frac_tol": 1.0412547934404048e-05,
+   "spread_p90_p10": 1.0315943866256518,
+   "median_functional_rel_err": 1.2222109233366385e-06,
+   "passed_fraction": 1.0,
+   "seed_invariant": false,
+   "graded_over_median": 1.0212609200695653,
+   "rung": {
+    "nearest_rung": "r11-four-cv",
+    "ratio_to_nearest": 11.276303794836043,
+    "lever_by_error": "four layers + CV (r11 territory)",
+    "proxy_ambiguous": false,
+    "caveat": "error placement only; read the plan's source. On THIS entry the proxy is weakest in the 1.1e-02..1.7e-02 band, where cv-poly (a CV and NO layers, 1.507e-02) and r7-three (three composed layers, 1.501e-02) agree to three digits -- indistinguishable by accuracy, opposite in mechanism. Batch 9's counter-example applies too: c0-manual/rep3 took the collapse by source yet landed nearest the wrong rung by error.",
+    "vs_r11_four_cv": 0.08868154123853489,
+    "vs_r10_three_nrm_cv": 11.579221813673716,
+    "vs_r8_four": 76.89623401622758,
+    "vs_r9_three_nrm": 1166.2780444659775,
+    "vs_r7_three": 1474.1356256702984,
+    "vs_cv_poly": 1479.799544938328,
+    "vs_r6_two": 1936.2357999077167,
+    "vs_r5_normal": 2894.958898164524,
+    "vs_r3_poisson": 3273.380846611051,
+    "vs_r2_lattice": 4071.7603790128896,
+    "vs_r4_uniforms": 5316.844476906769,
+    "vs_euler_naive": 5551.935800062176,
+    "vs_r0_naive": 5922.293533654706,
+    "vs_r1_conditional": 6276.150260234677
+   },
+   "per_seed": [
+    {
+     "seed": 1000,
+     "frac_tol": 1.0111064264458879e-05,
+     "functional_rel_err": 1.2133277117350655e-06,
+     "passed": true
+    },
+    {
+     "seed": 1001,
+     "frac_tol": 1.0175656403866777e-05,
+     "functional_rel_err": 1.2210787684640132e-06,
+     "passed": true
+    },
+    {
+     "seed": 1002,
+     "frac_tol": 1.014257968922542e-05,
+     "functional_rel_err": 1.2171095627070503e-06,
+     "passed": true
+    },
+    {
+     "seed": 1003,
+     "frac_tol": 1.0206966286570776e-05,
+     "functional_rel_err": 1.224835954388493e-06,
+     "passed": true
+    },
+    {
+     "seed": 1004,
+     "frac_tol": 1.0136989044189051e-05,
+     "functional_rel_err": 1.2164386853026861e-06,
+     "passed": true
+    },
+    {
+     "seed": 1005,
+     "frac_tol": 1.0105757988537756e-05,
+     "functional_rel_err": 1.2126909586245306e-06,
+     "passed": true
+    },
+    {
+     "seed": 1006,
+     "frac_tol": 1.0538083212801509e-05,
+     "functional_rel_err": 1.264569985536181e-06,
+     "passed": true
+    },
+    {
+     "seed": 1007,
+     "frac_tol": 1.0160681554060082e-05,
+     "functional_rel_err": 1.2192817864872099e-06,
+     "passed": true
+    },
+    {
+     "seed": 1008,
+     "frac_tol": 1.0210956302105089e-05,
+     "functional_rel_err": 1.2253147562526107e-06,
+     "passed": true
+    },
+    {
+     "seed": 1009,
+     "frac_tol": 1.0194525651743864e-05,
+     "functional_rel_err": 1.2233430782092637e-06,
+     "passed": true
+    },
+    {
+     "seed": 1010,
+     "frac_tol": 1.0081532809861256e-05,
+     "functional_rel_err": 1.2097839371833508e-06,
+     "passed": true
+    },
+    {
+     "seed": 1011,
+     "frac_tol": 1.0272802117435917e-05,
+     "functional_rel_err": 1.23273625409231e-06,
+     "passed": true
+    },
+    {
+     "seed": 1012,
+     "frac_tol": 1.026081069068762e-05,
+     "functional_rel_err": 1.2312972828825144e-06,
+     "passed": true
+    },
+    {
+     "seed": 1013,
+     "frac_tol": 1.0072491899095793e-05,
+     "functional_rel_err": 1.2086990278914951e-06,
+     "passed": true
+    },
+    {
+     "seed": 1014,
+     "frac_tol": 1.0632166742835326e-05,
+     "functional_rel_err": 1.275860009140239e-06,
+     "passed": true
+    },
+    {
+     "seed": 1015,
+     "frac_tol": 1.0287012656006585e-05,
+     "functional_rel_err": 1.2344415187207901e-06,
+     "passed": true
+    }
+   ]
+  },
+  {
+   "id": "P1",
+   "slug": "sde_shock_cascade_call",
+   "plan": "3-euler-maruyama-pathwise-cv",
+   "is_winner": true,
+   "pipeline_verdict": "VERIFIED_PASS",
+   "functional_tol": 0.12,
+   "graded_frac_gate": 0.003270981707119802,
+   "graded_functional_rel_err": 0.00039251780485437623,
+   "k": 16,
+   "seeds": [
+    1000,
+    1001,
+    1002,
+    1003,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008,
+    1009,
+    1010,
+    1011,
+    1012,
+    1013,
+    1014,
+    1015
+   ],
+   "median_frac_tol": 0.002450860269516548,
+   "p10_frac_tol": 0.0004319771923264067,
+   "p90_frac_tol": 0.006054530435099794,
+   "spread_p90_p10": 14.01585672265059,
+   "median_functional_rel_err": 0.0002941032323419857,
+   "passed_fraction": 1.0,
+   "seed_invariant": false,
+   "graded_over_median": 1.3346259465722334,
+   "rung": {
+    "nearest_rung": "r8-four",
+    "ratio_to_nearest": 3.129309841806524,
+    "lever_by_error": "four layers (r8 territory)",
+    "proxy_ambiguous": false,
+    "caveat": "error placement only; read the plan's source. On THIS entry the proxy is weakest in the 1.1e-02..1.7e-02 band, where cv-poly (a CV and NO layers, 1.507e-02) and r7-three (three composed layers, 1.501e-02) agree to three digits -- indistinguishable by accuracy, opposite in mechanism. Batch 9's counter-example applies too: c0-manual/rep3 took the collapse by source yet landed nearest the wrong rung by error.",
+    "vs_r11_four_cv": 0.0003685357265099077,
+    "vs_r10_three_nrm_cv": 0.04812001307062664,
+    "vs_r8_four": 0.31955928001770145,
+    "vs_r9_three_nrm": 4.846725941238551,
+    "vs_r7_three": 6.126096098389327,
+    "vs_cv_poly": 6.149633765565432,
+    "vs_r6_two": 8.046455409408395,
+    "vs_r5_normal": 12.030640941181403,
+    "vs_r3_poisson": 13.603256907822216,
+    "vs_r2_lattice": 16.92109934600144,
+    "vs_r4_uniforms": 22.095321243532762,
+    "vs_euler_naive": 23.072295147743684,
+    "vs_r0_naive": 24.611398488888334,
+    "vs_r1_conditional": 26.08192825178222
+   },
+   "per_seed": [
+    {
+     "seed": 1000,
+     "frac_tol": 0.005703836832840352,
+     "functional_rel_err": 0.0006844604199408422,
+     "passed": true
+    },
+    {
+     "seed": 1001,
+     "frac_tol": 0.006405224037359236,
+     "functional_rel_err": 0.0007686268844831083,
+     "passed": true
+    },
+    {
+     "seed": 1002,
+     "frac_tol": 0.0036362511797869293,
+     "functional_rel_err": 0.0004363501415744315,
+     "passed": true
+    },
+    {
+     "seed": 1003,
+     "frac_tol": 0.0020495320727411765,
+     "functional_rel_err": 0.00024594384872894117,
+     "passed": true
+    },
+    {
+     "seed": 1004,
+     "frac_tol": 0.0006436994083187454,
+     "functional_rel_err": 7.724392899824945e-05,
+     "passed": true
+    },
+    {
+     "seed": 1005,
+     "frac_tol": 0.002558048858403733,
+     "functional_rel_err": 0.00030696586300844793,
+     "passed": true
+    },
+    {
+     "seed": 1006,
+     "frac_tol": 0.0022606368072608514,
+     "functional_rel_err": 0.00027127641687130216,
+     "passed": true
+    },
+    {
+     "seed": 1007,
+     "frac_tol": 0.003737297458838767,
+     "functional_rel_err": 0.00044847569506065204,
+     "passed": true
+    },
+    {
+     "seed": 1008,
+     "frac_tol": 0.0022387763224820867,
+     "functional_rel_err": 0.00026865315869785037,
+     "passed": true
+    },
+    {
+     "seed": 1009,
+     "frac_tol": 0.005428088151039077,
+     "functional_rel_err": 0.0006513705781246893,
+     "passed": true
+    },
+    {
+     "seed": 1010,
+     "frac_tol": 0.00022025497633406798,
+     "functional_rel_err": 2.6430597160088155e-05,
+     "passed": true
+    },
+    {
+     "seed": 1011,
+     "frac_tol": 8.24632722304383e-05,
+     "functional_rel_err": 9.895592667652596e-06,
+     "passed": true
+    },
+    {
+     "seed": 1012,
+     "frac_tol": 0.0023436716806293626,
+     "functional_rel_err": 0.0002812406016755235,
+     "passed": true
+    },
+    {
+     "seed": 1013,
+     "frac_tol": 0.000789705311408458,
+     "functional_rel_err": 9.476463736901495e-05,
+     "passed": true
+    },
+    {
+     "seed": 1014,
+     "frac_tol": 0.011855697433634948,
+     "functional_rel_err": 0.0014226836920361936,
+     "passed": true
+    },
+    {
+     "seed": 1015,
+     "frac_tol": 0.005435703401558741,
+     "functional_rel_err": 0.0006522844081870489,
+     "passed": true
+    }
+   ]
+  }
+ ],
+ "skipped": []
+}

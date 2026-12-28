@@ -439,7 +439,7 @@ def test_no_problem_outside_the_anchored_suite_is_changed_by_any_of_this():
                 "benchop", "sciml", "notable", "notable-hardened",
                 "win-candidates", "win-candidates-2", "win-candidates-5",
                 "win-candidates-6", "win-candidates-7", "win-candidates-8",
-                "win-candidates-9"):
+                "win-candidates-9", "win-candidates-10"):
             continue
         md = S.contract_footer(prob)
         assert "called **once**" in md, prob["slug"]
@@ -470,7 +470,7 @@ def test_the_sde_problems_that_carry_a_functional_are_exactly_the_anchored_suite
                                           "win-candidates", "win-candidates-2",
                                           "win-candidates-5", "win-candidates-6",
                                           "win-candidates-7", "win-candidates-8",
-                                          "win-candidates-9",
+                                          "win-candidates-9", "win-candidates-10",
                                           "notable-hardened") for p in sde)
     # +4 again for the `notable-hardened` restatements, which carry their
     # originals' functionals unchanged (§19); +5 for the `win-candidates` entries
@@ -499,7 +499,14 @@ def test_the_sde_problems_that_carry_a_functional_are_exactly_the_anchored_suite
     # closed form and exact for the fourth batch running, and the functional carries the
     # whole entry -- including the threshold on V, which is what stops a polynomial
     # control variate from reaching the answer without the lattice at all.
-    assert len(sde) == len(P.benchop_problems()) + 1 + 4 + 4 + 5 + 1 + 3 + 1 + 1 + 1 + 1
+    # ...and +1 for `win-candidates-10` (2026-12-27), the multi-layer entry: its moment
+    # gates are closed form for the fifth batch running, and they are load-bearing in a
+    # way the earlier four's were not -- the first state component is `log X` rather than
+    # `X` precisely because five shocks of relative variance 2 give `X` a kurtosis of
+    # order 1e15, so a moment gate on `X` would FAIL correct solutions at a million paths.
+    # The functional again carries the whole entry: four exact reductions worth
+    # 0.90x-1.35x each and 65.8x composed.
+    assert len(sde) == len(P.benchop_problems()) + 1 + 4 + 4 + 5 + 1 + 3 + 1 + 1 + 1 + 1 + 1
     assert [p["slug"] for p in sde if p.get("suite") == "win-candidates-5"] == \
         ["sde_jump_series_moderate", "sde_jump_series_common",
          "sde_jump_series_subfloor"]
@@ -511,6 +518,8 @@ def test_the_sde_problems_that_carry_a_functional_are_exactly_the_anchored_suite
         ["sde_jump_damped_call"]
     assert [p["slug"] for p in sde if p.get("suite") == "win-candidates-9"] == \
         ["sde_lattice_vol_call"]
+    assert [p["slug"] for p in sde if p.get("suite") == "win-candidates-10"] == \
+        ["sde_shock_cascade_call"]
     assert [p["slug"] for p in sde if p.get("suite") == "sciml"] == \
         ["sde_sciml_weak_noncommutative"]
     assert [p["slug"] for p in sde if p.get("suite") == "notable"] == \

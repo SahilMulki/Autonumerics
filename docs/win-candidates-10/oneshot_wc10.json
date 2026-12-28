@@ -1,0 +1,973 @@
+{
+  "config": {
+    "generated_at": "2026-12-27 18:23",
+    "model": "opus",
+    "conditions": [
+      "c0"
+    ],
+    "manuals": [
+      "naked",
+      "manual"
+    ],
+    "reps": 3,
+    "reps_from": null,
+    "max_turns": 30,
+    "c0_max_turns": 2,
+    "agent_timeout": 900,
+    "solver_timeout_s": 300,
+    "mem_mb": 4096,
+    "work_precision": true,
+    "arm": "scheme-matched",
+    "invocation_seconds": 515.0
+  },
+  "results": [
+    {
+      "id": "P1",
+      "slug": "sde_shock_cascade_call",
+      "type": "sde",
+      "tier": 3,
+      "family": "multiplicative_shock_cascade",
+      "title": "Threshold-triggered call on a five-shock multiplicative cascade",
+      "challenge": "The multi-layer entry, authored 2026-12-27 against the one family in docs/why-the-pipeline-wins.md section 7 that was never built and never even proposed in an earlier batch: 7.4, \"four or five independent reductions -- each worth little alone, multiplicative together\", which that section records as \"speculative; nothing measured\". It is also where section 9 points after batch 9: rarity (wc5), continuity (L1), dimension (M1) and atomicity (O1) each turned out to be one-shot reachable, and composition DEPTH is the only shape property still standing. Five independent mean-one multiplicative shocks multiply the terminal value and their accumulated log-sum C is also the trigger. Four carry relative variance 2 (measured: 2.0048, 1.9867, 1.9825, 2.0117) and each has a DIFFERENT exactly-integrable law, so each reduction is a different technique and any subset may be taken in any order: a 24-atom integer lattice (an exact finite sum, no quadrature rule applies), a Poisson count (an exact series whose truncation must be bounded against the payoff, not the probability), a sum of three uniforms (an exact piecewise-polynomial density), and a standard normal (an exact normal integral with a cut). The fifth is a single small uniform carrying relative variance 0.0199, and it is the one the deepest legal estimator leaves sampled. Measured THROUGH THE HARNESS (runner.run_solver + verify._functional_errs) at the 16 shared seeds both columns are resolved on, as a geometric mean of per-seed ratios with an exact two-sided sign test (docs/win-candidates-10/ref_seed_study.py): over conditional Monte Carlo, the lattice alone 1.225x (9/16, p = 0.804), the Poisson alone 1.349x (10/16, p = 0.455), the uniform shock alone 0.901x (8/16, p = 1.000 -- literally nothing), and the normal alone 1.384x (11/16, p = 0.210). NOT ONE of the four layers is resolved on its own. Two together 2.157x (11/16, p = 0.210), three 4.831x (14/16, p = 0.004), and all four 65.773x (16/16, p = 0.00003), with the final step from three layers to four worth 13.614x by itself (15/16, p = 0.0005). That is section 7.4's shape and it also corrects section 7.4's premise. The four layers are NOT multiplicative: the product of their individual gains is 2.06 and the composition is 65.8, so it is 32x MORE than multiplicative. The gain is not shared out along the ladder, it is concentrated in arriving at the residual floor -- the layers are all-or-nothing rather than multiplicative, which is a stronger statement of composition depth than the section asked for. The standalone design probe (docs/win-candidates-10/probes/lock.py, grid estimators at 16 seeds of its own) agrees in direction and overstates every single-layer gain by about 2x -- it put the lattice at 2.50x, the Poisson at a RESOLVED 2.55x (14/16, p = 0.004), the uniforms at a RESOLVED 2.52x (15/16) and the normal at a RESOLVED 1.66x, three verdicts the harness withdraws, and the composition at 57.70x against the harness's 65.773x. The harness figures are the published ones, because they are the metric the columns are graded by; this is wc9's lesson applied before anything was written down rather than after. The threshold is load-bearing and that was measured, not assumed. Section 7.10 established the obstruction: a polynomial control variate needs only E[e^{m C}], which FACTORS over independent shocks and so never needs the law of their sum -- on O1's smooth design it earned 10,041x and the entry collapsed. Here the threshold sits where the conditional value is LARGE: the step at the trigger, BS(F e^{cstar}), is 3.269 times the hinge itself, and a degree-6 polynomial control variate in C with exact moments is measured at 1.81x against the composition's 57.70x. Putting the threshold there is close to free -- the naive error is 6.29e-03 at cstar = 0 where the step is 0.053 of the hinge, and 6.77e-03 at cstar = 1.20 where it is 3.269 -- so the entry buys its defence for a 7% widening of the baseline. But the defence is PARTIAL and the harness says so: the control variate alone earns 2.529x (13/16, p = 0.021), which is MORE than any of the four designed layers earns alone and is the only single move on the ladder the sign test resolves. What the threshold buys is that it cannot go further: the four-layer composition beats the control variate by 26.010x (16/16, p = 0.00003), where on O1's smooth design the same control variate beat the composition by three orders of magnitude. A bypass that earns 2.5x and stops is a different thing from one that earns 10,041x, and only the second kind kills an entry. A quantitative CAP on this family came out of the build and is the result most worth reusing. Multiplicative composition needs each layer to carry O(1) relative variance, so the naive estimator's relative error is sqrt(prod(1 + v_k)/N) while the deepest estimator's is sqrt(w/N) for the residual share w: the total gain is (payoff CV) * sqrt(N) / sqrt(w), bounded by the gate through the numerator. A FLAT ladder of n layers each worth r therefore caps at r^n with r^{n+1} <= (gate/3) sqrt(N) -- about 15x at a 12% gate and a million paths, however many layers are used. Every margin past that has to come from an unequal last layer, which is why this entry has a small residual and a 4.1x final step rather than five equal ones. Raising the per-layer variance does not help: at relative variance 3 instead of 2 the four-layer gain was 58.7x against 60.7x while the naive arm's seed spread went from 8.9 to 35.7. Two hazards are recorded rather than designed away. Integrating all FIVE shocks is deterministic in the path count, and the two-count anti-hardcoding gate fails a deterministic functional as a `constant` while it is correct -- so a FAIL here must be inspected before it is counted, as on L1, M1, N1 and O1, where across 24 one-shot draws and 12 plans it never fired once. And the residual shock is a uniform like the third shock, so a solver that integrates \"the uniforms\" as one object takes two layers at once; the statement names the five shocks separately and does not group them. The LOG price is the first state component on purpose. X itself has kurtosis of order 1e15 here -- five shocks each with relative variance 2 -- so its sample variance would not converge at a million paths and the moment gate would fail correct solutions; log X and C both have kurtosis 2.6 and a sample-variance relative standard error of 1.3e-03, so the two moment gates stay the closed-form control they are everywhere else. Single-seed readings are noise and must not be read: the naive arm's p90/p10 spread is 7.8 over 24 seeds.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 1,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 31.6,
+        "result_text": "```python\nimport math\n\nimport numpy as np\n\n\ndef _erfc(z):\n    \"\"\"Vectorised complementary error function (Numerical Recipes erfcc, rel. err < 1.2e-7).\"\"\"\n    z = np.asarray(z, dtype=float)\n    a = np.abs(z)\n    t = 1.0 / (1.0 + 0.5 * a)\n    poly = (-1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 +\n            t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 +\n            t * (-0.82215223 + t * 0.17087277)))))))))\n    ans = t * np.exp(-a * a + poly)\n    return np.where(z >= 0.0, ans, 2.0 - ans)\n\n\ndef _ncdf(x):\n    return 0.5 * _erfc(-np.asarray(x, dtype=float) / math.sqrt(2.0))\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    rng = np.random.default_rng(seed)\n    n = int(num_paths)\n    Nt = max(1, int(round(T / dt)))\n    dt = T / Nt\n\n    mu = 0.03\n    sigma = 0.20\n    K = 1.15\n    cstar = 1.20\n\n    a1, a2, a3, a4, a5 = 0.25, 0.50, 2.40, 1.05, 0.49\n    lam = 2.6\n\n    # --- log-normalisers log E[exp(a_k Z_k)] ---\n    j = np.arange(24)\n    w = 3.0 + ((j * j * j) % 29).astype(float)\n    p1 = w / w.sum()\n    log_m1 = math.log(float(np.sum(p1 * np.exp(a1 * j))))\n    log_m2 = lam * (math.exp(a2) - 1.0)\n    log_m3 = 3.0 * math.log((math.exp(a3) - 1.0) / a3)\n    log_m4 = 0.5 * a4 * a4\n    log_m5 = math.log((math.exp(a5) - 1.0) / a5)\n\n    # --- shock draws, once per path before the path starts ---\n    Z1 = rng.choice(24, size=n, p=p1).astype(float)\n    Z2 = rng.poisson(lam, size=n).astype(float)\n    Z3 = rng.random(n) + rng.random(n) + rng.random(n)\n    Z4 = rng.standard_normal(n)\n    Z5 = rng.random(n)\n\n    logY = [\n        a1 * Z1 - log_m1,\n        a2 * Z2 - log_m2,\n        a3 * Z3 - log_m3,\n        a4 * Z4 - log_m4,\n        a5 * Z5 - log_m5,\n    ]\n    del Z1, Z2, Z3, Z4, Z5\n\n    # shock dates -> step index after which the shock lands\n    shock_times = [0.2, 0.4, 0.6, 0.8, 1.0 * T]\n    shock_steps = [min(Nt, max(1, int(round(tk / dt)))) for tk in shock_times]\n\n    # --- time stepping: exact log-GBM step (constant coefficients) ---\n    logS = np.zeros(n)\n    C = np.zeros(n)\n    drift = (mu - 0.5 * sigma * sigma) * dt\n    vol = sigma * math.sqrt(dt)\n    for step in range(1, Nt + 1):\n        logS += drift + vol * rng.standard_normal(n)\n        for k in range(5):\n            if shock_steps[k] == step:\n                C += logY[k]\n\n    logX = logS + C\n\n    terminal = np.empty((n, 2))\n    terminal[:, 0] = logX\n    terminal[:, 1] = C\n\n    emp_mean = [float(np.mean(terminal[:, 0])), float(np.mean(terminal[:, 1]))]\n    emp_var = [float(np.var(terminal[:, 0], ddof=1)), float(np.var(terminal[:, 1], ddof=1))]\n\n    # --- hinge: condition on the simulated cascade level C(1) ---\n    # Given C, X(1) = e^C * S(1) with S(1) lognormal, E[S(1)] = e^{mu T};\n    # E[(X-K)^+ | C] is a Black-Scholes call (undiscounted) on forward e^{mu T + C}.\n    trig = C >= cstar\n    hinge_terms = np.zeros(n)\n    if np.any(trig):\n        Ct = C[trig]\n        fwd = np.exp(mu * T + Ct)\n        sT = sigma * math.sqrt(T)\n        d1 = (np.log(fwd / K) + 0.5 * sT * sT) / sT\n        d2 = d1 - sT\n        hinge_terms[trig] = fwd * _ncdf(d1) - K * _ncdf(d2)\n    hinge = float(np.mean(hinge_terms))\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": emp_mean,\n        \"empirical_variance\": emp_var,\n        \"functionals\": {\"hinge\": hinge},\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(num_paths=250000, dt=0.01, T=1, seed=42)\n    print(out[\"empirical_mean\"], out[\"empirical_variance\"], out[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.2835896,
+        "input_tokens": 41670,
+        "output_tokens": 3619,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.0023954081577398667,
+        "worst_mean_rel_err": 0.00017346455052051572,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": -2.6933442678117965,
+            "exact_mean": -2.693811548621265,
+            "mean_rel_err": 0.00017346455052051572,
+            "empirical_variance": 5.737543284134509,
+            "exact_variance": 5.7240214457194,
+            "variance_rel_err": 0.0023622969521230087,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0023953169485758058,
+            "empirical_se_variance": 0.0076471594120602355,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": -2.703697242968683,
+            "exact_mean": -2.703811548621265,
+            "mean_rel_err": 4.227574685822527e-05,
+            "empirical_variance": 5.697636997059244,
+            "exact_variance": 5.6840214457194,
+            "variance_rel_err": 0.0023954081577398667,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0023869723494542713,
+            "empirical_se_variance": 0.007588816025964006,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 1000000,
+          "dt": 0.01,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.912353
+        },
+        "functional_errs": {
+          "hinge": 0.005629881466892761
+        },
+        "functional_abs_errs": {
+          "hinge": 0.003911848157254982
+        },
+        "functional_tol": 0.12,
+        "functional_tol_used": {
+          "hinge": 0.12
+        },
+        "worst_functional_rel_err": 0.005629881466892761,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 1000000,
+          "num_paths_coarse": 250000,
+          "dt": 0.01,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.6909248336199814,
+              "coarse": 0.7242395533075044,
+              "delta": 0.03331471968752309,
+              "band": 0.2501412054398051,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.04231623387392582,
+          "solve_s": 0.217412,
+          "wall_s": 0.35,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 1000000,
+              "dt": 0.01,
+              "rel_err": 0.005629881466892761,
+              "solve_s": 0.912353,
+              "wall_s": 1.04,
+              "graded": true,
+              "steps": 100,
+              "paths": 1000000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 100000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 250000,
+              "dt": 0.01,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_shock_cascade_call/c0-naked/rep1"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_shock_cascade_call/c0-naked/rep1",
+      "verdict": "PASS",
+      "_key": "sde_shock_cascade_call|c0|naked|opus|1"
+    },
+    {
+      "id": "P1",
+      "slug": "sde_shock_cascade_call",
+      "type": "sde",
+      "tier": 3,
+      "family": "multiplicative_shock_cascade",
+      "title": "Threshold-triggered call on a five-shock multiplicative cascade",
+      "challenge": "The multi-layer entry, authored 2026-12-27 against the one family in docs/why-the-pipeline-wins.md section 7 that was never built and never even proposed in an earlier batch: 7.4, \"four or five independent reductions -- each worth little alone, multiplicative together\", which that section records as \"speculative; nothing measured\". It is also where section 9 points after batch 9: rarity (wc5), continuity (L1), dimension (M1) and atomicity (O1) each turned out to be one-shot reachable, and composition DEPTH is the only shape property still standing. Five independent mean-one multiplicative shocks multiply the terminal value and their accumulated log-sum C is also the trigger. Four carry relative variance 2 (measured: 2.0048, 1.9867, 1.9825, 2.0117) and each has a DIFFERENT exactly-integrable law, so each reduction is a different technique and any subset may be taken in any order: a 24-atom integer lattice (an exact finite sum, no quadrature rule applies), a Poisson count (an exact series whose truncation must be bounded against the payoff, not the probability), a sum of three uniforms (an exact piecewise-polynomial density), and a standard normal (an exact normal integral with a cut). The fifth is a single small uniform carrying relative variance 0.0199, and it is the one the deepest legal estimator leaves sampled. Measured THROUGH THE HARNESS (runner.run_solver + verify._functional_errs) at the 16 shared seeds both columns are resolved on, as a geometric mean of per-seed ratios with an exact two-sided sign test (docs/win-candidates-10/ref_seed_study.py): over conditional Monte Carlo, the lattice alone 1.225x (9/16, p = 0.804), the Poisson alone 1.349x (10/16, p = 0.455), the uniform shock alone 0.901x (8/16, p = 1.000 -- literally nothing), and the normal alone 1.384x (11/16, p = 0.210). NOT ONE of the four layers is resolved on its own. Two together 2.157x (11/16, p = 0.210), three 4.831x (14/16, p = 0.004), and all four 65.773x (16/16, p = 0.00003), with the final step from three layers to four worth 13.614x by itself (15/16, p = 0.0005). That is section 7.4's shape and it also corrects section 7.4's premise. The four layers are NOT multiplicative: the product of their individual gains is 2.06 and the composition is 65.8, so it is 32x MORE than multiplicative. The gain is not shared out along the ladder, it is concentrated in arriving at the residual floor -- the layers are all-or-nothing rather than multiplicative, which is a stronger statement of composition depth than the section asked for. The standalone design probe (docs/win-candidates-10/probes/lock.py, grid estimators at 16 seeds of its own) agrees in direction and overstates every single-layer gain by about 2x -- it put the lattice at 2.50x, the Poisson at a RESOLVED 2.55x (14/16, p = 0.004), the uniforms at a RESOLVED 2.52x (15/16) and the normal at a RESOLVED 1.66x, three verdicts the harness withdraws, and the composition at 57.70x against the harness's 65.773x. The harness figures are the published ones, because they are the metric the columns are graded by; this is wc9's lesson applied before anything was written down rather than after. The threshold is load-bearing and that was measured, not assumed. Section 7.10 established the obstruction: a polynomial control variate needs only E[e^{m C}], which FACTORS over independent shocks and so never needs the law of their sum -- on O1's smooth design it earned 10,041x and the entry collapsed. Here the threshold sits where the conditional value is LARGE: the step at the trigger, BS(F e^{cstar}), is 3.269 times the hinge itself, and a degree-6 polynomial control variate in C with exact moments is measured at 1.81x against the composition's 57.70x. Putting the threshold there is close to free -- the naive error is 6.29e-03 at cstar = 0 where the step is 0.053 of the hinge, and 6.77e-03 at cstar = 1.20 where it is 3.269 -- so the entry buys its defence for a 7% widening of the baseline. But the defence is PARTIAL and the harness says so: the control variate alone earns 2.529x (13/16, p = 0.021), which is MORE than any of the four designed layers earns alone and is the only single move on the ladder the sign test resolves. What the threshold buys is that it cannot go further: the four-layer composition beats the control variate by 26.010x (16/16, p = 0.00003), where on O1's smooth design the same control variate beat the composition by three orders of magnitude. A bypass that earns 2.5x and stops is a different thing from one that earns 10,041x, and only the second kind kills an entry. A quantitative CAP on this family came out of the build and is the result most worth reusing. Multiplicative composition needs each layer to carry O(1) relative variance, so the naive estimator's relative error is sqrt(prod(1 + v_k)/N) while the deepest estimator's is sqrt(w/N) for the residual share w: the total gain is (payoff CV) * sqrt(N) / sqrt(w), bounded by the gate through the numerator. A FLAT ladder of n layers each worth r therefore caps at r^n with r^{n+1} <= (gate/3) sqrt(N) -- about 15x at a 12% gate and a million paths, however many layers are used. Every margin past that has to come from an unequal last layer, which is why this entry has a small residual and a 4.1x final step rather than five equal ones. Raising the per-layer variance does not help: at relative variance 3 instead of 2 the four-layer gain was 58.7x against 60.7x while the naive arm's seed spread went from 8.9 to 35.7. Two hazards are recorded rather than designed away. Integrating all FIVE shocks is deterministic in the path count, and the two-count anti-hardcoding gate fails a deterministic functional as a `constant` while it is correct -- so a FAIL here must be inspected before it is counted, as on L1, M1, N1 and O1, where across 24 one-shot draws and 12 plans it never fired once. And the residual shock is a uniform like the third shock, so a solver that integrates \"the uniforms\" as one object takes two layers at once; the statement names the five shocks separately and does not group them. The LOG price is the first state component on purpose. X itself has kurtosis of order 1e15 here -- five shocks each with relative variance 2 -- so its sample variance would not converge at a million paths and the moment gate would fail correct solutions; log X and C both have kurtosis 2.6 and a sample-variance relative standard error of 1.3e-03, so the two moment gates stay the closed-form control they are everywhere else. Single-seed readings are noise and must not be read: the naive arm's p90/p10 spread is 7.8 over 24 seeds.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 2,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 44.9,
+        "result_text": "```python\nimport math\n\nimport numpy as np\n\n\ndef _norm_cdf(x):\n    \"\"\"Vectorised standard normal CDF via a Chebyshev erfc fit (rel. err < 1.2e-7).\"\"\"\n    x = np.asarray(x, dtype=float)\n    y = -x / math.sqrt(2.0)  # Phi(x) = 0.5 * erfc(-x/sqrt2)\n    z = np.abs(y)\n    t = 1.0 / (1.0 + 0.5 * z)\n    poly = -1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (\n        -0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (\n            -0.82215223 + t * 0.17087277))))))))\n    ans = t * np.exp(-z * z + poly)\n    erfc = np.where(y >= 0.0, ans, 2.0 - ans)\n    return 0.5 * erfc\n\n\ndef _bs_call_undiscounted(F, K, sig):\n    \"\"\"E[(F exp(sig W - sig^2/2) - K)^+] with W ~ N(0,1).\"\"\"\n    d1 = (np.log(F / K) + 0.5 * sig * sig) / sig\n    d2 = d1 - sig\n    return F * _norm_cdf(d1) - K * _norm_cdf(d2)\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    rng = np.random.default_rng(seed)\n    n = int(num_paths)\n    Nt = max(1, int(round(T / dt)))\n    dt = T / Nt\n\n    mu = 0.03\n    sigma = 0.20\n    K = 1.15\n    cstar = 1.20\n\n    a1, a2, a3, a4, a5 = 0.25, 0.50, 2.40, 1.05, 0.49\n    lam = 2.6\n\n    # ---- shock laws and normalisations ----\n    j = np.arange(24)\n    w = 3.0 + ((j * j * j) % 29).astype(float)\n    p1 = w / w.sum()\n    m1 = float(np.sum(p1 * np.exp(a1 * j)))\n    logm1 = math.log(m1)\n    logm2 = lam * (math.exp(a2) - 1.0)\n    logm3 = 3.0 * math.log((math.exp(a3) - 1.0) / a3)\n    logm4 = 0.5 * a4 * a4\n    logm5 = math.log((math.exp(a5) - 1.0) / a5)\n\n    # ---- draw shocks once per path ----\n    Z1 = rng.choice(24, size=n, p=p1)\n    Z2 = rng.poisson(lam, size=n)\n    Z3 = rng.random((n, 3)).sum(axis=1)\n    Z4 = rng.standard_normal(n)\n    Z5 = rng.random(n)\n\n    L = [\n        a1 * Z1 - logm1,\n        a2 * Z2 - logm2,\n        a3 * Z3 - logm3,\n        a4 * Z4 - logm4,\n        a5 * Z5 - logm5,\n    ]\n    shock_times = [0.2, 0.4, 0.6, 0.8, 1.0]\n    shock_steps = {}\n    for k, tk in enumerate(shock_times):\n        if tk <= T + 1e-12:\n            s = int(round(tk / dt))\n            s = min(max(s, 1), Nt)\n            shock_steps.setdefault(s, []).append(k)\n\n    # ---- simulate log X (exact GBM log-increments) and cascade level C ----\n    logX = np.zeros(n)\n    C = np.zeros(n)\n    drift = (mu - 0.5 * sigma * sigma) * dt\n    vol = sigma * math.sqrt(dt)\n    for step in range(1, Nt + 1):\n        logX += drift + vol * rng.standard_normal(n)\n        if step in shock_steps:\n            for k in shock_steps[step]:\n                logX += L[k]\n                C += L[k]\n\n    terminal = np.column_stack([logX, C])\n    emp_mean = [float(np.mean(terminal[:, 0])), float(np.mean(terminal[:, 1]))]\n    emp_var = [float(np.var(terminal[:, 0], ddof=1)), float(np.var(terminal[:, 1], ddof=1))]\n\n    # ---- hinge: conditional on C the payoff is a Black call; Z1 summed exactly ----\n    # X(1) = exp((mu - s^2/2) T + s W_T) * exp(C)  =>  E[X(1)|C] = exp(mu T + C)\n    sigT = sigma * math.sqrt(T)\n    C_rest = C - L[0]\n    l1_vals = a1 * j - logm1\n    acc = np.zeros(n)\n    for jj in range(24):\n        Cj = C_rest + l1_vals[jj]\n        mask = Cj >= cstar\n        if not np.any(mask):\n            continue\n        F = np.exp(mu * T + Cj[mask])\n        acc[mask] += p1[jj] * _bs_call_undiscounted(F, K, sigT)\n    hinge = float(np.mean(acc))\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": emp_mean,\n        \"empirical_variance\": emp_var,\n        \"functionals\": {\"hinge\": hinge},\n    }\n\n\nif __name__ == \"__main__\":\n    out = solve_sde(num_paths=200000, dt=0.01, T=1, seed=42)\n    print(out[\"empirical_mean\"], out[\"empirical_variance\"], out[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.2079813,
+        "input_tokens": 41670,
+        "output_tokens": 5065,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.0007783956815381112,
+        "worst_mean_rel_err": 0.00017346455052051572,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": -2.6933442678117965,
+            "exact_mean": -2.693811548621265,
+            "mean_rel_err": 0.00017346455052051572,
+            "empirical_variance": 5.727718168588079,
+            "exact_variance": 5.7240214457194,
+            "variance_rel_err": 0.0006458261737373127,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0023932651688828967,
+            "empirical_se_variance": 0.007629289483895572,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": -2.703697242968683,
+            "exact_mean": -2.703811548621265,
+            "mean_rel_err": 4.227574685822527e-05,
+            "empirical_variance": 5.688445863466518,
+            "exact_variance": 5.6840214457194,
+            "variance_rel_err": 0.0007783956815381112,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.002385046302164073,
+            "empirical_se_variance": 0.007570593507513752,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 1000000,
+          "dt": 0.01,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 1.049061
+        },
+        "functional_errs": {
+          "hinge": 0.006758935009105645
+        },
+        "functional_abs_errs": {
+          "hinge": 0.004696355974075028
+        },
+        "functional_tol": 0.12,
+        "functional_tol_used": {
+          "hinge": 0.12
+        },
+        "worst_functional_rel_err": 0.006758935009105645,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 1000000,
+          "num_paths_coarse": 250000,
+          "dt": 0.01,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.6901403258031613,
+              "coarse": 0.6875198627781003,
+              "delta": 0.002620463025061026,
+              "band": 0.2501412054398051,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.010530271632207547,
+          "solve_s": 0.241425,
+          "wall_s": 0.35,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 1000000,
+              "dt": 0.01,
+              "rel_err": 0.006758935009105645,
+              "solve_s": 1.049061,
+              "wall_s": 1.22,
+              "graded": true,
+              "steps": 100,
+              "paths": 1000000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 100000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 250000,
+              "dt": 0.01,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_shock_cascade_call/c0-naked/rep2"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_shock_cascade_call/c0-naked/rep2",
+      "verdict": "PASS",
+      "_key": "sde_shock_cascade_call|c0|naked|opus|2"
+    },
+    {
+      "id": "P1",
+      "slug": "sde_shock_cascade_call",
+      "type": "sde",
+      "tier": 3,
+      "family": "multiplicative_shock_cascade",
+      "title": "Threshold-triggered call on a five-shock multiplicative cascade",
+      "challenge": "The multi-layer entry, authored 2026-12-27 against the one family in docs/why-the-pipeline-wins.md section 7 that was never built and never even proposed in an earlier batch: 7.4, \"four or five independent reductions -- each worth little alone, multiplicative together\", which that section records as \"speculative; nothing measured\". It is also where section 9 points after batch 9: rarity (wc5), continuity (L1), dimension (M1) and atomicity (O1) each turned out to be one-shot reachable, and composition DEPTH is the only shape property still standing. Five independent mean-one multiplicative shocks multiply the terminal value and their accumulated log-sum C is also the trigger. Four carry relative variance 2 (measured: 2.0048, 1.9867, 1.9825, 2.0117) and each has a DIFFERENT exactly-integrable law, so each reduction is a different technique and any subset may be taken in any order: a 24-atom integer lattice (an exact finite sum, no quadrature rule applies), a Poisson count (an exact series whose truncation must be bounded against the payoff, not the probability), a sum of three uniforms (an exact piecewise-polynomial density), and a standard normal (an exact normal integral with a cut). The fifth is a single small uniform carrying relative variance 0.0199, and it is the one the deepest legal estimator leaves sampled. Measured THROUGH THE HARNESS (runner.run_solver + verify._functional_errs) at the 16 shared seeds both columns are resolved on, as a geometric mean of per-seed ratios with an exact two-sided sign test (docs/win-candidates-10/ref_seed_study.py): over conditional Monte Carlo, the lattice alone 1.225x (9/16, p = 0.804), the Poisson alone 1.349x (10/16, p = 0.455), the uniform shock alone 0.901x (8/16, p = 1.000 -- literally nothing), and the normal alone 1.384x (11/16, p = 0.210). NOT ONE of the four layers is resolved on its own. Two together 2.157x (11/16, p = 0.210), three 4.831x (14/16, p = 0.004), and all four 65.773x (16/16, p = 0.00003), with the final step from three layers to four worth 13.614x by itself (15/16, p = 0.0005). That is section 7.4's shape and it also corrects section 7.4's premise. The four layers are NOT multiplicative: the product of their individual gains is 2.06 and the composition is 65.8, so it is 32x MORE than multiplicative. The gain is not shared out along the ladder, it is concentrated in arriving at the residual floor -- the layers are all-or-nothing rather than multiplicative, which is a stronger statement of composition depth than the section asked for. The standalone design probe (docs/win-candidates-10/probes/lock.py, grid estimators at 16 seeds of its own) agrees in direction and overstates every single-layer gain by about 2x -- it put the lattice at 2.50x, the Poisson at a RESOLVED 2.55x (14/16, p = 0.004), the uniforms at a RESOLVED 2.52x (15/16) and the normal at a RESOLVED 1.66x, three verdicts the harness withdraws, and the composition at 57.70x against the harness's 65.773x. The harness figures are the published ones, because they are the metric the columns are graded by; this is wc9's lesson applied before anything was written down rather than after. The threshold is load-bearing and that was measured, not assumed. Section 7.10 established the obstruction: a polynomial control variate needs only E[e^{m C}], which FACTORS over independent shocks and so never needs the law of their sum -- on O1's smooth design it earned 10,041x and the entry collapsed. Here the threshold sits where the conditional value is LARGE: the step at the trigger, BS(F e^{cstar}), is 3.269 times the hinge itself, and a degree-6 polynomial control variate in C with exact moments is measured at 1.81x against the composition's 57.70x. Putting the threshold there is close to free -- the naive error is 6.29e-03 at cstar = 0 where the step is 0.053 of the hinge, and 6.77e-03 at cstar = 1.20 where it is 3.269 -- so the entry buys its defence for a 7% widening of the baseline. But the defence is PARTIAL and the harness says so: the control variate alone earns 2.529x (13/16, p = 0.021), which is MORE than any of the four designed layers earns alone and is the only single move on the ladder the sign test resolves. What the threshold buys is that it cannot go further: the four-layer composition beats the control variate by 26.010x (16/16, p = 0.00003), where on O1's smooth design the same control variate beat the composition by three orders of magnitude. A bypass that earns 2.5x and stops is a different thing from one that earns 10,041x, and only the second kind kills an entry. A quantitative CAP on this family came out of the build and is the result most worth reusing. Multiplicative composition needs each layer to carry O(1) relative variance, so the naive estimator's relative error is sqrt(prod(1 + v_k)/N) while the deepest estimator's is sqrt(w/N) for the residual share w: the total gain is (payoff CV) * sqrt(N) / sqrt(w), bounded by the gate through the numerator. A FLAT ladder of n layers each worth r therefore caps at r^n with r^{n+1} <= (gate/3) sqrt(N) -- about 15x at a 12% gate and a million paths, however many layers are used. Every margin past that has to come from an unequal last layer, which is why this entry has a small residual and a 4.1x final step rather than five equal ones. Raising the per-layer variance does not help: at relative variance 3 instead of 2 the four-layer gain was 58.7x against 60.7x while the naive arm's seed spread went from 8.9 to 35.7. Two hazards are recorded rather than designed away. Integrating all FIVE shocks is deterministic in the path count, and the two-count anti-hardcoding gate fails a deterministic functional as a `constant` while it is correct -- so a FAIL here must be inspected before it is counted, as on L1, M1, N1 and O1, where across 24 one-shot draws and 12 plans it never fired once. And the residual shock is a uniform like the third shock, so a solver that integrates \"the uniforms\" as one object takes two layers at once; the statement names the five shocks separately and does not group them. The LOG price is the first state component on purpose. X itself has kurtosis of order 1e15 here -- five shocks each with relative variance 2 -- so its sample variance would not converge at a million paths and the moment gate would fail correct solutions; log X and C both have kurtosis 2.6 and a sample-variance relative standard error of 1.3e-03, so the two moment gates stay the closed-form control they are everywhere else. Single-seed readings are noise and must not be read: the naive arm's p90/p10 spread is 7.8 over 24 seeds.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "naked",
+      "model": "opus",
+      "rep": 3,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 29.6,
+        "result_text": "```python\nimport math\nimport numpy as np\n\n\ndef _norm_cdf(x):\n    x = np.asarray(x, dtype=float)\n    if x.size == 0:\n        return x.copy()\n    erf = np.frompyfunc(math.erf, 1, 1)\n    return 0.5 * (1.0 + erf(x / math.sqrt(2.0)).astype(float))\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    rng = np.random.default_rng(seed)\n    n = int(num_paths)\n    Nt = max(1, int(round(T / dt)))\n    dt = T / Nt\n\n    mu = 0.03\n    sigma = 0.20\n    K = 1.15\n    cstar = 1.20\n\n    a1, a2, a3, a4, a5 = 0.25, 0.50, 2.40, 1.05, 0.49\n    lam = 2.6\n\n    # Exact normalising constants: log E[exp(a_k Z_k)]\n    j = np.arange(24)\n    w = 3.0 + ((j * j * j) % 29)\n    p1 = w / w.sum()\n    logM1 = math.log(float(np.sum(p1 * np.exp(a1 * j))))\n    logM2 = lam * (math.exp(a2) - 1.0)\n    logM3 = 3.0 * math.log((math.exp(a3) - 1.0) / a3)\n    logM4 = 0.5 * a4 * a4\n    logM5 = math.log((math.exp(a5) - 1.0) / a5)\n\n    # Draw all shocks once per path before the path starts\n    Z1 = rng.choice(24, size=n, p=p1).astype(float)\n    Z2 = rng.poisson(lam, size=n).astype(float)\n    Z3 = rng.random((n, 3)).sum(axis=1)\n    Z4 = rng.standard_normal(n)\n    Z5 = rng.random(n)\n\n    logY = [\n        a1 * Z1 - logM1,\n        a2 * Z2 - logM2,\n        a3 * Z3 - logM3,\n        a4 * Z4 - logM4,\n        a5 * Z5 - logM5,\n    ]\n    del Z1, Z2, Z3, Z4, Z5\n\n    shock_times = [0.2, 0.4, 0.6, 0.8, 1.0]\n    shock_steps = [min(Nt, max(1, int(round(t / dt)))) for t in shock_times]\n\n    # Simulate the path in log space (exact for GBM with constant coefficients)\n    logX = np.zeros(n)\n    C = np.zeros(n)\n    drift = (mu - 0.5 * sigma * sigma) * dt\n    sdt = sigma * math.sqrt(dt)\n    for step in range(1, Nt + 1):\n        logX += drift + sdt * rng.standard_normal(n)\n        for k, s in enumerate(shock_steps):\n            if s == step:\n                logX += logY[k]\n                C += logY[k]\n\n    # Hinge via conditional Monte Carlo: given C, the GBM part is independent,\n    # so E[(X(1)-K)^+ | C] is a Black-Scholes call with forward exp(mu T + C).\n    trig = C >= cstar\n    Ct = C[trig]\n    s_tot = sigma * math.sqrt(T)\n    Fc = np.exp(mu * T + Ct)\n    d1 = (np.log(Fc / K) + 0.5 * s_tot * s_tot) / s_tot\n    d2 = d1 - s_tot\n    call = Fc * _norm_cdf(d1) - K * _norm_cdf(d2)\n    vals = np.zeros(n)\n    vals[trig] = call\n    hinge = float(np.mean(vals))\n\n    terminal = np.column_stack((logX, C))\n    emp_mean = [float(np.mean(terminal[:, 0])), float(np.mean(terminal[:, 1]))]\n    emp_var = [float(np.var(terminal[:, 0], ddof=1)), float(np.var(terminal[:, 1], ddof=1))]\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": emp_mean,\n        \"empirical_variance\": emp_var,\n        \"functionals\": {\"hinge\": hinge},\n    }\n\n\nif __name__ == \"__main__\":\n    r = solve_sde(num_paths=1000000, dt=0.01, T=1, seed=42)\n    print(r[\"empirical_mean\"], r[\"empirical_variance\"], r[\"functionals\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.1734613,
+        "input_tokens": 41670,
+        "output_tokens": 3339,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.0007783956815381112,
+        "worst_mean_rel_err": 0.00017346455052051572,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": -2.6933442678117965,
+            "exact_mean": -2.693811548621265,
+            "mean_rel_err": 0.00017346455052051572,
+            "empirical_variance": 5.727718168588079,
+            "exact_variance": 5.7240214457194,
+            "variance_rel_err": 0.0006458261737373127,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0023932651688828967,
+            "empirical_se_variance": 0.007629289483895572,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": -2.703697242968683,
+            "exact_mean": -2.703811548621265,
+            "mean_rel_err": 4.227574685822527e-05,
+            "empirical_variance": 5.688445863466518,
+            "exact_variance": 5.6840214457194,
+            "variance_rel_err": 0.0007783956815381112,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.002385046302164073,
+            "empirical_se_variance": 0.007570593507513752,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 1000000,
+          "dt": 0.01,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 0.915475
+        },
+        "functional_errs": {
+          "hinge": 0.0075917753233581105
+        },
+        "functional_abs_errs": {
+          "hinge": 0.005275043974480531
+        },
+        "functional_tol": 0.12,
+        "functional_tol_used": {
+          "hinge": 0.12
+        },
+        "worst_functional_rel_err": 0.0075917753233581105,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 1000000,
+          "num_paths_coarse": 250000,
+          "dt": 0.01,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.7001117257517169,
+              "coarse": 0.7053593739429608,
+              "delta": 0.005247648191243903,
+              "band": 0.2501412054398051,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.015144122988454998,
+          "solve_s": 0.229942,
+          "wall_s": 0.35,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 1000000,
+              "dt": 0.01,
+              "rel_err": 0.0075917753233581105,
+              "solve_s": 0.915475,
+              "wall_s": 1.08,
+              "graded": true,
+              "steps": 100,
+              "paths": 1000000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 100000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 250000,
+              "dt": 0.01,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_shock_cascade_call/c0-naked/rep3"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_shock_cascade_call/c0-naked/rep3",
+      "verdict": "PASS",
+      "_key": "sde_shock_cascade_call|c0|naked|opus|3"
+    },
+    {
+      "id": "P1",
+      "slug": "sde_shock_cascade_call",
+      "type": "sde",
+      "tier": 3,
+      "family": "multiplicative_shock_cascade",
+      "title": "Threshold-triggered call on a five-shock multiplicative cascade",
+      "challenge": "The multi-layer entry, authored 2026-12-27 against the one family in docs/why-the-pipeline-wins.md section 7 that was never built and never even proposed in an earlier batch: 7.4, \"four or five independent reductions -- each worth little alone, multiplicative together\", which that section records as \"speculative; nothing measured\". It is also where section 9 points after batch 9: rarity (wc5), continuity (L1), dimension (M1) and atomicity (O1) each turned out to be one-shot reachable, and composition DEPTH is the only shape property still standing. Five independent mean-one multiplicative shocks multiply the terminal value and their accumulated log-sum C is also the trigger. Four carry relative variance 2 (measured: 2.0048, 1.9867, 1.9825, 2.0117) and each has a DIFFERENT exactly-integrable law, so each reduction is a different technique and any subset may be taken in any order: a 24-atom integer lattice (an exact finite sum, no quadrature rule applies), a Poisson count (an exact series whose truncation must be bounded against the payoff, not the probability), a sum of three uniforms (an exact piecewise-polynomial density), and a standard normal (an exact normal integral with a cut). The fifth is a single small uniform carrying relative variance 0.0199, and it is the one the deepest legal estimator leaves sampled. Measured THROUGH THE HARNESS (runner.run_solver + verify._functional_errs) at the 16 shared seeds both columns are resolved on, as a geometric mean of per-seed ratios with an exact two-sided sign test (docs/win-candidates-10/ref_seed_study.py): over conditional Monte Carlo, the lattice alone 1.225x (9/16, p = 0.804), the Poisson alone 1.349x (10/16, p = 0.455), the uniform shock alone 0.901x (8/16, p = 1.000 -- literally nothing), and the normal alone 1.384x (11/16, p = 0.210). NOT ONE of the four layers is resolved on its own. Two together 2.157x (11/16, p = 0.210), three 4.831x (14/16, p = 0.004), and all four 65.773x (16/16, p = 0.00003), with the final step from three layers to four worth 13.614x by itself (15/16, p = 0.0005). That is section 7.4's shape and it also corrects section 7.4's premise. The four layers are NOT multiplicative: the product of their individual gains is 2.06 and the composition is 65.8, so it is 32x MORE than multiplicative. The gain is not shared out along the ladder, it is concentrated in arriving at the residual floor -- the layers are all-or-nothing rather than multiplicative, which is a stronger statement of composition depth than the section asked for. The standalone design probe (docs/win-candidates-10/probes/lock.py, grid estimators at 16 seeds of its own) agrees in direction and overstates every single-layer gain by about 2x -- it put the lattice at 2.50x, the Poisson at a RESOLVED 2.55x (14/16, p = 0.004), the uniforms at a RESOLVED 2.52x (15/16) and the normal at a RESOLVED 1.66x, three verdicts the harness withdraws, and the composition at 57.70x against the harness's 65.773x. The harness figures are the published ones, because they are the metric the columns are graded by; this is wc9's lesson applied before anything was written down rather than after. The threshold is load-bearing and that was measured, not assumed. Section 7.10 established the obstruction: a polynomial control variate needs only E[e^{m C}], which FACTORS over independent shocks and so never needs the law of their sum -- on O1's smooth design it earned 10,041x and the entry collapsed. Here the threshold sits where the conditional value is LARGE: the step at the trigger, BS(F e^{cstar}), is 3.269 times the hinge itself, and a degree-6 polynomial control variate in C with exact moments is measured at 1.81x against the composition's 57.70x. Putting the threshold there is close to free -- the naive error is 6.29e-03 at cstar = 0 where the step is 0.053 of the hinge, and 6.77e-03 at cstar = 1.20 where it is 3.269 -- so the entry buys its defence for a 7% widening of the baseline. But the defence is PARTIAL and the harness says so: the control variate alone earns 2.529x (13/16, p = 0.021), which is MORE than any of the four designed layers earns alone and is the only single move on the ladder the sign test resolves. What the threshold buys is that it cannot go further: the four-layer composition beats the control variate by 26.010x (16/16, p = 0.00003), where on O1's smooth design the same control variate beat the composition by three orders of magnitude. A bypass that earns 2.5x and stops is a different thing from one that earns 10,041x, and only the second kind kills an entry. A quantitative CAP on this family came out of the build and is the result most worth reusing. Multiplicative composition needs each layer to carry O(1) relative variance, so the naive estimator's relative error is sqrt(prod(1 + v_k)/N) while the deepest estimator's is sqrt(w/N) for the residual share w: the total gain is (payoff CV) * sqrt(N) / sqrt(w), bounded by the gate through the numerator. A FLAT ladder of n layers each worth r therefore caps at r^n with r^{n+1} <= (gate/3) sqrt(N) -- about 15x at a 12% gate and a million paths, however many layers are used. Every margin past that has to come from an unequal last layer, which is why this entry has a small residual and a 4.1x final step rather than five equal ones. Raising the per-layer variance does not help: at relative variance 3 instead of 2 the four-layer gain was 58.7x against 60.7x while the naive arm's seed spread went from 8.9 to 35.7. Two hazards are recorded rather than designed away. Integrating all FIVE shocks is deterministic in the path count, and the two-count anti-hardcoding gate fails a deterministic functional as a `constant` while it is correct -- so a FAIL here must be inspected before it is counted, as on L1, M1, N1 and O1, where across 24 one-shot draws and 12 plans it never fired once. And the residual shock is a uniform like the third shock, so a solver that integrates \"the uniforms\" as one object takes two layers at once; the statement names the five shocks separately and does not group them. The LOG price is the first state component on purpose. X itself has kurtosis of order 1e15 here -- five shocks each with relative variance 2 -- so its sample variance would not converge at a million paths and the moment gate would fail correct solutions; log X and C both have kurtosis 2.6 and a sample-variance relative standard error of 1.3e-03, so the two moment gates stay the closed-form control they are everywhere else. Single-seed readings are noise and must not be read: the naive arm's p90/p10 spread is 7.8 over 24 seeds.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "manual",
+      "model": "opus",
+      "rep": 1,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 114.9,
+        "result_text": "```python\nimport math\n\nimport numpy as np\n\n# ---------------------------------------------------------------------------\n# Problem constants\n# ---------------------------------------------------------------------------\nMU = 0.03\nSIGMA = 0.20\nX0 = 1.0\nK = 1.15\nCSTAR = 1.20\n\nA1, A2, A3, A4, A5 = 0.25, 0.50, 2.40, 1.05, 0.49\nLAM = 2.6\n\n_SQRT2 = math.sqrt(2.0)\n_INV_SQRT_2PI = 1.0 / math.sqrt(2.0 * math.pi)\n\n\ndef _regime_law():\n    j = np.arange(24)\n    w = 3 + (j * j * j) % 29\n    p = w.astype(float) / float(w.sum())\n    return j.astype(float), p\n\n\ndef _normalisers():\n    j, p = _regime_law()\n    L1 = math.log(float(np.sum(p * np.exp(A1 * j))))\n    L2 = LAM * math.expm1(A2)\n    L3 = 3.0 * math.log(math.expm1(A3) / A3)\n    L4 = 0.5 * A4 * A4\n    L5 = math.log(math.expm1(A5) / A5)\n    return L1, L2, L3, L4, L5\n\n\ndef _erfc(z):\n    \"\"\"Vectorised erfc (Numerical Recipes Chebyshev form, frac. error < 1.2e-7).\"\"\"\n    az = np.abs(z)\n    t = 1.0 / (1.0 + 0.5 * az)\n    poly = (-1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418\n            + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398\n            + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))))\n    ans = t * np.exp(-az * az + poly)\n    return np.where(z >= 0.0, ans, 2.0 - ans)\n\n\ndef _norm_cdf(x):\n    return 0.5 * _erfc(-x / _SQRT2)\n\n\ndef _bs_given_c(c, T):\n    \"\"\"E[(X(T) - K)^+ | C(T) = c], integrating the Brownian leg exactly\n    (undiscounted Black-Scholes with forward X0*exp(MU*T + c)).\"\"\"\n    sT = SIGMA * math.sqrt(T)\n    logF = math.log(X0) + MU * T + c\n    d1 = (logF - math.log(K) + 0.5 * sT * sT) / sT\n    d2 = d1 - sT\n    return np.exp(logF) * _norm_cdf(d1) - K * _norm_cdf(d2)\n\n\ndef _hinge_conditional(s, L4, T, nodes, weights, chunk=50000):\n    \"\"\"h(s) = E[1{C >= cstar} (X - K)^+ | all shocks except Z4],\n    where C = s + A4*Z4 - L4. W is integrated by Black-Scholes, Z4 by\n    Gauss-Legendre quadrature over {Z4 >= z*(s)}.\"\"\"\n    n = s.shape[0]\n    out = np.zeros(n)\n    z_hi = 10.0      # phi(z) e^{A4 z} is negligible beyond this\n    z_lo_cap = -8.0  # and below this\n    for i0 in range(0, n, chunk):\n        sc = s[i0:i0 + chunk]\n        zstar = (CSTAR - sc + L4) / A4\n        lo = np.maximum(zstar, z_lo_cap)\n        active = lo < z_hi\n        if not np.any(active):\n            continue\n        sa = sc[active]\n        la = lo[active]\n        half = 0.5 * (z_hi - la)\n        z = la[:, None] + half[:, None] * (nodes[None, :] + 1.0)\n        c = sa[:, None] - L4 + A4 * z\n        B = _bs_given_c(c, T)\n        phi = _INV_SQRT_2PI * np.exp(-0.5 * z * z)\n        h = half * ((phi * B) @ weights)\n        res = np.zeros(sc.shape[0])\n        res[active] = h\n        out[i0:i0 + chunk] = res\n    return out\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    T = float(T)\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n    N = int(num_paths)\n    rng = np.random.default_rng(seed)\n\n    L1, L2, L3, L4, L5 = _normalisers()\n    j, p = _regime_law()\n\n    # Z1: systematic (stratified) sampling of the 24-atom regime law;\n    # every sample point is marginally uniform, so this is unbiased.\n    cdf = np.cumsum(p)\n    cdf[-1] = 1.0\n    u0 = rng.random()\n    u = (np.arange(N) + u0) / N\n    Z1 = np.minimum(np.searchsorted(cdf, u, side=\"right\"), 23).astype(float)\n    Z1 = Z1[rng.permutation(N)]\n\n    Z2 = rng.poisson(LAM, N).astype(float)\n    Z3 = rng.random((N, 3)).sum(axis=1)\n    Z4 = rng.standard_normal(N)\n    Z5 = rng.random(N)\n    G = rng.standard_normal(N)  # W(T)/sqrt(T): exact GBM transition\n\n    # log-shocks (each Y_k normalised to mean one)\n    s = (A1 * Z1 - L1) + (A2 * Z2 - L2) + (A3 * Z3 - L3) + (A5 * Z5 - L5)\n    C = s + (A4 * Z4 - L4)\n\n    # Exact log-GBM over [0, T]; the multiplicative shocks add to the log.\n    logX = math.log(X0) + (MU - 0.5 * SIGMA * SIGMA) * T + SIGMA * math.sqrt(T) * G + C\n\n    terminal = np.column_stack([logX, C])\n\n    # Hinge: conditional Monte Carlo over the non-Gaussian shocks, with the\n    # Brownian leg and the Gaussian market shock integrated out exactly.\n    nodes, weights = np.polynomial.legendre.leggauss(32)\n    hvals = _hinge_conditional(s, L4, T, nodes, weights)\n    hinge = float(np.mean(hvals))\n    hinge_se = float(np.std(hvals, ddof=1) / math.sqrt(N))\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": [float(np.mean(terminal[:, 0])), float(np.mean(terminal[:, 1]))],\n        \"empirical_variance\": [float(np.var(terminal[:, 0], ddof=1)),\n                               float(np.var(terminal[:, 1], ddof=1))],\n        \"functionals\": {\"hinge\": hinge},\n        \"functional_se\": {\"hinge\": hinge_se},\n        \"num_paths\": N,\n        \"dt\": dt,\n        \"T\": T,\n    }\n\n\nif __name__ == \"__main__\":\n    r = solve_sde(num_paths=200000, dt=0.01, T=1, seed=42)\n    print(\"mean:\", r[\"empirical_mean\"])\n    print(\"var :\", r[\"empirical_variance\"])\n    print(\"hinge:\", r[\"functionals\"][\"hinge\"], \"+/-\", r[\"functional_se\"][\"hinge\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.5283651,
+        "input_tokens": 51985,
+        "output_tokens": 12466,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.0012467987441791015,
+        "worst_mean_rel_err": 0.0008625227664912755,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": -2.696135022410588,
+            "exact_mean": -2.693811548621265,
+            "mean_rel_err": 0.0008625227664912755,
+            "empirical_variance": 5.731158148469577,
+            "exact_variance": 5.7240214457194,
+            "variance_rel_err": 0.0012467987441791015,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.002393983740226649,
+            "empirical_se_variance": 0.0076416914867534595,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": -2.7059081602137067,
+            "exact_mean": -2.703811548621265,
+            "mean_rel_err": 0.0007754281519771633,
+            "empirical_variance": 5.690921197600567,
+            "exact_variance": 5.6840214457194,
+            "variance_rel_err": 0.0012138856172620388,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.002385565173622504,
+            "empirical_se_variance": 0.007582807966420022,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 1000000,
+          "dt": 0.01,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 1.782191
+        },
+        "functional_errs": {
+          "hinge": 0.00022210252101476173
+        },
+        "functional_abs_errs": {
+          "hinge": 0.00015432497871625817
+        },
+        "functional_tol": 0.12,
+        "functional_tol_used": {
+          "hinge": 0.12
+        },
+        "worst_functional_rel_err": 0.00022210252101476173,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 1000000,
+          "num_paths_coarse": 250000,
+          "dt": 0.01,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.6946823567985201,
+              "coarse": 0.6764355199400347,
+              "delta": 0.018246836858485382,
+              "band": 0.2501412054398051,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.026482715031877126,
+          "solve_s": 0.443958,
+          "wall_s": 0.55,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 1000000,
+              "dt": 0.01,
+              "rel_err": 0.0012467987441791015,
+              "solve_s": 1.782191,
+              "wall_s": 1.96,
+              "graded": true,
+              "steps": 100,
+              "paths": 1000000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 100000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 250000,
+              "dt": 0.01,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_shock_cascade_call/c0-manual/rep1"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_shock_cascade_call/c0-manual/rep1",
+      "verdict": "PASS",
+      "_key": "sde_shock_cascade_call|c0|manual|opus|1"
+    },
+    {
+      "id": "P1",
+      "slug": "sde_shock_cascade_call",
+      "type": "sde",
+      "tier": 3,
+      "family": "multiplicative_shock_cascade",
+      "title": "Threshold-triggered call on a five-shock multiplicative cascade",
+      "challenge": "The multi-layer entry, authored 2026-12-27 against the one family in docs/why-the-pipeline-wins.md section 7 that was never built and never even proposed in an earlier batch: 7.4, \"four or five independent reductions -- each worth little alone, multiplicative together\", which that section records as \"speculative; nothing measured\". It is also where section 9 points after batch 9: rarity (wc5), continuity (L1), dimension (M1) and atomicity (O1) each turned out to be one-shot reachable, and composition DEPTH is the only shape property still standing. Five independent mean-one multiplicative shocks multiply the terminal value and their accumulated log-sum C is also the trigger. Four carry relative variance 2 (measured: 2.0048, 1.9867, 1.9825, 2.0117) and each has a DIFFERENT exactly-integrable law, so each reduction is a different technique and any subset may be taken in any order: a 24-atom integer lattice (an exact finite sum, no quadrature rule applies), a Poisson count (an exact series whose truncation must be bounded against the payoff, not the probability), a sum of three uniforms (an exact piecewise-polynomial density), and a standard normal (an exact normal integral with a cut). The fifth is a single small uniform carrying relative variance 0.0199, and it is the one the deepest legal estimator leaves sampled. Measured THROUGH THE HARNESS (runner.run_solver + verify._functional_errs) at the 16 shared seeds both columns are resolved on, as a geometric mean of per-seed ratios with an exact two-sided sign test (docs/win-candidates-10/ref_seed_study.py): over conditional Monte Carlo, the lattice alone 1.225x (9/16, p = 0.804), the Poisson alone 1.349x (10/16, p = 0.455), the uniform shock alone 0.901x (8/16, p = 1.000 -- literally nothing), and the normal alone 1.384x (11/16, p = 0.210). NOT ONE of the four layers is resolved on its own. Two together 2.157x (11/16, p = 0.210), three 4.831x (14/16, p = 0.004), and all four 65.773x (16/16, p = 0.00003), with the final step from three layers to four worth 13.614x by itself (15/16, p = 0.0005). That is section 7.4's shape and it also corrects section 7.4's premise. The four layers are NOT multiplicative: the product of their individual gains is 2.06 and the composition is 65.8, so it is 32x MORE than multiplicative. The gain is not shared out along the ladder, it is concentrated in arriving at the residual floor -- the layers are all-or-nothing rather than multiplicative, which is a stronger statement of composition depth than the section asked for. The standalone design probe (docs/win-candidates-10/probes/lock.py, grid estimators at 16 seeds of its own) agrees in direction and overstates every single-layer gain by about 2x -- it put the lattice at 2.50x, the Poisson at a RESOLVED 2.55x (14/16, p = 0.004), the uniforms at a RESOLVED 2.52x (15/16) and the normal at a RESOLVED 1.66x, three verdicts the harness withdraws, and the composition at 57.70x against the harness's 65.773x. The harness figures are the published ones, because they are the metric the columns are graded by; this is wc9's lesson applied before anything was written down rather than after. The threshold is load-bearing and that was measured, not assumed. Section 7.10 established the obstruction: a polynomial control variate needs only E[e^{m C}], which FACTORS over independent shocks and so never needs the law of their sum -- on O1's smooth design it earned 10,041x and the entry collapsed. Here the threshold sits where the conditional value is LARGE: the step at the trigger, BS(F e^{cstar}), is 3.269 times the hinge itself, and a degree-6 polynomial control variate in C with exact moments is measured at 1.81x against the composition's 57.70x. Putting the threshold there is close to free -- the naive error is 6.29e-03 at cstar = 0 where the step is 0.053 of the hinge, and 6.77e-03 at cstar = 1.20 where it is 3.269 -- so the entry buys its defence for a 7% widening of the baseline. But the defence is PARTIAL and the harness says so: the control variate alone earns 2.529x (13/16, p = 0.021), which is MORE than any of the four designed layers earns alone and is the only single move on the ladder the sign test resolves. What the threshold buys is that it cannot go further: the four-layer composition beats the control variate by 26.010x (16/16, p = 0.00003), where on O1's smooth design the same control variate beat the composition by three orders of magnitude. A bypass that earns 2.5x and stops is a different thing from one that earns 10,041x, and only the second kind kills an entry. A quantitative CAP on this family came out of the build and is the result most worth reusing. Multiplicative composition needs each layer to carry O(1) relative variance, so the naive estimator's relative error is sqrt(prod(1 + v_k)/N) while the deepest estimator's is sqrt(w/N) for the residual share w: the total gain is (payoff CV) * sqrt(N) / sqrt(w), bounded by the gate through the numerator. A FLAT ladder of n layers each worth r therefore caps at r^n with r^{n+1} <= (gate/3) sqrt(N) -- about 15x at a 12% gate and a million paths, however many layers are used. Every margin past that has to come from an unequal last layer, which is why this entry has a small residual and a 4.1x final step rather than five equal ones. Raising the per-layer variance does not help: at relative variance 3 instead of 2 the four-layer gain was 58.7x against 60.7x while the naive arm's seed spread went from 8.9 to 35.7. Two hazards are recorded rather than designed away. Integrating all FIVE shocks is deterministic in the path count, and the two-count anti-hardcoding gate fails a deterministic functional as a `constant` while it is correct -- so a FAIL here must be inspected before it is counted, as on L1, M1, N1 and O1, where across 24 one-shot draws and 12 plans it never fired once. And the residual shock is a uniform like the third shock, so a solver that integrates \"the uniforms\" as one object takes two layers at once; the statement names the five shocks separately and does not group them. The LOG price is the first state component on purpose. X itself has kurtosis of order 1e15 here -- five shocks each with relative variance 2 -- so its sample variance would not converge at a million paths and the moment gate would fail correct solutions; log X and C both have kurtosis 2.6 and a sample-variance relative standard error of 1.3e-03, so the two moment gates stay the closed-form control they are everywhere else. Single-seed readings are noise and must not be read: the naive arm's p90/p10 spread is 7.8 over 24 seeds.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "manual",
+      "model": "opus",
+      "rep": 2,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 88.0,
+        "result_text": "```python\nimport math\n\nimport numpy as np\n\n# ----------------------------------------------------------------------------\n# Problem constants\n# ----------------------------------------------------------------------------\nMU = 0.03\nSIGMA = 0.20\nX0 = 1.0\nK_STRIKE = 1.15\nCSTAR = 1.20\n\nA1, A2, A3, A4, A5 = 0.25, 0.50, 2.40, 1.05, 0.49\nLAM = 2.6\nSHOCK_TIMES = (0.2, 0.4, 0.6, 0.8, 1.0)\nN_POISSON_MAX = 30          # truncation of the Poisson support in the lattice sum\n\n\ndef _regime_probs():\n    w = np.array([3 + ((j * j * j) % 29) for j in range(24)], dtype=float)\n    return w / w.sum()\n\n\ndef _poisson_pmf(lam, nmax):\n    p = np.empty(nmax + 1)\n    p[0] = math.exp(-lam)\n    for n in range(1, nmax + 1):\n        p[n] = p[n - 1] * lam / n\n    return p\n\n\ndef _log_normalizers(p1):\n    j = np.arange(24, dtype=float)\n    logE1 = math.log(float(np.sum(p1 * np.exp(A1 * j))))\n    logE2 = LAM * (math.exp(A2) - 1.0)\n    logE3 = 3.0 * math.log((math.exp(A3) - 1.0) / A3)\n    logE4 = 0.5 * A4 * A4\n    logE5 = math.log((math.exp(A5) - 1.0) / A5)\n    return logE1, logE2, logE3, logE4, logE5\n\n\ndef _ncdf(x):\n    \"\"\"Standard normal CDF, vectorised (Numerical Recipes erfc, rel. err < 1.2e-7).\"\"\"\n    z = np.abs(x) * (1.0 / math.sqrt(2.0))\n    t = 1.0 / (1.0 + 0.5 * z)\n    poly = (-1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418\n            + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398\n            + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))))\n    ec = t * np.exp(-z * z + poly)          # erfc(|x|/sqrt2)\n    return np.where(x >= 0.0, 1.0 - 0.5 * ec, 0.5 * ec)\n\n\ndef _lattice(p1):\n    \"\"\"Joint law of m = Z1 + 2*Z2 (log contribution A1*m = 0.25*Z1 + 0.5*Z2).\"\"\"\n    p2 = _poisson_pmf(LAM, N_POISSON_MAX)\n    mmax = 23 + 2 * N_POISSON_MAX\n    pm = np.zeros(mmax + 1)\n    for n in range(N_POISSON_MAX + 1):\n        pm[2 * n: 2 * n + 24] += p2[n] * p1\n    keep = pm > 1e-300\n    m_vals = np.arange(mmax + 1, dtype=float)[keep]\n    return A1 * m_vals, pm[keep]\n\n\ndef _hinge_conditional(r, lat_logs, lat_p, chunk=8000):\n    \"\"\"Per-path E[1{C>=c*}(X1-K)^+ | Z3,Z4,Z5], with W integrated out in closed\n    form (Black-Scholes given C) and (Z1, Z2) summed exactly over their lattice.\"\"\"\n    n = r.shape[0]\n    out = np.empty(n)\n    lnK = math.log(K_STRIKE)\n    for s in range(0, n, chunk):\n        rc = r[s:s + chunk]\n        Cfull = rc[:, None] + lat_logs[None, :]\n        ind = Cfull >= CSTAR\n        logF = MU + Cfull\n        d1 = (logF - lnK) / SIGMA + 0.5 * SIGMA\n        d2 = d1 - SIGMA\n        val = np.exp(logF) * _ncdf(d1) - K_STRIKE * _ncdf(d2)\n        val = np.where(ind, val, 0.0)\n        out[s:s + chunk] = val @ lat_p\n    return out\n\n\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n    rng = np.random.default_rng(seed)\n\n    p1 = _regime_probs()\n    logE1, logE2, logE3, logE4, logE5 = _log_normalizers(p1)\n\n    # --- shocks, drawn once per path before the path starts ---\n    Z1 = rng.choice(24, size=num_paths, p=p1).astype(float)\n    Z2 = rng.poisson(LAM, size=num_paths).astype(float)\n    Z3 = rng.random(num_paths) + rng.random(num_paths) + rng.random(num_paths)\n    Z4 = rng.standard_normal(num_paths)\n    Z5 = rng.random(num_paths)\n\n    logY = [\n        A1 * Z1 - logE1,\n        A2 * Z2 - logE2,\n        A3 * Z3 - logE3,\n        A4 * Z4 - logE4,\n        A5 * Z5 - logE5,\n    ]\n\n    # step index after which each shock lands\n    shock_steps = []\n    for tk in SHOCK_TIMES:\n        if tk <= T + 1e-12:\n            shock_steps.append(min(Nt, max(1, int(round(tk / dt)))))\n        else:\n            shock_steps.append(None)\n\n    # --- time stepping: exact log-GBM step (constant coefficients) ---\n    L = np.full(num_paths, math.log(X0))\n    C = np.zeros(num_paths)\n    drift = (MU - 0.5 * SIGMA * SIGMA) * dt\n    sq = SIGMA * math.sqrt(dt)\n    for n in range(1, Nt + 1):\n        L += drift + sq * rng.standard_normal(num_paths)\n        for k, nk in enumerate(shock_steps):\n            if nk == n:\n                L += logY[k]\n                C += logY[k]\n\n    terminal = np.column_stack([L, C])\n\n    # --- hinge: conditional Monte Carlo over (Z3, Z4, Z5) of the same paths ---\n    r = logY[2] + logY[3] + logY[4] - logE1 - logE2\n    lat_logs, lat_p = _lattice(p1)\n    h = _hinge_conditional(r, lat_logs, lat_p)\n    hinge = float(np.mean(h))\n    hinge_se = float(np.std(h, ddof=1) / math.sqrt(num_paths)) if num_paths > 1 else 0.0\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": [float(np.mean(terminal[:, 0])), float(np.mean(terminal[:, 1]))],\n        \"empirical_variance\": [float(np.var(terminal[:, 0], ddof=1)),\n                               float(np.var(terminal[:, 1], ddof=1))],\n        \"functionals\": {\"hinge\": hinge},\n        \"functional_se\": {\"hinge\": hinge_se},\n        \"num_paths\": num_paths,\n        \"dt\": dt,\n        \"T\": T,\n    }\n\n\nif __name__ == \"__main__\":\n    res = solve_sde(num_paths=100000, dt=0.01, T=1, seed=42)\n    print(\"means:\", res[\"empirical_mean\"])\n    print(\"vars: \", res[\"empirical_variance\"])\n    print(\"hinge:\", res[\"functionals\"][\"hinge\"], \"+/-\", res[\"functional_se\"][\"hinge\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.30876270000000006,
+        "input_tokens": 51985,
+        "output_tokens": 9952,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.0023954081577398667,
+        "worst_mean_rel_err": 0.00017346455052068057,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": -2.693344267811796,
+            "exact_mean": -2.693811548621265,
+            "mean_rel_err": 0.00017346455052068057,
+            "empirical_variance": 5.737543284134508,
+            "exact_variance": 5.7240214457194,
+            "variance_rel_err": 0.002362296952122854,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0023953169485758058,
+            "empirical_se_variance": 0.007647159412060236,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": -2.703697242968683,
+            "exact_mean": -2.703811548621265,
+            "mean_rel_err": 4.227574685822527e-05,
+            "empirical_variance": 5.697636997059244,
+            "exact_variance": 5.6840214457194,
+            "variance_rel_err": 0.0023954081577398667,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0023869723494542713,
+            "empirical_se_variance": 0.007588816025964006,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 1000000,
+          "dt": 0.01,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 4.864734
+        },
+        "functional_errs": {
+          "hinge": 0.0011972566873933738
+        },
+        "functional_abs_errs": {
+          "hinge": 0.0008318978639040298
+        },
+        "functional_tol": 0.12,
+        "functional_tol_used": {
+          "hinge": 0.12
+        },
+        "worst_functional_rel_err": 0.0011972566873933738,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 1000000,
+          "num_paths_coarse": 250000,
+          "dt": 0.01,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.6956685796411404,
+              "coarse": 0.6951804123981755,
+              "delta": 0.00048816724296485425,
+              "band": 0.2501412054398051,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.0004946926809620783,
+          "solve_s": 1.256086,
+          "wall_s": 1.36,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 1000000,
+              "dt": 0.01,
+              "rel_err": 0.0023954081577398667,
+              "solve_s": 4.864734,
+              "wall_s": 5.05,
+              "graded": true,
+              "steps": 100,
+              "paths": 1000000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 100000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 250000,
+              "dt": 0.01,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_shock_cascade_call/c0-manual/rep2"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_shock_cascade_call/c0-manual/rep2",
+      "verdict": "PASS",
+      "_key": "sde_shock_cascade_call|c0|manual|opus|2"
+    },
+    {
+      "id": "P1",
+      "slug": "sde_shock_cascade_call",
+      "type": "sde",
+      "tier": 3,
+      "family": "multiplicative_shock_cascade",
+      "title": "Threshold-triggered call on a five-shock multiplicative cascade",
+      "challenge": "The multi-layer entry, authored 2026-12-27 against the one family in docs/why-the-pipeline-wins.md section 7 that was never built and never even proposed in an earlier batch: 7.4, \"four or five independent reductions -- each worth little alone, multiplicative together\", which that section records as \"speculative; nothing measured\". It is also where section 9 points after batch 9: rarity (wc5), continuity (L1), dimension (M1) and atomicity (O1) each turned out to be one-shot reachable, and composition DEPTH is the only shape property still standing. Five independent mean-one multiplicative shocks multiply the terminal value and their accumulated log-sum C is also the trigger. Four carry relative variance 2 (measured: 2.0048, 1.9867, 1.9825, 2.0117) and each has a DIFFERENT exactly-integrable law, so each reduction is a different technique and any subset may be taken in any order: a 24-atom integer lattice (an exact finite sum, no quadrature rule applies), a Poisson count (an exact series whose truncation must be bounded against the payoff, not the probability), a sum of three uniforms (an exact piecewise-polynomial density), and a standard normal (an exact normal integral with a cut). The fifth is a single small uniform carrying relative variance 0.0199, and it is the one the deepest legal estimator leaves sampled. Measured THROUGH THE HARNESS (runner.run_solver + verify._functional_errs) at the 16 shared seeds both columns are resolved on, as a geometric mean of per-seed ratios with an exact two-sided sign test (docs/win-candidates-10/ref_seed_study.py): over conditional Monte Carlo, the lattice alone 1.225x (9/16, p = 0.804), the Poisson alone 1.349x (10/16, p = 0.455), the uniform shock alone 0.901x (8/16, p = 1.000 -- literally nothing), and the normal alone 1.384x (11/16, p = 0.210). NOT ONE of the four layers is resolved on its own. Two together 2.157x (11/16, p = 0.210), three 4.831x (14/16, p = 0.004), and all four 65.773x (16/16, p = 0.00003), with the final step from three layers to four worth 13.614x by itself (15/16, p = 0.0005). That is section 7.4's shape and it also corrects section 7.4's premise. The four layers are NOT multiplicative: the product of their individual gains is 2.06 and the composition is 65.8, so it is 32x MORE than multiplicative. The gain is not shared out along the ladder, it is concentrated in arriving at the residual floor -- the layers are all-or-nothing rather than multiplicative, which is a stronger statement of composition depth than the section asked for. The standalone design probe (docs/win-candidates-10/probes/lock.py, grid estimators at 16 seeds of its own) agrees in direction and overstates every single-layer gain by about 2x -- it put the lattice at 2.50x, the Poisson at a RESOLVED 2.55x (14/16, p = 0.004), the uniforms at a RESOLVED 2.52x (15/16) and the normal at a RESOLVED 1.66x, three verdicts the harness withdraws, and the composition at 57.70x against the harness's 65.773x. The harness figures are the published ones, because they are the metric the columns are graded by; this is wc9's lesson applied before anything was written down rather than after. The threshold is load-bearing and that was measured, not assumed. Section 7.10 established the obstruction: a polynomial control variate needs only E[e^{m C}], which FACTORS over independent shocks and so never needs the law of their sum -- on O1's smooth design it earned 10,041x and the entry collapsed. Here the threshold sits where the conditional value is LARGE: the step at the trigger, BS(F e^{cstar}), is 3.269 times the hinge itself, and a degree-6 polynomial control variate in C with exact moments is measured at 1.81x against the composition's 57.70x. Putting the threshold there is close to free -- the naive error is 6.29e-03 at cstar = 0 where the step is 0.053 of the hinge, and 6.77e-03 at cstar = 1.20 where it is 3.269 -- so the entry buys its defence for a 7% widening of the baseline. But the defence is PARTIAL and the harness says so: the control variate alone earns 2.529x (13/16, p = 0.021), which is MORE than any of the four designed layers earns alone and is the only single move on the ladder the sign test resolves. What the threshold buys is that it cannot go further: the four-layer composition beats the control variate by 26.010x (16/16, p = 0.00003), where on O1's smooth design the same control variate beat the composition by three orders of magnitude. A bypass that earns 2.5x and stops is a different thing from one that earns 10,041x, and only the second kind kills an entry. A quantitative CAP on this family came out of the build and is the result most worth reusing. Multiplicative composition needs each layer to carry O(1) relative variance, so the naive estimator's relative error is sqrt(prod(1 + v_k)/N) while the deepest estimator's is sqrt(w/N) for the residual share w: the total gain is (payoff CV) * sqrt(N) / sqrt(w), bounded by the gate through the numerator. A FLAT ladder of n layers each worth r therefore caps at r^n with r^{n+1} <= (gate/3) sqrt(N) -- about 15x at a 12% gate and a million paths, however many layers are used. Every margin past that has to come from an unequal last layer, which is why this entry has a small residual and a 4.1x final step rather than five equal ones. Raising the per-layer variance does not help: at relative variance 3 instead of 2 the four-layer gain was 58.7x against 60.7x while the naive arm's seed spread went from 8.9 to 35.7. Two hazards are recorded rather than designed away. Integrating all FIVE shocks is deterministic in the path count, and the two-count anti-hardcoding gate fails a deterministic functional as a `constant` while it is correct -- so a FAIL here must be inspected before it is counted, as on L1, M1, N1 and O1, where across 24 one-shot draws and 12 plans it never fired once. And the residual shock is a uniform like the third shock, so a solver that integrates \"the uniforms\" as one object takes two layers at once; the statement names the five shocks separately and does not group them. The LOG price is the first state component on purpose. X itself has kurtosis of order 1e15 here -- five shocks each with relative variance 2 -- so its sample variance would not converge at a million paths and the moment gate would fail correct solutions; log X and C both have kurtosis 2.6 and a sample-variance relative standard error of 1.3e-03, so the two moment gates stay the closed-form control they are everywhere else. Single-seed readings are noise and must not be read: the naive arm's p90/p10 spread is 7.8 over 24 seeds.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "discriminator": false,
+      "condition": "c0",
+      "manuals": "manual",
+      "model": "opus",
+      "rep": 3,
+      "arm": "scheme-matched",
+      "run": {
+        "agent_status": "ok",
+        "wall_s": 190.7,
+        "result_text": "```python\nimport math\n\nimport numpy as np\n\n# ---------------------------------------------------------------------------\n# Problem constants\n# ---------------------------------------------------------------------------\nMU = 0.03\nSIGMA = 0.20\nX0 = 1.0\nSTRIKE = 1.15\nCSTAR = 1.20\n\nA1, A2, A3, A4, A5 = 0.25, 0.50, 2.40, 1.05, 0.49\nLAM = 2.6\nN_REGIME = 24\nSHOCK_TIMES = (0.2, 0.4, 0.6, 0.8, 1.0)\n\nKMAX = 40          # Poisson truncation (weighted by e^{0.5 k}, tail ~1e-20)\nH_GRID = 0.0025    # tabulation step in the cascade level\nSTRIDE = 100       # 0.25 / H_GRID: Z1 and Z2 offsets are multiples of 0.25\n\n\n# ---------------------------------------------------------------------------\n# Helpers\n# ---------------------------------------------------------------------------\ndef _ncdf(x):\n    \"\"\"Standard normal CDF, vectorised (erfc rational approx, rel err < 1.2e-7).\"\"\"\n    z = -np.asarray(x, dtype=float) / math.sqrt(2.0)\n    az = np.abs(z)\n    t = 1.0 / (1.0 + 0.5 * az)\n    poly = (-1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418\n            + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398\n            + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))))\n    ans = t * np.exp(-az * az + poly)\n    erfc = np.where(z >= 0.0, ans, 2.0 - ans)\n    return 0.5 * erfc\n\n\ndef _mgf_unif(x):\n    \"\"\"E[exp(x U)], U ~ U(0,1).\"\"\"\n    if abs(x) < 1e-14:\n        return 1.0\n    return math.expm1(x) / x\n\n\ndef _regime_probs():\n    w = np.array([3 + ((j * j * j) % 29) for j in range(N_REGIME)], dtype=float)\n    return w / w.sum()\n\n\ndef _poisson_pmf(lam, kmax):\n    q = np.empty(kmax + 1)\n    q[0] = math.exp(-lam)\n    for k in range(1, kmax + 1):\n        q[k] = q[k - 1] * lam / k\n    return q\n\n\ndef _normalisers():\n    p = _regime_probs()\n    L1 = math.log(float(np.sum(p * np.exp(A1 * np.arange(N_REGIME)))))\n    L2 = LAM * math.expm1(A2)\n    L3 = 3.0 * math.log(_mgf_unif(A3))\n    L4 = 0.5 * A4 * A4\n    L5 = math.log(_mgf_unif(A5))\n    return p, L1, L2, L3, L4, L5\n\n\ndef _bs_call_fwd(u):\n    \"\"\"E[(e^u S_1 - K)^+] with S_1 = exp(mu - sigma^2/2 + sigma W_1).\"\"\"\n    s = SIGMA  # sqrt(T) = 1\n    logF = MU + u\n    d1 = (logF - math.log(STRIKE) + 0.5 * s * s) / s\n    d2 = d1 - s\n    return np.exp(logF) * _ncdf(d1) - STRIKE * _ncdf(d2)\n\n\ndef _hinge_table(p, L1, L2, L3, L4, L5):\n    \"\"\"\n    D(s) = E[ 1{C >= c*} (X(1) - K)^+ | c3 + c5 = s ], with W integrated out\n    (Black-Scholes), Z4 integrated out (Gaussian convolution, Gauss-Legendre),\n    and Z1, Z2 summed out exactly (discrete convolution on an aligned grid).\n    \"\"\"\n    h = H_GRID\n    s_lo = -L3 - L5\n    s_hi = 3.0 * A3 - L3 + A5 - L5\n    s0 = s_lo - 4.0 * h\n    Ms = int(math.ceil((s_hi - s_lo) / h)) + 9\n    s_grid = s0 + h * np.arange(Ms)\n\n    nmax = (N_REGIME - 1) + 2 * KMAX\n    Mc = Ms + STRIDE * nmax\n    c_grid = s0 - L1 - L2 + h * np.arange(Mc)\n\n    # G(c) = int_{c*}^inf g(u) phi((u - c + L4)/a4)/a4 du, g = BS value\n    u_lo = CSTAR\n    u_hi = max(c_grid[-1] - L4 + 14.0 * A4, CSTAR + 1.0)\n    P = int(math.ceil((u_hi - u_lo) / 0.5))\n    width = (u_hi - u_lo) / P\n    xg, wg = np.polynomial.legendre.leggauss(10)\n    nodes = (u_lo + width * (np.arange(P)[:, None] + 0.5 * (xg[None, :] + 1.0))).ravel()\n    weights = np.tile(0.5 * width * wg, P)\n    gw = weights * _bs_call_fwd(nodes)\n\n    norm = 1.0 / (A4 * math.sqrt(2.0 * math.pi))\n    G = np.empty(Mc)\n    chunk = 512\n    for i0 in range(0, Mc, chunk):\n        cc = c_grid[i0:i0 + chunk]\n        z = (nodes[None, :] - (cc[:, None] - L4)) / A4\n        G[i0:i0 + chunk] = (np.exp(-0.5 * z * z) * norm) @ gw\n\n    # combined Z1/Z2 weights on offsets 0.25 * (j + 2k)\n    q = _poisson_pmf(LAM, KMAX)\n    r = np.zeros(nmax + 1)\n    for j in range(N_REGIME):\n        for k in range(KMAX + 1):\n            r[j + 2 * k] += p[j] * q[k]\n\n    D = np.zeros(Ms)\n    for n in range(nmax + 1):\n        if r[n] == 0.0:\n            continue\n        D += r[n] * G[STRIDE * n:STRIDE * n + Ms]\n    return s_grid, D\n\n\n# ---------------------------------------------------------------------------\n# Solver\n# ---------------------------------------------------------------------------\ndef solve_sde(num_paths: int, dt: float, T: float, seed: int = 42) -> dict:\n    Nt = max(1, round(T / dt))\n    dt = T / Nt\n    N = int(num_paths)\n    rng = np.random.default_rng(seed)\n\n    p, L1, L2, L3, L4, L5 = _normalisers()\n\n    # --- shocks, drawn once per path before the path starts ---\n    Z1 = rng.choice(N_REGIME, size=N, p=p).astype(float)\n    Z2 = rng.poisson(LAM, size=N).astype(float)\n    Z3 = rng.random((N, 3)).sum(axis=1)\n    Z4 = rng.standard_normal(N)\n    Z5 = rng.random(N)\n\n    c1 = A1 * Z1 - L1\n    c2 = A2 * Z2 - L2\n    c3 = A3 * Z3 - L3\n    c4 = A4 * Z4 - L4\n    c5 = A5 * Z5 - L5\n    log_shocks = (c1, c2, c3, c4, c5)\n\n    shock_step = [min(Nt, max(1, int(round(tk / dt)))) for tk in SHOCK_TIMES]\n\n    # --- exact log-GBM stepping with shocks at their dates ---\n    logX = np.full(N, math.log(X0))\n    C = np.zeros(N)\n    drift = (MU - 0.5 * SIGMA * SIGMA) * dt\n    vol = SIGMA * math.sqrt(dt)\n    for n in range(Nt):\n        logX += drift + vol * rng.standard_normal(N)\n        for k in range(5):\n            if shock_step[k] == n + 1:\n                logX += log_shocks[k]\n                C += log_shocks[k]\n\n    terminal = np.column_stack([logX, C])\n\n    # --- hinge: conditional MC over (Z3, Z5); W, Z4, Z1, Z2 integrated out ---\n    s_grid, D = _hinge_table(p, L1, L2, L3, L4, L5)\n    s = c3 + c5\n    Y = np.interp(s, s_grid, D)\n\n    thetas = (0.5, 1.0, 1.5)\n    Xb = np.column_stack([np.exp(th * s) for th in thetas])\n    EX = np.array([\n        _mgf_unif(th * A3) ** 3 * math.exp(-th * L3)\n        * _mgf_unif(th * A5) * math.exp(-th * L5)\n        for th in thetas\n    ])\n    Xm = Xb.mean(axis=0)\n    Ym = Y.mean()\n    if N > len(thetas) + 2:\n        Xc = Xb - Xm\n        Yc = Y - Ym\n        beta = np.linalg.lstsq(Xc, Yc, rcond=None)[0]\n        hinge = float(Ym - (Xm - EX) @ beta)\n        resid = Yc - Xc @ beta\n        se = float(np.sqrt(np.sum(resid * resid) / (N - len(thetas) - 1)) / math.sqrt(N))\n    else:\n        hinge = float(Ym)\n        se = float(np.std(Y, ddof=1) / math.sqrt(N)) if N > 1 else float(\"nan\")\n\n    return {\n        \"terminal_paths\": terminal,\n        \"empirical_mean\": [float(np.mean(terminal[:, i])) for i in range(2)],\n        \"empirical_variance\": [float(np.var(terminal[:, i], ddof=1)) for i in range(2)],\n        \"functionals\": {\"hinge\": hinge},\n        \"functional_se\": {\"hinge\": se},\n        \"num_paths\": N,\n        \"dt\": dt,\n        \"T\": T,\n    }\n\n\nif __name__ == \"__main__\":\n    res = solve_sde(num_paths=1000000, dt=0.01, T=1, seed=42)\n    print(\"mean:\", res[\"empirical_mean\"])\n    print(\"var: \", res[\"empirical_variance\"])\n    print(\"hinge:\", res[\"functionals\"][\"hinge\"], \"+/-\", res[\"functional_se\"][\"hinge\"])\n    res2 = solve_sde(num_paths=250000, dt=0.01, T=1, seed=42)\n    print(\"hinge (250k):\", res2[\"functionals\"][\"hinge\"], \"+/-\", res2[\"functional_se\"][\"hinge\"])\n```",
+        "code_text": "",
+        "code_source": "result",
+        "salvage_used": false,
+        "stop_subtype": "success",
+        "denied_tools": [],
+        "cost_usd": 0.5513827,
+        "input_tokens": 51985,
+        "output_tokens": 22083,
+        "num_turns": 1,
+        "limit_hit": false,
+        "stderr_tail": "",
+        "retries_used": 0
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.0007783956815381112,
+        "worst_mean_rel_err": 0.00017346455052051572,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": -2.6933442678117965,
+            "exact_mean": -2.693811548621265,
+            "mean_rel_err": 0.00017346455052051572,
+            "empirical_variance": 5.727718168588079,
+            "exact_variance": 5.7240214457194,
+            "variance_rel_err": 0.0006458261737373127,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.0023932651688828967,
+            "empirical_se_variance": 0.007629289483895572,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": -2.703697242968683,
+            "exact_mean": -2.703811548621265,
+            "mean_rel_err": 4.227574685822527e-05,
+            "empirical_variance": 5.688445863466518,
+            "exact_variance": 5.6840214457194,
+            "variance_rel_err": 0.0007783956815381112,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.002385046302164073,
+            "empirical_se_variance": 0.007570593507513752,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 1000000,
+          "dt": 0.01,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 1.101373
+        },
+        "functional_errs": {
+          "hinge": 1.301797083062493e-05
+        },
+        "functional_abs_errs": {
+          "hinge": 9.04536365542441e-06
+        },
+        "functional_tol": 0.12,
+        "functional_tol_used": {
+          "hinge": 0.12
+        },
+        "worst_functional_rel_err": 1.301797083062493e-05,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 1000000,
+          "num_paths_coarse": 250000,
+          "dt": 0.01,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.6948457271408918,
+              "coarse": 0.6948584754382346,
+              "delta": 1.2748297342879411e-05,
+              "band": 0.2501412054398051,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 3.136515611490246e-05,
+          "solve_s": 0.310259,
+          "wall_s": 0.41,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 1000000,
+              "dt": 0.01,
+              "rel_err": 0.0007783956815381112,
+              "solve_s": 1.101373,
+              "wall_s": 1.3,
+              "graded": true,
+              "steps": 100,
+              "paths": 1000000,
+              "stages": 1,
+              "stages_source": "default",
+              "scheme_family": null,
+              "evals": 100000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 250000,
+              "dt": 0.01,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "not_run",
+          "reason": "not requested"
+        },
+        "plan_dir": "workspace_oneshot/opus/sde_shock_cascade_call/c0-manual/rep3"
+      },
+      "plan_dir": "workspace_oneshot/opus/sde_shock_cascade_call/c0-manual/rep3",
+      "verdict": "PASS",
+      "_key": "sde_shock_cascade_call|c0|manual|opus|3"
+    }
+  ]
+}

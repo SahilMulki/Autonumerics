@@ -28,6 +28,8 @@ sample it from its own conditional law.
 
 from __future__ import annotations
 
+from math import comb, factorial
+
 import numpy as np
 
 # --------------------------------------------------------------------------- #
@@ -2090,3 +2092,315 @@ def latvol_moments(T, n_seg=4, n_at=64, u0=0.0100, du=0.0055, c_idio=0.10,
     ex2 = X0 ** 2 * np.exp(2.0 * mu * float(T)) * (mgf_u * mgf_t) ** int(n_seg)
     return {"mean_X": float(mean_X), "variance_X": float(ex2 - mean_X ** 2),
             "mean_Y": float(mean_Y), "variance_Y": float(var_Y)}
+
+
+# ---------------------------------------------------------------------------
+# P1 / batch 10: the multi-layer entry (docs/why-the-pipeline-wins.md section 7.4).
+#
+# Five INDEPENDENT mean-one multiplicative shocks multiply the terminal value, and the
+# payoff is triggered by a threshold on their accumulated log-sum. Each shock has a
+# different exactly-integrable law, so each reduction is a different technique and any
+# subset may be taken in any order -- which is what "four or five independent
+# reductions, each worth little alone, multiplicative together" asks for.
+#
+# The threshold is what keeps the entry alive. Section 7.10 measured that a polynomial
+# control variate needs only E[e^{m C}], which FACTORS over independent shocks and so
+# never needs the law of their sum: on a payoff smooth in C it earns 10,041x and the
+# whole design collapses. Here the threshold sits where the conditional value is LARGE
+# (the step is 3.24 times the hinge itself), and the same control variate is measured at
+# 1.81x.
+# ---------------------------------------------------------------------------
+
+CASCADE_PARAMS = dict(n_at=24, w_off=3, w_mod=29, a_lat=0.25, lam=2.6, a_poi=0.50,
+                      n_ih=3, a_ih=2.40, tau=1.05, a_res=0.49, mu=0.03, sigma=0.20,
+                      X0=1.0, n_poi=44)
+
+
+def cascade_weights(n_at=24, w_off=3, w_mod=29):
+    """Integer weights of the regime shock, so its law is an exact rational.
+
+    Non-smooth in the index by construction (cubic residues mod 29): a smooth envelope
+    would let a solver replace the 24-atom measure by a density and recover a quadrature
+    rule, which is precisely the step this shock is meant to deny. The successive
+    difference RMS is 0.57 times the vector's own RMS.
+    """
+    j = np.arange(int(n_at))
+    return (int(w_off) + (j ** 3) % int(w_mod)).astype(np.int64)
+
+
+def _cascade_lmgf(kind, a, *, n_at=24, w_off=3, w_mod=29, lam=2.6, n_ih=3):
+    """``log E[e^{a Z}]`` for one raw shock variable, computed without overflow."""
+    a = float(a)
+    if kind == "lat":
+        w = cascade_weights(n_at, w_off, w_mod).astype(float)
+        z = a * np.arange(int(n_at))
+        m = float(z.max())
+        return m + float(np.log((w / w.sum()) @ np.exp(z - m)))
+    if kind == "poi":
+        return float(lam) * float(np.expm1(a))
+    if kind == "nrm":
+        return 0.5 * a * a
+    n = int(n_ih) if kind == "ih" else 1          # a sum of n independent U(0, 1)
+    if abs(a) < 1e-14:
+        return 0.0
+    # log((e^a - 1)/a) written as a + log(-expm1(-a)) - log(a): stable for large a
+    return n * (a + float(np.log(-np.expm1(-a))) - float(np.log(a)))
+
+
+def cascade_lognorms(**kw):
+    """The five log-normalisers that make each shock have mean exactly one."""
+    P = {**CASCADE_PARAMS, **kw}
+    return {
+        "lat": _cascade_lmgf("lat", P["a_lat"], n_at=P["n_at"], w_off=P["w_off"],
+                             w_mod=P["w_mod"]),
+        "poi": _cascade_lmgf("poi", P["a_poi"], lam=P["lam"]),
+        "ih": _cascade_lmgf("ih", P["a_ih"], n_ih=P["n_ih"]),
+        "nrm": _cascade_lmgf("nrm", P["tau"]),
+        "res": _cascade_lmgf("res", P["a_res"]),
+    }
+
+
+def cascade_relvar(kind, **kw):
+    """``Var(Y)/E[Y]^2`` for that shock's mean-one factor ``Y``; the design target is 2
+    for each of the four load-bearing shocks and 0.02 for the residual."""
+    P = {**CASCADE_PARAMS, **kw}
+    a = {"lat": P["a_lat"], "poi": P["a_poi"], "ih": P["a_ih"], "nrm": P["tau"],
+         "res": P["a_res"]}[kind]
+    ex = dict(n_at=P["n_at"], w_off=P["w_off"], w_mod=P["w_mod"], lam=P["lam"],
+              n_ih=P["n_ih"])
+    return float(np.expm1(_cascade_lmgf(kind, 2.0 * a, **ex)
+                          - 2.0 * _cascade_lmgf(kind, a, **ex)))
+
+
+def cascade_atoms(**kw):
+    """Atoms and weights of the two DISCRETE shocks' joint log-contribution.
+
+    The lattice part is an exact rational (24 integer weights); the Poisson part is
+    truncated at ``n_poi``. The truncation is bounded against the PAYOFF rather than
+    against the probability, which is the lesson N1's first frozen literal taught: with
+    ``E[(X-K)^+] <= E[X] = e^{mu T}`` and every other shock of mean one,
+
+        tail <= e^{mu T} * P(Poisson(lam e^{a_poi}) > n_poi),
+
+    and at ``lam e^{a_poi} = 4.287`` with ``n_poi = 44`` that bound is 4e-28 -- ten
+    orders below the 1e-16 the reference value is quoted to, where a probability-only
+    bound at the same ``n_poi`` would say nothing about the tail's VALUE.
+    """
+    P = {**CASCADE_PARAMS, **kw}
+    w = cascade_weights(P["n_at"], P["w_off"], P["w_mod"])
+    tot = int(w.sum())
+    p_lat = np.array([int(x) / tot for x in w], dtype=float)
+    v_lat = P["a_lat"] * np.arange(int(P["n_at"]))
+    k = np.arange(int(P["n_poi"]) + 1)
+    lw = (-P["lam"] + k * np.log(P["lam"])
+          - np.cumsum(np.concatenate([[0.0], np.log(np.arange(1, int(P["n_poi"]) + 1))])))
+    p_poi, v_poi = np.exp(lw), P["a_poi"] * k
+    m = cascade_lognorms(**kw)
+    B = (v_lat[:, None] + v_poi[None, :]).ravel() - m["lat"] - m["poi"]
+    W = (p_lat[:, None] * p_poi[None, :]).ravel()
+    o = np.argsort(B)
+    return B[o], W[o]
+
+
+def cascade_unif_density(x, **kw):
+    """Exact density of ``a_ih (U_1 + U_2 + U_3) + a_res U_4``, all U uniform on (0, 1).
+
+    A weighted sum of independent uniforms has the closed-form density
+
+        f(x) = 1/((n-1)! prod c_i) sum_{S} (-1)^{|S|} (x - sum_{i in S} c_i)_+^{n-1},
+
+    so no convolution is approximated: with c = (a_ih, a_ih, a_ih, a_res) the sum has
+    eight distinct offsets and the density is an exact piecewise CUBIC. The alternating
+    terms reach 455 where the density itself is 1e-3, so the sum is accumulated in
+    ``longdouble``; validated against an independent numerical convolution.
+    """
+    P = {**CASCADE_PARAMS, **kw}
+    a, b, n = float(P["a_ih"]), float(P["a_res"]), int(P["n_ih"])
+    x = np.asarray(x, dtype=np.longdouble)
+    acc = np.zeros(x.shape, dtype=np.longdouble)
+    for j in range(n + 1):
+        for kk in range(2):
+            z = x - np.longdouble(j) * np.longdouble(a) - np.longdouble(kk) * np.longdouble(b)
+            acc += ((-1.0) ** (j + kk) * comb(n, j)
+                    * np.where(z > 0, np.maximum(z, 0.0) ** n, 0.0))
+    den = np.longdouble(factorial(n)) * np.longdouble(a) ** n * np.longdouble(b)
+    out = np.asarray(acc / den, dtype=float)
+    hi = np.longdouble(n) * np.longdouble(a) + np.longdouble(b)
+    return np.where((x > 0) & (x < hi), out, 0.0)
+
+
+def cascade_unif_knots(**kw):
+    """The eight breakpoints of that density, exactly: ``j a_ih + k a_res``."""
+    P = {**CASCADE_PARAMS, **kw}
+    a, b, n = float(P["a_ih"]), float(P["a_res"]), int(P["n_ih"])
+    return np.array(sorted({j * a + k * b for j in range(n + 1) for k in range(2)}))
+
+
+def _cascade_gauss_leg(nq):
+    return np.polynomial.legendre.leggauss(int(nq))
+
+
+def _cascade_inner(b, kappa, K, tau, sv, F, nq=28, span=12.0):
+    """``Int_{kappa}^{inf} BS(F e^{b + tau xi - tau^2/2}, K, sv) phi(xi) dxi``.
+
+    The integrand is analytic on the half line and decays like ``e^{tau xi - xi^2/2}``,
+    so it is cut at ``max(kappa, tau) + span`` -- where the remaining mass is below
+    1e-30 -- and taken in two Gauss-Legendre panels. No kink survives inside the range,
+    which is why the OUTER integral needs splitting only at the density's own knots.
+    """
+    xs, wn = _cascade_gauss_leg(nq)
+    hi = np.maximum(kappa, tau) + span
+    out = np.zeros(np.shape(b), dtype=float)
+    mid = 0.5 * (kappa + hi)
+    for lo_, hi_ in ((kappa, mid), (mid, hi)):
+        c, h = 0.5 * (lo_ + hi_), 0.5 * (hi_ - lo_)
+        xi = c[..., None] + h[..., None] * xs
+        val = _volmix_bs_call(F * np.exp(b[..., None] + tau * xi - 0.5 * tau * tau),
+                              K, sv)
+        out += h * ((val * np.exp(-0.5 * xi ** 2)
+                     / np.sqrt(2.0 * np.pi)) @ wn)
+    return out
+
+
+def cascade_hinge(T, K, cstar, nq=28, nq_in=28, chunk=4096, **kw):
+    """``E[ 1{C(T) >= cstar} (X(T) - K)^+ ]``. Route A, and the entry's reference value.
+
+    Three of the five shocks are handled without any quadrature at all -- the lattice by
+    an exact rational sum over 24 atoms, the Poisson by a payoff-bounded series, and the
+    two uniform shocks by their exact piecewise-cubic density -- and the remaining two
+    integrals are Gauss-Legendre on ranges split at every point where the integrand is
+    not analytic:
+
+      * the outer integral over the uniform part, at the density's eight knots;
+      * the inner integral over the normal shock, at the threshold's own cut.
+
+    The normal shock is what makes this cheap: convolving it in leaves the outer
+    integrand analytic between knots, so the threshold contributes no kink in the
+    uniform variable and the outer rule keeps spectral convergence.
+    """
+    P = {**CASCADE_PARAMS, **kw}
+    tau, sv = float(P["tau"]), float(P["sigma"]) * np.sqrt(float(T))
+    F = float(P["X0"]) * np.exp(float(P["mu"]) * float(T))
+    m = cascade_lognorms(**kw)
+    shift = -m["ih"] - m["res"]                   # the uniform shocks' normalisers
+    B, W = cascade_atoms(**kw)
+    knots = cascade_unif_knots(**kw)
+    xs, wn = _cascade_gauss_leg(nq)
+    total = 0.0
+    for s in range(0, B.size, chunk):
+        bb, ww = B[s: s + chunk], W[s: s + chunk]
+        acc = np.zeros(bb.shape, dtype=float)
+        for lo_, hi_ in zip(knots[:-1], knots[1:], strict=True):
+            c, h = 0.5 * (lo_ + hi_), 0.5 * (hi_ - lo_)
+            u = c + h * xs                         # the uniform part, on this piece
+            dens = cascade_unif_density(u, **kw)
+            b = bb[:, None] + u[None, :] + shift
+            kappa = (float(cstar) - b + 0.5 * tau * tau) / tau
+            acc += h * ((_cascade_inner(b, kappa, float(K), tau, sv, F,
+                                        nq=nq_in) * dens[None, :]) @ wn)
+        total += float(ww @ acc)
+    return total
+
+
+def cascade_hinge_grid(T, K, cstar, dx=0.0025, **kw):
+    """Route B: the law of ``C(T)`` by rebinning, on a grid the atoms land on EXACTLY.
+
+    Shares no step with route A. The two uniform shocks enter through exact CDF
+    differences rather than through the piecewise-cubic density, the normal through the
+    normal CDF, and the five laws are combined by discrete convolution; the outer
+    integral is a bare sum over the grid rather than a split Gauss-Legendre rule.
+
+    The grid is built on the RAW sum, whose discrete part ``a_lat j + a_poi n`` is an
+    exact multiple of 0.25, and ``dx`` is required to divide 0.25 -- so the atoms carry
+    no rebinning error at all and the only error left is the continuous shocks', which
+    is smooth and falls at second order. Snapping the atoms instead, as the first
+    version did, leaves an erratic O(dx) term that does not extrapolate.
+    """
+    from scipy.special import ndtr
+    P = {**CASCADE_PARAMS, **kw}
+    step = 0.25
+    k_per = step / float(dx)
+    if abs(k_per - round(k_per)) > 1e-12:
+        raise ValueError("dx must divide 0.25 so the discrete atoms land on the grid")
+    tau, sv = float(P["tau"]), float(P["sigma"]) * np.sqrt(float(T))
+    F = float(P["X0"]) * np.exp(float(P["mu"]) * float(T))
+    m = cascade_lognorms(**kw)
+    msum = sum(m.values())
+    n_ih, a_ih, a_res = int(P["n_ih"]), float(P["a_ih"]), float(P["a_res"])
+
+    def discrete():
+        w = cascade_weights(P["n_at"], P["w_off"], P["w_mod"]).astype(float)
+        j = np.arange(int(P["n_at"]))
+        k = np.arange(int(P["n_poi"]) + 1)
+        v = (float(P["a_lat"]) * j[:, None] + float(P["a_poi"]) * k[None, :]).ravel()
+        p = ((w / w.sum())[:, None] * np.exp(
+            -P["lam"] + k * np.log(P["lam"])
+            - np.cumsum(np.concatenate([[0.0],
+                                        np.log(np.arange(1, int(P["n_poi"]) + 1))]))
+        )[None, :]).ravel()
+        idx = np.round(v / dx).astype(int)
+        out = np.zeros(int(idx.max()) + 1)
+        np.add.at(out, idx, p)
+        return out                                 # starts exactly at 0
+
+    def unif_mass(a, n):
+        nb = int(np.ceil(a * n / dx)) + 2
+        e = (np.arange(nb + 1) - 0.5) * dx
+        t = e / a
+        cdf = np.zeros_like(t)
+        for i in range(n + 1):
+            cdf += ((-1.0) ** i * comb(n, i)
+                    * np.where(t > i, np.maximum(t - i, 0.0) ** n, 0.0))
+        return -0.5 * dx + 0.5 * dx, np.diff(np.clip(cdf / factorial(n), 0.0, 1.0))
+
+    mass, z0 = discrete(), 0.0
+    for a, n in ((a_ih, n_ih), (a_res, 1)):
+        lo, mm = unif_mass(a, n)
+        z0 += lo
+        mass = np.convolve(mass, mm)
+    nb = int(np.ceil(12.0 * tau / dx))
+    e = (np.arange(2 * nb + 2) - nb - 0.5) * dx
+    z0 += e[0] + 0.5 * dx
+    mass = np.convolve(mass, np.diff(ndtr(e / tau)))
+    x = z0 + dx * np.arange(mass.size) - msum
+    # The threshold must be resolved inside its bin. The payoff jumps by BS(F e^cstar)
+    # there -- 3.24 times the hinge itself -- so taking whole bins leaves an O(dx) term
+    # whose SIGN flips as dx halves, which is what stopped the first version from
+    # extrapolating (successive-difference ratios near -2).
+    lo_e, hi_e = x - 0.5 * dx, x + 0.5 * dx
+    frac = np.clip((hi_e - float(cstar)) / dx, 0.0, 1.0)
+    keep = frac > 0.0
+    xe = np.where((frac > 0.0) & (frac < 1.0),
+                  0.5 * (np.maximum(lo_e, float(cstar)) + hi_e), x)
+    return float((_volmix_bs_call(F * np.exp(xe[keep]), float(K), sv)
+                  * mass[keep] * frac[keep]).sum())
+
+
+def cascade_moments(T, cstar=None, **kw):
+    """Terminal moments of ``(log X, C)``, closed form and exact.
+
+    The LOG price is carried as the first component on purpose. ``X`` itself has
+    kurtosis of order 1e15 here -- five shocks each with relative variance 2 -- so its
+    sample variance would not converge at a million paths and the moment gate would fail
+    correct solutions. ``log X`` and ``C`` both have kurtosis 2.6, so the two moment
+    gates stay what they are everywhere else in this programme: a closed-form control
+    that says the simulated LAW is right, independent of the functional.
+    """
+    P = {**CASCADE_PARAMS, **kw}
+    m = cascade_lognorms(**kw)
+    w = cascade_weights(P["n_at"], P["w_off"], P["w_mod"]).astype(float)
+    pj, j = w / w.sum(), np.arange(int(P["n_at"]))
+    mean_C = (P["a_lat"] * float(pj @ j) - m["lat"]
+              + P["a_poi"] * P["lam"] - m["poi"]
+              + P["a_ih"] * int(P["n_ih"]) / 2.0 - m["ih"]
+              - m["nrm"]
+              + P["a_res"] * 0.5 - m["res"])
+    var_C = (P["a_lat"] ** 2 * (float(pj @ j ** 2) - float(pj @ j) ** 2)
+             + P["a_poi"] ** 2 * P["lam"]
+             + P["a_ih"] ** 2 * int(P["n_ih"]) / 12.0
+             + P["tau"] ** 2
+             + P["a_res"] ** 2 / 12.0)
+    sv2 = float(P["sigma"]) ** 2 * float(T)
+    mean_L = np.log(float(P["X0"])) + float(P["mu"]) * float(T) - 0.5 * sv2 + mean_C
+    return {"mean_X": float(mean_L), "variance_X": float(var_C + sv2),
+            "mean_Y": float(mean_C), "variance_Y": float(var_C)}

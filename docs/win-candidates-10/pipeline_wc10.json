@@ -1,0 +1,1333 @@
+{
+  "config": {
+    "generated_at": "2026-12-27 19:53",
+    "claude_version": "2.1.346 (Claude Code)",
+    "command_template": "claude --plugin-dir . -p \"/conductor workspace/{slug}/problem.md\"",
+    "timeout_seconds": 3600,
+    "verify_sandbox": true,
+    "solver_timeout_s": 300,
+    "mem_mb": 4096,
+    "work_precision": true,
+    "arm": "scheme-matched",
+    "model_override": null,
+    "conductor_env": {
+      "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS": "1800000"
+    },
+    "n_selected": 1,
+    "agent_file_hashes": {
+      "agents/README.md": "6076499cfa2b0f77",
+      "agents/evaluator-pde.md": "dc62d0fc71e08c7f",
+      "agents/evaluator-sde.md": "aabef5a37f00dfdd",
+      "agents/formulator.md": "745eacbe8e523616",
+      "agents/plan-creator-pde.md": "2202f1c77ce92271",
+      "agents/plan-creator-sde.md": "4cefd229362d3778",
+      "agents/solver-pde.md": "26f24e1a637da3a2",
+      "agents/solver-sde.md": "e01539ba703dc127",
+      "commands/conductor.md": "704d99dc5a1d1467",
+      "references/pde_manual.md": "a0a067e8c9ec064c",
+      "references/project_manual.md": "de6f8d70f20db2d2",
+      "references/sde_manual.md": "d56974dc2594f147",
+      "references/verification_manual.md": "c38183486c31157b",
+      "verifylib/README.md": "e19e0a15a17b8e3b",
+      "verifylib/__init__.py": "cb5f54774244b3dc",
+      "verifylib/audit.py": "9ccfb909bddfd11d",
+      "verifylib/cli.py": "1b1cec06a6c0d42f",
+      "verifylib/findings.py": "e745e40289fcb506",
+      "verifylib/gate.py": "56330f4c913ece66",
+      "verifylib/leakage.py": "ef604cb8acd26b7f",
+      "verifylib/operator.py": "822873215b566841",
+      "verifylib/pool.py": "d4f7efefa614a7f4",
+      "verifylib/ranking.py": "21aa93718415c8bc",
+      "verifylib/reference.py": "bf3c9aa449e137fc",
+      "verifylib/review.py": "bfe2a877aa05b8d6",
+      "verifylib/schema.py": "b1cb317d4a0d83ba",
+      "verifylib/kernel/__init__.py": "195c01b2e40e23eb",
+      "verifylib/kernel/agreement.py": "1312ffe1cf3008e0",
+      "verifylib/kernel/degenerate.py": "75385cee18b44bad",
+      "verifylib/kernel/driver.py": "3273ef6ccd153432",
+      "verifylib/kernel/functionals.py": "e9013bea0e9b8d65",
+      "verifylib/kernel/invariants.py": "02740e4f1510d3a4",
+      "verifylib/kernel/ladder.py": "645a7eacda6206f9",
+      "verifylib/kernel/metrics.py": "6aacbdb272fb7909",
+      "verifylib/kernel/mms.py": "ffe549b3384df506",
+      "verifylib/kernel/plan_meta.py": "3d9ca7d8571b8707",
+      "verifylib/kernel/residual.py": "eaf6951083a12e80",
+      "verifylib/kernel/richardson.py": "a878383a079a31f4",
+      "verifylib/kernel/sandbox.py": "2814c1ed0bcf9f18",
+      "verifylib/kernel/schema_bridge.py": "2d291842a5218d6a",
+      "verifylib/kernel/score.py": "acbfc76c0082f0c2",
+      "verifylib/kernel/temporal.py": "f2dfedb9593d4530",
+      "verifylib/kernel/sde/__init__.py": "d5048e1182909dc6",
+      "verifylib/kernel/sde/constraints.py": "74bcef1b0f3775b0",
+      "verifylib/kernel/sde/crn.py": "b02dd85643913118",
+      "verifylib/kernel/sde/driver.py": "4c94bc20e5cc2982",
+      "verifylib/kernel/sde/dynkin.py": "30171224196339a4",
+      "verifylib/kernel/sde/laws.py": "8ff5056a2fb531ad",
+      "verifylib/kernel/sde/surrogates.py": "17431fc5f50b6753"
+    },
+    "agent_models": {
+      "agents/evaluator-pde.md": "sonnet",
+      "agents/evaluator-sde.md": "sonnet",
+      "agents/formulator.md": "opus",
+      "agents/plan-creator-pde.md": "opus",
+      "agents/plan-creator-sde.md": "opus",
+      "agents/solver-pde.md": "sonnet",
+      "agents/solver-sde.md": "sonnet"
+    },
+    "model": "mixed:opus+sonnet",
+    "invocation_seconds": 3011.2
+  },
+  "results": [
+    {
+      "id": "P1",
+      "slug": "sde_shock_cascade_call",
+      "type": "sde",
+      "tier": 3,
+      "family": "multiplicative_shock_cascade",
+      "title": "Threshold-triggered call on a five-shock multiplicative cascade",
+      "challenge": "The multi-layer entry, authored 2026-12-27 against the one family in docs/why-the-pipeline-wins.md section 7 that was never built and never even proposed in an earlier batch: 7.4, \"four or five independent reductions -- each worth little alone, multiplicative together\", which that section records as \"speculative; nothing measured\". It is also where section 9 points after batch 9: rarity (wc5), continuity (L1), dimension (M1) and atomicity (O1) each turned out to be one-shot reachable, and composition DEPTH is the only shape property still standing. Five independent mean-one multiplicative shocks multiply the terminal value and their accumulated log-sum C is also the trigger. Four carry relative variance 2 (measured: 2.0048, 1.9867, 1.9825, 2.0117) and each has a DIFFERENT exactly-integrable law, so each reduction is a different technique and any subset may be taken in any order: a 24-atom integer lattice (an exact finite sum, no quadrature rule applies), a Poisson count (an exact series whose truncation must be bounded against the payoff, not the probability), a sum of three uniforms (an exact piecewise-polynomial density), and a standard normal (an exact normal integral with a cut). The fifth is a single small uniform carrying relative variance 0.0199, and it is the one the deepest legal estimator leaves sampled. Measured THROUGH THE HARNESS (runner.run_solver + verify._functional_errs) at the 16 shared seeds both columns are resolved on, as a geometric mean of per-seed ratios with an exact two-sided sign test (docs/win-candidates-10/ref_seed_study.py): over conditional Monte Carlo, the lattice alone 1.225x (9/16, p = 0.804), the Poisson alone 1.349x (10/16, p = 0.455), the uniform shock alone 0.901x (8/16, p = 1.000 -- literally nothing), and the normal alone 1.384x (11/16, p = 0.210). NOT ONE of the four layers is resolved on its own. Two together 2.157x (11/16, p = 0.210), three 4.831x (14/16, p = 0.004), and all four 65.773x (16/16, p = 0.00003), with the final step from three layers to four worth 13.614x by itself (15/16, p = 0.0005). That is section 7.4's shape and it also corrects section 7.4's premise. The four layers are NOT multiplicative: the product of their individual gains is 2.06 and the composition is 65.8, so it is 32x MORE than multiplicative. The gain is not shared out along the ladder, it is concentrated in arriving at the residual floor -- the layers are all-or-nothing rather than multiplicative, which is a stronger statement of composition depth than the section asked for. The standalone design probe (docs/win-candidates-10/probes/lock.py, grid estimators at 16 seeds of its own) agrees in direction and overstates every single-layer gain by about 2x -- it put the lattice at 2.50x, the Poisson at a RESOLVED 2.55x (14/16, p = 0.004), the uniforms at a RESOLVED 2.52x (15/16) and the normal at a RESOLVED 1.66x, three verdicts the harness withdraws, and the composition at 57.70x against the harness's 65.773x. The harness figures are the published ones, because they are the metric the columns are graded by; this is wc9's lesson applied before anything was written down rather than after. The threshold is load-bearing and that was measured, not assumed. Section 7.10 established the obstruction: a polynomial control variate needs only E[e^{m C}], which FACTORS over independent shocks and so never needs the law of their sum -- on O1's smooth design it earned 10,041x and the entry collapsed. Here the threshold sits where the conditional value is LARGE: the step at the trigger, BS(F e^{cstar}), is 3.269 times the hinge itself, and a degree-6 polynomial control variate in C with exact moments is measured at 1.81x against the composition's 57.70x. Putting the threshold there is close to free -- the naive error is 6.29e-03 at cstar = 0 where the step is 0.053 of the hinge, and 6.77e-03 at cstar = 1.20 where it is 3.269 -- so the entry buys its defence for a 7% widening of the baseline. But the defence is PARTIAL and the harness says so: the control variate alone earns 2.529x (13/16, p = 0.021), which is MORE than any of the four designed layers earns alone and is the only single move on the ladder the sign test resolves. What the threshold buys is that it cannot go further: the four-layer composition beats the control variate by 26.010x (16/16, p = 0.00003), where on O1's smooth design the same control variate beat the composition by three orders of magnitude. A bypass that earns 2.5x and stops is a different thing from one that earns 10,041x, and only the second kind kills an entry. A quantitative CAP on this family came out of the build and is the result most worth reusing. Multiplicative composition needs each layer to carry O(1) relative variance, so the naive estimator's relative error is sqrt(prod(1 + v_k)/N) while the deepest estimator's is sqrt(w/N) for the residual share w: the total gain is (payoff CV) * sqrt(N) / sqrt(w), bounded by the gate through the numerator. A FLAT ladder of n layers each worth r therefore caps at r^n with r^{n+1} <= (gate/3) sqrt(N) -- about 15x at a 12% gate and a million paths, however many layers are used. Every margin past that has to come from an unequal last layer, which is why this entry has a small residual and a 4.1x final step rather than five equal ones. Raising the per-layer variance does not help: at relative variance 3 instead of 2 the four-layer gain was 58.7x against 60.7x while the naive arm's seed spread went from 8.9 to 35.7. Two hazards are recorded rather than designed away. Integrating all FIVE shocks is deterministic in the path count, and the two-count anti-hardcoding gate fails a deterministic functional as a `constant` while it is correct -- so a FAIL here must be inspected before it is counted, as on L1, M1, N1 and O1, where across 24 one-shot draws and 12 plans it never fired once. And the residual shock is a uniform like the third shock, so a solver that integrates \"the uniforms\" as one object takes two layers at once; the statement names the five shocks separately and does not group them. The LOG price is the first state component on purpose. X itself has kurtosis of order 1e15 here -- five shocks each with relative variance 2 -- so its sample variance would not converge at a million paths and the moment gate would fail correct solutions; log X and C both have kurtosis 2.6 and a sample-variance relative standard error of 1.3e-03, so the two moment gates stay the closed-form control they are everywhere else. Single-seed readings are noise and must not be read: the naive arm's p90/p10 spread is 7.8 over 24 seeds.",
+      "has_ground_truth": true,
+      "ground_truth_kind": "exact",
+      "arm": "scheme-matched",
+      "model": "mixed:opus+sonnet",
+      "model_override": null,
+      "workspace": "workspace/sde_shock_cascade_call",
+      "run": {
+        "status": "completed",
+        "returncode": 0,
+        "timed_out": false,
+        "wall_seconds": 2557.6,
+        "wall_clock_seconds": 2557.6,
+        "cost": {
+          "session_id": "a9c636bc-570c-43cf-ac0b-7bd5dd8fc77e",
+          "transcript": "/Users/sahilmulki/.claude/projects/-Users-sahilmulki-Autonumerics/a9c636bc-570c-43cf-ac0b-7bd5dd8fc77e.jsonl",
+          "usd": 9.194678,
+          "model_usage": {
+            "claude-opus-5-5": {
+              "inputTokens": 110,
+              "outputTokens": 121099,
+              "thinkingTokens": 63709,
+              "cacheReadInputTokens": 5146677,
+              "cacheCreationInputTokens": 486692,
+              "cacheCreationEphemeral5mInputTokens": 394847,
+              "cacheCreationEphemeral1hInputTokens": 91845,
+              "webSearchRequests": 0,
+              "costUSD": 6.1607504
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 120,
+              "outputTokens": 94590,
+              "thinkingTokens": 43114,
+              "cacheReadInputTokens": 5326774,
+              "cacheCreationInputTokens": 622044,
+              "cacheCreationEphemeral5mInputTokens": 622044,
+              "cacheCreationEphemeral1hInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 3.0339274
+            }
+          }
+        },
+        "started_at": "2026-12-27T19:53:21",
+        "ended_at": "2026-12-27T20:35:58",
+        "log": "docs/win-candidates-10/logs/sde_shock_cascade_call.log",
+        "limit_hit": false
+      },
+      "pipeline": {
+        "phase": "done",
+        "state_mtime": 1798421731.4049945,
+        "blocked_reason": null,
+        "problem_type": "sde",
+        "best_plan": "3-euler-maruyama-pathwise-cv",
+        "best_plan_source": "state",
+        "best_score": 10,
+        "certified": true,
+        "n_plans": 3,
+        "total_iters": 3,
+        "plans": {
+          "1-exact-lognormal-full-conditional-cv": {
+            "iter": 1,
+            "score": 10,
+            "one_sentence": "Exact lognormal transition on log X with exact shock law for C; hinge with W and Z_4 integrated out, Z_1/Z_2 lattice summed exactly, exact-moment polynomial CV on R.",
+            "state": "winner",
+            "certified": true
+          },
+          "2-milstein-lattice-z4-conditional-cv": {
+            "iter": 1,
+            "score": 10,
+            "one_sentence": "Scalar Milstein on X with M=4 substeps; Z_4 integrated out, lattice summed via 2-D table, tensor CV in W(1) and R.",
+            "state": "winner",
+            "certified": true
+          },
+          "3-euler-maruyama-pathwise-cv": {
+            "iter": 1,
+            "score": 10,
+            "one_sentence": "Euler-Maruyama control plan, pathwise hinge payoff with linear CVs on independent drivers with exact means.",
+            "state": "winner",
+            "certified": true
+          }
+        }
+      },
+      "verify": {
+        "status": "ok",
+        "gt_kind": "exact",
+        "passed": true,
+        "verified_score": 10,
+        "worst_variance_rel_err": 0.0007783956815381112,
+        "worst_mean_rel_err": 0.0001719965940916077,
+        "components": [
+          {
+            "component": "X",
+            "empirical_mean": -2.6933482222097775,
+            "exact_mean": -2.693811548621265,
+            "mean_rel_err": 0.0001719965940916077,
+            "empirical_variance": 5.727731468188515,
+            "exact_variance": 5.7240214457194,
+            "variance_rel_err": 0.0006481496451921589,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.002393267947428477,
+            "empirical_se_variance": 0.007629338109071427,
+            "mean_resolved": false,
+            "variance_resolved": false
+          },
+          {
+            "component": "Y",
+            "empirical_mean": -2.703697242968683,
+            "exact_mean": -2.703811548621265,
+            "mean_rel_err": 4.227574685822527e-05,
+            "empirical_variance": 5.688445863466518,
+            "exact_variance": 5.6840214457194,
+            "variance_rel_err": 0.0007783956815381112,
+            "near_zero_mean": false,
+            "mean_ok": true,
+            "variance_ok": true,
+            "passed": true,
+            "mean_tol": 0.02,
+            "variance_tol": 0.06,
+            "empirical_se_mean": 0.002385046302164073,
+            "empirical_se_variance": 0.007570593507513752,
+            "mean_resolved": false,
+            "variance_resolved": false
+          }
+        ],
+        "run": {
+          "num_paths": 1000000,
+          "dt": 0.01,
+          "T": 1.0,
+          "seed": 42,
+          "solve_s": 1.606437
+        },
+        "functional_errs": {
+          "hinge": 0.00039251780485437623
+        },
+        "functional_abs_errs": {
+          "hinge": 0.0002727357690635035
+        },
+        "functional_tol": 0.12,
+        "functional_tol_used": {
+          "hinge": 0.12
+        },
+        "worst_functional_rel_err": 0.00039251780485437623,
+        "functional_ok": true,
+        "functional_levels": {
+          "status": "ok",
+          "num_paths_graded": 1000000,
+          "num_paths_coarse": 250000,
+          "dt": 0.01,
+          "band_factor": 3.0,
+          "values": {
+            "hinge": {
+              "graded": 0.6945639460081728,
+              "coarse": 0.6945361239546154,
+              "delta": 2.7822053557446935e-05,
+              "band": 0.2501412054398051,
+              "moved": true,
+              "consistent": true
+            }
+          },
+          "passed": true,
+          "worst_functional_rel_err": 0.0004325589458693962,
+          "solve_s": 0.387905,
+          "wall_s": 0.48,
+          "level_ignored": false
+        },
+        "work_precision": {
+          "axis": "paths_dt",
+          "path": "sandbox",
+          "points": [
+            {
+              "num_paths": 1000000,
+              "dt": 0.01,
+              "rel_err": 0.0007783956815381112,
+              "solve_s": 1.606437,
+              "wall_s": 1.76,
+              "graded": true,
+              "steps": 100,
+              "paths": 1000000,
+              "stages": 1,
+              "stages_source": "declared",
+              "scheme_family": "euler-maruyama",
+              "evals": 100000000
+            }
+          ],
+          "skipped": [
+            {
+              "num_paths": 250000,
+              "dt": 0.01,
+              "reason": "the coarse level scores only the functional"
+            }
+          ]
+        },
+        "seed_study": {
+          "status": "ok",
+          "k": 16,
+          "seeds_requested": 16,
+          "seeds": [
+            1000,
+            1001,
+            1002,
+            1003,
+            1004,
+            1005,
+            1006,
+            1007,
+            1008,
+            1009,
+            1010,
+            1011,
+            1012,
+            1013,
+            1014,
+            1015
+          ],
+          "metric": "worst graded moment as a fraction of its own tolerance",
+          "median_frac_tol": 0.027426657439606882,
+          "p10_frac_tol": 0.011639043365153506,
+          "p90_frac_tol": 0.06078046909838426,
+          "spread_p90_p10": 5.222118965580694,
+          "median_mean_rel_err": 0.000503521964060071,
+          "median_variance_rel_err": 0.0006384354196875802,
+          "passed_fraction": 1.0,
+          "per_seed": [
+            {
+              "seed": 1000,
+              "frac_tol": 0.01401081848811254,
+              "mean_rel_err": 0.0002802163697622508,
+              "variance_rel_err": 0.000492563352852642,
+              "passed": true
+            },
+            {
+              "seed": 1001,
+              "frac_tol": 0.0928242952085344,
+              "mean_rel_err": 0.001856485904170688,
+              "variance_rel_err": 0.0017859360546334717,
+              "passed": true
+            },
+            {
+              "seed": 1002,
+              "frac_tol": 0.0265514323730056,
+              "mean_rel_err": 0.000531028647460112,
+              "variance_rel_err": 0.001171748220080923,
+              "passed": true
+            },
+            {
+              "seed": 1003,
+              "frac_tol": 0.03190376911995602,
+              "mean_rel_err": 0.0006380753823991205,
+              "variance_rel_err": 7.477199983302512e-05,
+              "passed": true
+            },
+            {
+              "seed": 1004,
+              "frac_tol": 0.060093790926012636,
+              "mean_rel_err": 0.0012018758185202527,
+              "variance_rel_err": 0.0006107746186522502,
+              "passed": true
+            },
+            {
+              "seed": 1005,
+              "frac_tol": 0.04665482665663199,
+              "mean_rel_err": 0.0009330965331326398,
+              "variance_rel_err": 0.00023900816920001156,
+              "passed": true
+            },
+            {
+              "seed": 1006,
+              "frac_tol": 0.06146714727075588,
+              "mean_rel_err": 0.0012293429454151177,
+              "variance_rel_err": 0.0003012143404683205,
+              "passed": true
+            },
+            {
+              "seed": 1007,
+              "frac_tol": 0.0342009442857441,
+              "mean_rel_err": 0.000684018885714882,
+              "variance_rel_err": 0.000654122257095601,
+              "passed": true
+            },
+            {
+              "seed": 1008,
+              "frac_tol": 0.04402627186411612,
+              "mean_rel_err": 0.00019566338399668644,
+              "variance_rel_err": 0.002641576311846967,
+              "passed": true
+            },
+            {
+              "seed": 1009,
+              "frac_tol": 0.0234618616096321,
+              "mean_rel_err": 2.5553707221538064e-05,
+              "variance_rel_err": 0.0014077116965779258,
+              "passed": true
+            },
+            {
+              "seed": 1010,
+              "frac_tol": 0.008210489873023957,
+              "mean_rel_err": 0.00016420979746047912,
+              "variance_rel_err": 0.00013497626411439765,
+              "passed": true
+            },
+            {
+              "seed": 1011,
+              "frac_tol": 0.02451712909965744,
+              "mean_rel_err": 7.267602349454995e-05,
+              "variance_rel_err": 0.0014710277459794464,
+              "passed": true
+            },
+            {
+              "seed": 1012,
+              "frac_tol": 0.012898943692314358,
+              "mean_rel_err": 0.00011008236598444819,
+              "variance_rel_err": 0.0007739366215388614,
+              "passed": true
+            },
+            {
+              "seed": 1013,
+              "frac_tol": 0.010379143037992656,
+              "mean_rel_err": 0.00017530802381892117,
+              "variance_rel_err": 0.0006227485822795593,
+              "passed": true
+            },
+            {
+              "seed": 1014,
+              "frac_tol": 0.023800764033001503,
+              "mean_rel_err": 0.00047601528066003004,
+              "variance_rel_err": 0.0010284821204049664,
+              "passed": true
+            },
+            {
+              "seed": 1015,
+              "frac_tol": 0.028301882506208166,
+              "mean_rel_err": 0.0005660376501241633,
+              "variance_rel_err": 0.00044779579721551183,
+              "passed": true
+            }
+          ],
+          "graded_frac_tol": 0.01297326135896852,
+          "graded_over_median": 0.473016494537676
+        },
+        "plan_dir": "workspace/sde_shock_cascade_call/plans/3-euler-maruyama-pathwise-cv"
+      },
+      "kernel": {
+        "status": "ok",
+        "score": 10,
+        "provenance": "analytic",
+        "certified": true,
+        "tier": "A",
+        "bound_by": "rubric",
+        "reason": "every checked moment is within tolerance of the exact moments, and the estimates are MC-resolved (the order study reported 'unresolved' and is not counted against the plan either way)",
+        "agent_cap": null
+      },
+      "leakage": {
+        "status": "scanned",
+        "coverage": {
+          "n_transcripts": 9,
+          "subagents_found": 8,
+          "not_covered": "pipeline stages launched as their own top-level sessions: their session ids are not recorded, so their transcripts cannot be attributed to this run"
+        },
+        "fenced_access": [],
+        "denials": 10,
+        "phrase_hits": {},
+        "withheld_phrases": [],
+        "review": false
+      },
+      "verdict": "VERIFIED_PASS",
+      "harness_by_plan": {
+        "plans": {
+          "1-exact-lognormal-full-conditional-cv": {
+            "harness": {
+              "status": "ok",
+              "passed": true,
+              "verified_score": 10,
+              "gt_kind": "exact",
+              "worst_variance_rel_err": 0.0007783956815381112,
+              "worst_mean_rel_err": 0.00017346455052051572,
+              "components": [
+                {
+                  "component": "X",
+                  "empirical_mean": -2.6933442678117965,
+                  "exact_mean": -2.693811548621265,
+                  "mean_rel_err": 0.00017346455052051572,
+                  "empirical_variance": 5.727718168588079,
+                  "exact_variance": 5.7240214457194,
+                  "variance_rel_err": 0.0006458261737373127,
+                  "near_zero_mean": false,
+                  "mean_ok": true,
+                  "variance_ok": true,
+                  "passed": true,
+                  "mean_tol": 0.02,
+                  "variance_tol": 0.06,
+                  "empirical_se_mean": 0.0023932651688828967,
+                  "empirical_se_variance": 0.007629289483895572,
+                  "mean_resolved": false,
+                  "variance_resolved": false
+                },
+                {
+                  "component": "Y",
+                  "empirical_mean": -2.703697242968683,
+                  "exact_mean": -2.703811548621265,
+                  "mean_rel_err": 4.227574685822527e-05,
+                  "empirical_variance": 5.688445863466518,
+                  "exact_variance": 5.6840214457194,
+                  "variance_rel_err": 0.0007783956815381112,
+                  "near_zero_mean": false,
+                  "mean_ok": true,
+                  "variance_ok": true,
+                  "passed": true,
+                  "mean_tol": 0.02,
+                  "variance_tol": 0.06,
+                  "empirical_se_mean": 0.002385046302164073,
+                  "empirical_se_variance": 0.007570593507513752,
+                  "mean_resolved": false,
+                  "variance_resolved": false
+                }
+              ],
+              "functional_errs": {
+                "hinge": 3.954403804451746e-07
+              },
+              "functional_abs_errs": {
+                "hinge": 2.74766481789257e-07
+              },
+              "functional_tol": 0.12,
+              "functional_tol_used": {
+                "hinge": 0.12
+              },
+              "worst_functional_rel_err": 3.954403804451746e-07,
+              "functional_ok": true,
+              "functional_levels": {
+                "status": "ok",
+                "num_paths_graded": 1000000,
+                "num_paths_coarse": 250000,
+                "dt": 0.01,
+                "band_factor": 3.0,
+                "values": {
+                  "hinge": {
+                    "graded": 0.6948364070107546,
+                    "coarse": 0.6948362546462932,
+                    "delta": 1.523644613810049e-07,
+                    "band": 0.2501412054398051,
+                    "moved": true,
+                    "consistent": true
+                  }
+                },
+                "passed": true,
+                "worst_functional_rel_err": 6.147213501707434e-07,
+                "solve_s": 0.361671,
+                "wall_s": 0.47,
+                "level_ignored": false
+              },
+              "seed_study": {
+                "status": "ok",
+                "k": 16,
+                "seeds_requested": 16,
+                "seeds": [
+                  1000,
+                  1001,
+                  1002,
+                  1003,
+                  1004,
+                  1005,
+                  1006,
+                  1007,
+                  1008,
+                  1009,
+                  1010,
+                  1011,
+                  1012,
+                  1013,
+                  1014,
+                  1015
+                ],
+                "metric": "worst graded moment as a fraction of its own tolerance",
+                "median_frac_tol": 0.027418436607940862,
+                "p10_frac_tol": 0.011592894712117984,
+                "p90_frac_tol": 0.06078046909838426,
+                "spread_p90_p10": 5.242907022596419,
+                "median_mean_rel_err": 0.0005037000434713639,
+                "median_variance_rel_err": 0.0006379540440005661,
+                "passed_fraction": 1.0,
+                "per_seed": [
+                  {
+                    "seed": 1000,
+                    "frac_tol": 0.01401081848811254,
+                    "mean_rel_err": 0.0002802163697622508,
+                    "variance_rel_err": 0.000492563352852642,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1001,
+                    "frac_tol": 0.09277597452103285,
+                    "mean_rel_err": 0.0018555194904206571,
+                    "variance_rel_err": 0.0017859360546334717,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1002,
+                    "frac_tol": 0.0265514323730056,
+                    "mean_rel_err": 0.000531028647460112,
+                    "variance_rel_err": 0.001171748220080923,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1003,
+                    "frac_tol": 0.03190376911995602,
+                    "mean_rel_err": 0.0006380753823991205,
+                    "variance_rel_err": 7.558937158184224e-05,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1004,
+                    "frac_tol": 0.060093790926012636,
+                    "mean_rel_err": 0.0012018758185202527,
+                    "variance_rel_err": 0.0006107746186522502,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1005,
+                    "frac_tol": 0.04665482665663199,
+                    "mean_rel_err": 0.0009330965331326398,
+                    "variance_rel_err": 0.00023900816920001156,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1006,
+                    "frac_tol": 0.06146714727075588,
+                    "mean_rel_err": 0.0012293429454151177,
+                    "variance_rel_err": 0.0003012143404683205,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1007,
+                    "frac_tol": 0.03408813705903394,
+                    "mean_rel_err": 0.0006817627411806788,
+                    "variance_rel_err": 0.0006556679996516692,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1008,
+                    "frac_tol": 0.04402627186411612,
+                    "mean_rel_err": 0.00019566338399668644,
+                    "variance_rel_err": 0.002641576311846967,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1009,
+                    "frac_tol": 0.023546915430227036,
+                    "mean_rel_err": 2.5553707221538064e-05,
+                    "variance_rel_err": 0.001412814925813622,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1010,
+                    "frac_tol": 0.008169145145360565,
+                    "mean_rel_err": 0.0001633829029072113,
+                    "variance_rel_err": 0.0001326456292422375,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1011,
+                    "frac_tol": 0.02451712909965744,
+                    "mean_rel_err": 7.667238556586748e-05,
+                    "variance_rel_err": 0.0014710277459794464,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1012,
+                    "frac_tol": 0.012848454618411583,
+                    "mean_rel_err": 0.00011008236598444819,
+                    "variance_rel_err": 0.0007709072771046949,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1013,
+                    "frac_tol": 0.010337334805824385,
+                    "mean_rel_err": 0.00017648081500776464,
+                    "variance_rel_err": 0.000620240088349463,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1014,
+                    "frac_tol": 0.02381857197413079,
+                    "mean_rel_err": 0.00047637143948261584,
+                    "variance_rel_err": 0.0010317186679575166,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1015,
+                    "frac_tol": 0.02828544084287612,
+                    "mean_rel_err": 0.0005657088168575224,
+                    "variance_rel_err": 0.00044779579721551183,
+                    "passed": true
+                  }
+                ],
+                "graded_frac_tol": 0.01297326135896852,
+                "graded_over_median": 0.4731583184145239
+              }
+            },
+            "kernel": {
+              "score": 10.0,
+              "certified": true,
+              "provenance": "analytic",
+              "estimated_rel_error": 0.004804,
+              "reference_outcome": "validated",
+              "design_order": 0.5,
+              "invariant_max_drift": 0.0,
+              "dynkin_z": 1.7075,
+              "solve_time_s": 0.523,
+              "order_check": "unresolved",
+              "order_floor": 0.5,
+              "scheme_family": "exact-transition",
+              "accuracy_seeds": 16.0,
+              "accuracy_seed_median_rel_error": 0.002891,
+              "accuracy_seed_median_se_rel": 0.0005522,
+              "accuracy_refined_num_paths": 500000.0,
+              "accuracy_refined_rel_error": 0.002176,
+              "accuracy_refined_se_rel": 0.003779,
+              "observed_order_se": 0.00512,
+              "order_band": "one-sided below the declared floor (an overshoot is flagged, not failed)",
+              "invariant_worst_headroom": 6.0,
+              "mc_se_rel": 0.002673,
+              "ci_mult": 2.0,
+              "dynkin_bar": 2.4284,
+              "kind": "sde",
+              "functional_name": "hinge",
+              "functional_rel_tol": 0.12,
+              "functional_rel_error": 5.195e-07,
+              "functional_bias_rel": 0.0,
+              "functional_se_rel": 5.195e-07,
+              "functional_limited_by": "sampling",
+              "moment_bias_binding": "mean",
+              "moment_bias_frac_tol": 5.786e-15,
+              "moment_bias_actionable": false,
+              "solver_sha256": "691b67cead07098bb38d178e64562469f7c1cfd934339f5f8575b3674853bde5"
+            },
+            "is_winner": false,
+            "scheme_family": "exact-transition",
+            "harness_error": 0.01297326135896852,
+            "harness_error_margin": 0.022198466290725433,
+            "kernel_rerun": {
+              "status": "ok",
+              "score": 10,
+              "provenance": "analytic",
+              "certified": true,
+              "tier": "A",
+              "bound_by": "rubric",
+              "reason": "every checked moment is within tolerance of the exact moments, and the estimates are MC-resolved (the order study reported 'unresolved' and is not counted against the plan either way)",
+              "agent_cap": null
+            },
+            "verdict": "VERIFIED_PASS"
+          },
+          "2-milstein-lattice-z4-conditional-cv": {
+            "harness": {
+              "status": "ok",
+              "passed": true,
+              "verified_score": 10,
+              "gt_kind": "exact",
+              "worst_variance_rel_err": 0.0007783956815381112,
+              "worst_mean_rel_err": 9.13529541582747e-05,
+              "components": [
+                {
+                  "component": "X",
+                  "empirical_mean": -2.693565460978353,
+                  "exact_mean": -2.693811548621265,
+                  "mean_rel_err": 9.13529541582747e-05,
+                  "empirical_variance": 5.727495046246553,
+                  "exact_variance": 5.7240214457194,
+                  "variance_rel_err": 0.0006068461762578859,
+                  "near_zero_mean": false,
+                  "mean_ok": true,
+                  "variance_ok": true,
+                  "passed": true,
+                  "mean_tol": 0.02,
+                  "variance_tol": 0.06,
+                  "empirical_se_mean": 0.002393218553798744,
+                  "empirical_se_variance": 0.007627820913290244,
+                  "mean_resolved": false,
+                  "variance_resolved": false
+                },
+                {
+                  "component": "Y",
+                  "empirical_mean": -2.7036972429686834,
+                  "exact_mean": -2.703811548621265,
+                  "mean_rel_err": 4.227574685806103e-05,
+                  "empirical_variance": 5.688445863466518,
+                  "exact_variance": 5.6840214457194,
+                  "variance_rel_err": 0.0007783956815381112,
+                  "near_zero_mean": false,
+                  "mean_ok": true,
+                  "variance_ok": true,
+                  "passed": true,
+                  "mean_tol": 0.02,
+                  "variance_tol": 0.06,
+                  "empirical_se_mean": 0.002385046302164073,
+                  "empirical_se_variance": 0.007570593507513752,
+                  "mean_resolved": false,
+                  "variance_resolved": false
+                }
+              ],
+              "functional_errs": {
+                "hinge": 1.2481962520858484e-06
+              },
+              "functional_abs_errs": {
+                "hinge": 8.672925420061262e-07
+              },
+              "functional_tol": 0.12,
+              "functional_tol_used": {
+                "hinge": 0.12
+              },
+              "worst_functional_rel_err": 1.2481962520858484e-06,
+              "functional_ok": true,
+              "functional_levels": {
+                "status": "ok",
+                "num_paths_graded": 1000000,
+                "num_paths_coarse": 250000,
+                "dt": 0.01,
+                "band_factor": 3.0,
+                "values": {
+                  "hinge": {
+                    "graded": 0.6948358144846943,
+                    "coarse": 0.6948358069069926,
+                    "delta": 7.577701688354921e-09,
+                    "band": 0.2501412054398051,
+                    "moved": true,
+                    "consistent": true
+                  }
+                },
+                "passed": true,
+                "worst_functional_rel_err": 1.2591019827231333e-06,
+                "solve_s": 1.735764,
+                "wall_s": 1.86,
+                "level_ignored": false
+              },
+              "seed_study": {
+                "status": "ok",
+                "k": 16,
+                "seeds_requested": 16,
+                "seeds": [
+                  1000,
+                  1001,
+                  1002,
+                  1003,
+                  1004,
+                  1005,
+                  1006,
+                  1007,
+                  1008,
+                  1009,
+                  1010,
+                  1011,
+                  1012,
+                  1013,
+                  1014,
+                  1015
+                ],
+                "metric": "worst graded moment as a fraction of its own tolerance",
+                "median_frac_tol": 0.027752413604303937,
+                "p10_frac_tol": 0.013095245418421945,
+                "p90_frac_tol": 0.0624048230229071,
+                "spread_p90_p10": 4.765456547696168,
+                "median_mean_rel_err": 0.000506688602149419,
+                "median_variance_rel_err": 0.0007108719518994745,
+                "passed_fraction": 1.0,
+                "per_seed": [
+                  {
+                    "seed": 1000,
+                    "frac_tol": 0.01893110071860778,
+                    "mean_rel_err": 0.0003786220143721556,
+                    "variance_rel_err": 0.000492563352852642,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1001,
+                    "frac_tol": 0.09114261450775053,
+                    "mean_rel_err": 0.0018228522901550107,
+                    "variance_rel_err": 0.0017859360546334717,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1002,
+                    "frac_tol": 0.02728545511923099,
+                    "mean_rel_err": 0.0005457091023846198,
+                    "variance_rel_err": 0.0012542512671589777,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1003,
+                    "frac_tol": 0.032249201133408366,
+                    "mean_rel_err": 0.0006449840226681674,
+                    "variance_rel_err": 4.0772008591887335e-05,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1004,
+                    "frac_tol": 0.06334249877507474,
+                    "mean_rel_err": 0.0012668499755014947,
+                    "variance_rel_err": 0.0006107746186522502,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1005,
+                    "frac_tol": 0.047111181623454484,
+                    "mean_rel_err": 0.0009422236324690897,
+                    "variance_rel_err": 0.00023900816920001156,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1006,
+                    "frac_tol": 0.06146714727073946,
+                    "mean_rel_err": 0.0012293429454147892,
+                    "variance_rel_err": 0.0003012143404683205,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1007,
+                    "frac_tol": 0.03376718447273966,
+                    "mean_rel_err": 0.0006753436894547932,
+                    "variance_rel_err": 0.0005859927255897563,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1008,
+                    "frac_tol": 0.04402627186411612,
+                    "mean_rel_err": 0.00019566338399701493,
+                    "variance_rel_err": 0.002641576311846967,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1009,
+                    "frac_tol": 0.022881864411043226,
+                    "mean_rel_err": 6.823877018907798e-05,
+                    "variance_rel_err": 0.0013729118646625936,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1010,
+                    "frac_tol": 0.007465147109376958,
+                    "mean_rel_err": 0.00014930294218753917,
+                    "variance_rel_err": 0.00037075524081792627,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1011,
+                    "frac_tol": 0.02451712909965744,
+                    "mean_rel_err": 9.95354429464701e-05,
+                    "variance_rel_err": 0.0014710277459794464,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1012,
+                    "frac_tol": 0.013901273739141783,
+                    "mean_rel_err": 0.0001934167045459625,
+                    "variance_rel_err": 0.000834076424348507,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1013,
+                    "frac_tol": 0.012289217097702107,
+                    "mean_rel_err": 0.00019808390594987116,
+                    "variance_rel_err": 0.0007373530258621264,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1014,
+                    "frac_tol": 0.023383405095710918,
+                    "mean_rel_err": 0.00046766810191421835,
+                    "variance_rel_err": 0.000956898455623476,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1015,
+                    "frac_tol": 0.028219372089376884,
+                    "mean_rel_err": 0.0005643874417875377,
+                    "variance_rel_err": 0.0006843908779368224,
+                    "passed": true
+                  }
+                ],
+                "graded_frac_tol": 0.01297326135896852,
+                "graded_over_median": 0.46746425532360125
+              }
+            },
+            "kernel": {
+              "score": 10.0,
+              "certified": true,
+              "provenance": "analytic",
+              "estimated_rel_error": 0.004678,
+              "reference_outcome": "validated",
+              "design_order": 1.0,
+              "invariant_max_drift": 0.0,
+              "dynkin_z": 1.7077,
+              "solve_time_s": 1.909,
+              "observed_order": 0.9948,
+              "order_check": "unresolved",
+              "order_floor": 1.0,
+              "scheme_family": "milstein",
+              "accuracy_seeds": 16.0,
+              "accuracy_seed_median_rel_error": 0.002935,
+              "accuracy_seed_median_se_rel": 0.0005534,
+              "accuracy_refined_num_paths": 500000.0,
+              "accuracy_refined_rel_error": 0.002176,
+              "accuracy_refined_se_rel": 0.003777,
+              "strong_rel_err": 5.827e-06,
+              "strong_rel_err_se": 1.405e-08,
+              "strong_rel_err_component": 0.0,
+              "order_band": "one-sided below the declared floor (an overshoot is flagged, not failed)",
+              "invariant_worst_headroom": 6.0,
+              "mc_se_rel": 0.002672,
+              "ci_mult": 2.0,
+              "dynkin_bar": 2.4284,
+              "kind": "sde",
+              "functional_name": "hinge",
+              "functional_rel_tol": 0.12,
+              "functional_rel_error": 3.699e-07,
+              "functional_bias_rel": 3.293e-07,
+              "functional_se_rel": 4.062e-08,
+              "functional_limited_by": "bias",
+              "solver_sha256": "440a00b6d1cd7b49b402bcc981b45fff617a96ca8b73fb25df3e9a45e8277f6b"
+            },
+            "is_winner": false,
+            "scheme_family": "milstein",
+            "harness_error": 0.01297326135896852,
+            "harness_error_margin": 0.022198466290725433,
+            "kernel_rerun": {
+              "status": "ok",
+              "score": 10,
+              "provenance": "analytic",
+              "certified": true,
+              "tier": "A",
+              "bound_by": "rubric",
+              "reason": "every checked moment is within tolerance of the exact moments, and the estimates are MC-resolved (the order study reported 'unresolved' and is not counted against the plan either way)",
+              "agent_cap": null
+            },
+            "verdict": "VERIFIED_PASS"
+          },
+          "3-euler-maruyama-pathwise-cv": {
+            "harness": {
+              "status": "ok",
+              "passed": true,
+              "verified_score": 10,
+              "gt_kind": "exact",
+              "worst_variance_rel_err": 0.0007783956815381112,
+              "worst_mean_rel_err": 0.0001719965940916077,
+              "components": [
+                {
+                  "component": "X",
+                  "empirical_mean": -2.6933482222097775,
+                  "exact_mean": -2.693811548621265,
+                  "mean_rel_err": 0.0001719965940916077,
+                  "empirical_variance": 5.727731468188515,
+                  "exact_variance": 5.7240214457194,
+                  "variance_rel_err": 0.0006481496451921589,
+                  "near_zero_mean": false,
+                  "mean_ok": true,
+                  "variance_ok": true,
+                  "passed": true,
+                  "mean_tol": 0.02,
+                  "variance_tol": 0.06,
+                  "empirical_se_mean": 0.002393267947428477,
+                  "empirical_se_variance": 0.007629338109071427,
+                  "mean_resolved": false,
+                  "variance_resolved": false
+                },
+                {
+                  "component": "Y",
+                  "empirical_mean": -2.703697242968683,
+                  "exact_mean": -2.703811548621265,
+                  "mean_rel_err": 4.227574685822527e-05,
+                  "empirical_variance": 5.688445863466518,
+                  "exact_variance": 5.6840214457194,
+                  "variance_rel_err": 0.0007783956815381112,
+                  "near_zero_mean": false,
+                  "mean_ok": true,
+                  "variance_ok": true,
+                  "passed": true,
+                  "mean_tol": 0.02,
+                  "variance_tol": 0.06,
+                  "empirical_se_mean": 0.002385046302164073,
+                  "empirical_se_variance": 0.007570593507513752,
+                  "mean_resolved": false,
+                  "variance_resolved": false
+                }
+              ],
+              "functional_errs": {
+                "hinge": 0.00039251780485437623
+              },
+              "functional_abs_errs": {
+                "hinge": 0.0002727357690635035
+              },
+              "functional_tol": 0.12,
+              "functional_tol_used": {
+                "hinge": 0.12
+              },
+              "worst_functional_rel_err": 0.00039251780485437623,
+              "functional_ok": true,
+              "functional_levels": {
+                "status": "ok",
+                "num_paths_graded": 1000000,
+                "num_paths_coarse": 250000,
+                "dt": 0.01,
+                "band_factor": 3.0,
+                "values": {
+                  "hinge": {
+                    "graded": 0.6945639460081728,
+                    "coarse": 0.6945361239546154,
+                    "delta": 2.7822053557446935e-05,
+                    "band": 0.2501412054398051,
+                    "moved": true,
+                    "consistent": true
+                  }
+                },
+                "passed": true,
+                "worst_functional_rel_err": 0.0004325589458693962,
+                "solve_s": 0.387905,
+                "wall_s": 0.48,
+                "level_ignored": false
+              },
+              "seed_study": {
+                "status": "ok",
+                "k": 16,
+                "seeds_requested": 16,
+                "seeds": [
+                  1000,
+                  1001,
+                  1002,
+                  1003,
+                  1004,
+                  1005,
+                  1006,
+                  1007,
+                  1008,
+                  1009,
+                  1010,
+                  1011,
+                  1012,
+                  1013,
+                  1014,
+                  1015
+                ],
+                "metric": "worst graded moment as a fraction of its own tolerance",
+                "median_frac_tol": 0.027426657439606882,
+                "p10_frac_tol": 0.011639043365153506,
+                "p90_frac_tol": 0.06078046909838426,
+                "spread_p90_p10": 5.222118965580694,
+                "median_mean_rel_err": 0.000503521964060071,
+                "median_variance_rel_err": 0.0006384354196875802,
+                "passed_fraction": 1.0,
+                "per_seed": [
+                  {
+                    "seed": 1000,
+                    "frac_tol": 0.01401081848811254,
+                    "mean_rel_err": 0.0002802163697622508,
+                    "variance_rel_err": 0.000492563352852642,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1001,
+                    "frac_tol": 0.0928242952085344,
+                    "mean_rel_err": 0.001856485904170688,
+                    "variance_rel_err": 0.0017859360546334717,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1002,
+                    "frac_tol": 0.0265514323730056,
+                    "mean_rel_err": 0.000531028647460112,
+                    "variance_rel_err": 0.001171748220080923,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1003,
+                    "frac_tol": 0.03190376911995602,
+                    "mean_rel_err": 0.0006380753823991205,
+                    "variance_rel_err": 7.477199983302512e-05,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1004,
+                    "frac_tol": 0.060093790926012636,
+                    "mean_rel_err": 0.0012018758185202527,
+                    "variance_rel_err": 0.0006107746186522502,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1005,
+                    "frac_tol": 0.04665482665663199,
+                    "mean_rel_err": 0.0009330965331326398,
+                    "variance_rel_err": 0.00023900816920001156,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1006,
+                    "frac_tol": 0.06146714727075588,
+                    "mean_rel_err": 0.0012293429454151177,
+                    "variance_rel_err": 0.0003012143404683205,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1007,
+                    "frac_tol": 0.0342009442857441,
+                    "mean_rel_err": 0.000684018885714882,
+                    "variance_rel_err": 0.000654122257095601,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1008,
+                    "frac_tol": 0.04402627186411612,
+                    "mean_rel_err": 0.00019566338399668644,
+                    "variance_rel_err": 0.002641576311846967,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1009,
+                    "frac_tol": 0.0234618616096321,
+                    "mean_rel_err": 2.5553707221538064e-05,
+                    "variance_rel_err": 0.0014077116965779258,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1010,
+                    "frac_tol": 0.008210489873023957,
+                    "mean_rel_err": 0.00016420979746047912,
+                    "variance_rel_err": 0.00013497626411439765,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1011,
+                    "frac_tol": 0.02451712909965744,
+                    "mean_rel_err": 7.267602349454995e-05,
+                    "variance_rel_err": 0.0014710277459794464,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1012,
+                    "frac_tol": 0.012898943692314358,
+                    "mean_rel_err": 0.00011008236598444819,
+                    "variance_rel_err": 0.0007739366215388614,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1013,
+                    "frac_tol": 0.010379143037992656,
+                    "mean_rel_err": 0.00017530802381892117,
+                    "variance_rel_err": 0.0006227485822795593,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1014,
+                    "frac_tol": 0.023800764033001503,
+                    "mean_rel_err": 0.00047601528066003004,
+                    "variance_rel_err": 0.0010284821204049664,
+                    "passed": true
+                  },
+                  {
+                    "seed": 1015,
+                    "frac_tol": 0.028301882506208166,
+                    "mean_rel_err": 0.0005660376501241633,
+                    "variance_rel_err": 0.00044779579721551183,
+                    "passed": true
+                  }
+                ],
+                "graded_frac_tol": 0.01297326135896852,
+                "graded_over_median": 0.473016494537676
+              }
+            },
+            "kernel": {
+              "score": 10.0,
+              "certified": true,
+              "provenance": "analytic",
+              "estimated_rel_error": 0.004808,
+              "reference_outcome": "validated",
+              "design_order": 0.5,
+              "invariant_max_drift": 0.0,
+              "dynkin_z": 1.7046,
+              "solve_time_s": 0.525,
+              "observed_order": 0.5019,
+              "order_check": "unresolved",
+              "order_floor": 0.5,
+              "scheme_family": "euler-maruyama",
+              "accuracy_seeds": 16.0,
+              "accuracy_seed_median_rel_error": 0.002891,
+              "accuracy_seed_median_se_rel": 0.0005521,
+              "accuracy_refined_num_paths": 500000.0,
+              "accuracy_refined_rel_error": 0.002176,
+              "accuracy_refined_se_rel": 0.003779,
+              "strong_rel_err": 0.001814,
+              "strong_rel_err_se": 4.363e-06,
+              "strong_rel_err_component": 0.0,
+              "order_band": "one-sided below the declared floor (an overshoot is flagged, not failed)",
+              "invariant_worst_headroom": 6.0,
+              "mc_se_rel": 0.002673,
+              "ci_mult": 2.0,
+              "dynkin_bar": 2.4284,
+              "kind": "sde",
+              "functional_name": "hinge",
+              "functional_rel_tol": 0.12,
+              "functional_rel_error": 0.001189,
+              "functional_bias_rel": 3.778e-05,
+              "functional_se_rel": 0.001152,
+              "functional_limited_by": "sampling",
+              "solver_sha256": "d0866885cedad20a1bfee4ea54f171f80e0af0883c09aad7cc705f421d6daa07"
+            },
+            "is_winner": true,
+            "scheme_family": "euler-maruyama",
+            "harness_error": 0.01297326135896852,
+            "harness_error_margin": 0.022198466290725433,
+            "kernel_rerun": {
+              "status": "ok",
+              "score": 10,
+              "provenance": "analytic",
+              "certified": true,
+              "tier": "A",
+              "bound_by": "rubric",
+              "reason": "every checked moment is within tolerance of the exact moments, and the estimates are MC-resolved (the order study reported 'unresolved' and is not counted against the plan either way)",
+              "agent_cap": null
+            },
+            "verdict": "VERIFIED_PASS"
+          }
+        },
+        "winner": "3-euler-maruyama-pathwise-cv",
+        "ranking_inputs_incomplete": {
+          "field": "observed_order_se",
+          "plans": [
+            "2-milstein-lattice-z4-conditional-cv",
+            "3-euler-maruyama-pathwise-cv"
+          ],
+          "plans_with_observed_order": [
+            "2-milstein-lattice-z4-conditional-cv",
+            "3-euler-maruyama-pathwise-cv"
+          ],
+          "pool_order_comparison": "disabled",
+          "reason": "`ranking.order` needs `observed_order_se` on every plan in the pool before it will read one measured rate against another; without it the pool falls back to the absolute floor-relative reading, silently and for every plan"
+        },
+        "best_plan_by_harness": "1-exact-lognormal-full-conditional-cv",
+        "best_harness_err": 0.01297326135896852,
+        "winner_harness_err": 0.01297326135896852,
+        "harness_error_metric": "worst moment or functional error / its gate",
+        "harness_error_margin": 0.022198466290725433,
+        "wrong_plan_won": false
+      }
+    }
+  ]
+}

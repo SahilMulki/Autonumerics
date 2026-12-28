@@ -8737,6 +8737,252 @@ simulation.
 PROBLEMS.extend(WIN_CANDIDATES_9)
 
 
+CASCADE_PARAMS = dict(**_WC.CASCADE_PARAMS)
+
+#: `wincand.cascade_hinge(1.0, 1.15, 1.20, **CASCADE_PARAMS)`, frozen 2026-12-27.
+#:
+#: Three of the five shocks carry no quadrature error at all. The lattice is an exact
+#: rational (24 integer weights), the Poisson a series whose truncation is bounded
+#: against the PAYOFF rather than the probability (`E[(X-K)^+] <= e^{mu T}` and every
+#: other shock has mean one, so the tail is below `e^{mu T} P(Poisson(lam e^{a}) > n)`
+#: = 4e-28 at n_poi = 44; the value is unchanged to 1e-16 over n_poi = 30 to 56), and
+#: the two uniform shocks have an exact piecewise-CUBIC density -- a weighted sum of
+#: four uniforms is written down, not convolved. The remaining two integrals are
+#: Gauss-Legendre on pieces split at the density's eight knots and at the threshold's
+#: own cut, and route A is stable to 7e-15 relative over node counts 20 to 48.
+#:
+#: Route B rebins every shock onto one uniform grid -- continuous ones through exact CDF
+#: differences, the sum by discrete convolution, the outer integral a bare grid sum --
+#: on a grid whose spacing divides 0.25, so the discrete atoms land on it EXACTLY and
+#: the only error left is the continuous rebinning. That error falls at second order
+#: (successive-difference ratios 4.06, 3.88, 4.26 at dx = 0.01 down to 0.000625) and
+#: Richardson-extrapolates to 6.948366861586e-01, 6.3e-09 from route A. An 8 million
+#: path exact-in-law sample lands z = +0.07 away, and the exact uniform density agrees
+#: with an independent FFT convolution to 1e-11 in the bulk.
+_CASCADE_HINGE = 6.9483668177723630e-01
+
+#: 12%, calibrated the way wc7 established -- against the WORST legal naive solver
+#: rather than the median. Over 24 seeds each at 1,000,000 paths the direct average's
+#: worst relative error is 2.44% and Euler-Maruyama's is 3.11%, with p90/p10 spreads of
+#: 7.8 and 8.2, so a correct solver that discretises AND averages directly keeps a 3.9x
+#: margin on the worst of the 48 runs and 16x on the median. The quantity this entry
+#: measures is an error RATIO, so a looser gate costs nothing and a tighter one would
+#: start failing correct solutions.
+_CASCADE_TOL = 0.12
+
+WIN_CANDIDATES_10 = [
+    {
+        "id": "P1",
+        "slug": "sde_shock_cascade_call",
+        "type": "sde",
+        "tier": 3,
+        "suite": "win-candidates-10",
+        "family": "multiplicative_shock_cascade",
+        "title": "Threshold-triggered call on a five-shock multiplicative cascade",
+        "challenge":
+            "The multi-layer entry, authored 2026-12-27 against the one family in "
+            "docs/why-the-pipeline-wins.md section 7 that was never built and never "
+            "even proposed in an earlier batch: 7.4, \"four or five independent "
+            "reductions -- each worth little alone, multiplicative together\", which "
+            "that section records as \"speculative; nothing measured\". It is also "
+            "where section 9 points after batch 9: rarity (wc5), continuity (L1), "
+            "dimension (M1) and atomicity (O1) each turned out to be one-shot "
+            "reachable, and composition DEPTH is the only shape property still "
+            "standing. "
+            "Five independent mean-one multiplicative shocks multiply the terminal "
+            "value and their accumulated log-sum C is also the trigger. Four carry "
+            "relative variance 2 (measured: 2.0048, 1.9867, 1.9825, 2.0117) and each "
+            "has a DIFFERENT exactly-integrable law, so each reduction is a different "
+            "technique and any subset may be taken in any order: a 24-atom integer "
+            "lattice (an exact finite sum, no quadrature rule applies), a Poisson count "
+            "(an exact series whose truncation must be bounded against the payoff, not "
+            "the probability), a sum of three uniforms (an exact piecewise-polynomial "
+            "density), and a standard normal (an exact normal integral with a cut). The "
+            "fifth is a single small uniform carrying relative variance 0.0199, and it "
+            "is the one the deepest legal estimator leaves sampled. "
+            "Measured THROUGH THE HARNESS (runner.run_solver + verify._functional_errs) "
+            "at the 16 shared seeds both columns are resolved on, as a geometric mean of "
+            "per-seed ratios with an exact two-sided sign test "
+            "(docs/win-candidates-10/ref_seed_study.py): over conditional Monte Carlo, "
+            "the lattice alone 1.225x (9/16, p = 0.804), the Poisson alone 1.349x "
+            "(10/16, p = 0.455), the uniform shock alone 0.901x (8/16, p = 1.000 -- "
+            "literally nothing), and the normal alone 1.384x (11/16, p = 0.210). NOT "
+            "ONE of the four layers is resolved on its own. Two together 2.157x (11/16, "
+            "p = 0.210), three 4.831x (14/16, p = 0.004), and all four 65.773x (16/16, "
+            "p = 0.00003), with the final step from three layers to four worth 13.614x "
+            "by itself (15/16, p = 0.0005). "
+            "That is section 7.4's shape and it also corrects section 7.4's premise. The "
+            "four layers are NOT multiplicative: the product of their individual gains "
+            "is 2.06 and the composition is 65.8, so it is 32x MORE than multiplicative. "
+            "The gain is not shared out along the ladder, it is concentrated in arriving "
+            "at the residual floor -- the layers are all-or-nothing rather than "
+            "multiplicative, which is a stronger statement of composition depth than the "
+            "section asked for. "
+            "The standalone design probe (docs/win-candidates-10/probes/lock.py, grid "
+            "estimators at 16 seeds of its own) agrees in direction and overstates every "
+            "single-layer gain by about 2x -- it put the lattice at 2.50x, the Poisson at "
+            "a RESOLVED 2.55x (14/16, p = 0.004), the uniforms at a RESOLVED 2.52x "
+            "(15/16) and the normal at a RESOLVED 1.66x, three verdicts the harness "
+            "withdraws, and the composition at 57.70x against the harness's 65.773x. The "
+            "harness figures are the published ones, because they are the metric the "
+            "columns are graded by; this is wc9's lesson applied before anything was "
+            "written down rather than after. "
+            "The threshold is load-bearing and that was measured, not assumed. Section "
+            "7.10 established the obstruction: a polynomial control variate needs only "
+            "E[e^{m C}], which FACTORS over independent shocks and so never needs the "
+            "law of their sum -- on O1's smooth design it earned 10,041x and the entry "
+            "collapsed. Here the threshold sits where the conditional value is LARGE: "
+            "the step at the trigger, BS(F e^{cstar}), is 3.269 times the hinge itself, "
+            "and a degree-6 polynomial control variate in C with exact moments is "
+            "measured at 1.81x against the composition's 57.70x. Putting the threshold "
+            "there is close to free -- the naive error is 6.29e-03 at cstar = 0 where "
+            "the step is 0.053 of the hinge, and 6.77e-03 at cstar = 1.20 where it is "
+            "3.269 -- so the entry buys its defence for a 7% widening of the baseline. "
+            "But the defence is PARTIAL and the harness says so: the control variate "
+            "alone earns 2.529x (13/16, p = 0.021), which is MORE than any of the four "
+            "designed layers earns alone and is the only single move on the ladder the "
+            "sign test resolves. What the threshold buys is that it cannot go further: "
+            "the four-layer composition beats the control variate by 26.010x (16/16, "
+            "p = 0.00003), where on O1's smooth design the same control variate beat the "
+            "composition by three orders of magnitude. A bypass that earns 2.5x and "
+            "stops is a different thing from one that earns 10,041x, and only the second "
+            "kind kills an entry. "
+            "A quantitative CAP on this family came out of the build and is the result "
+            "most worth reusing. Multiplicative composition needs each layer to carry "
+            "O(1) relative variance, so the naive estimator's relative error is "
+            "sqrt(prod(1 + v_k)/N) while the deepest estimator's is sqrt(w/N) for the "
+            "residual share w: the total gain is (payoff CV) * sqrt(N) / sqrt(w), "
+            "bounded by the gate through the numerator. A FLAT ladder of n layers each "
+            "worth r therefore caps at r^n with r^{n+1} <= (gate/3) sqrt(N) -- about "
+            "15x at a 12% gate and a million paths, however many layers are used. Every "
+            "margin past that has to come from an unequal last layer, which is why this "
+            "entry has a small residual and a 4.1x final step rather than five equal "
+            "ones. Raising the per-layer variance does not help: at relative variance 3 "
+            "instead of 2 the four-layer gain was 58.7x against 60.7x while the naive "
+            "arm's seed spread went from 8.9 to 35.7. "
+            "Two hazards are recorded rather than designed away. Integrating all FIVE "
+            "shocks is deterministic in the path count, and the two-count "
+            "anti-hardcoding gate fails a deterministic functional as a `constant` "
+            "while it is correct -- so a FAIL here must be inspected before it is "
+            "counted, as on L1, M1, N1 and O1, where across 24 one-shot draws and 12 "
+            "plans it never fired once. And the residual shock is a uniform like the "
+            "third shock, so a solver that integrates \"the uniforms\" as one object "
+            "takes two layers at once; the statement names the five shocks separately "
+            "and does not group them. "
+            "The LOG price is the first state component on purpose. X itself has "
+            "kurtosis of order 1e15 here -- five shocks each with relative variance 2 -- "
+            "so its sample variance would not converge at a million paths and the moment "
+            "gate would fail correct solutions; log X and C both have kurtosis 2.6 and "
+            "a sample-variance relative standard error of 1.3e-03, so the two moment "
+            "gates stay the closed-form control they are everywhere else. "
+            "Single-seed readings are noise and must not be read: the naive arm's "
+            "p90/p10 spread is 7.8 over 24 seeds.",
+        "state_dimension": 2,
+        "T": 1.0,
+        # 0.01, as L1, M1, N1 and O1: the shock dates must be resolvable on the graded
+        # grid (0.2 / 0.01 = 20 steps each) and the verifier re-runs at
+        # min(dt, 0.04/T) = 0.01, which divides 0.2 exactly.
+        "dt": 0.01,
+        # A million rather than O1's 400,000: the payoff pays on 5.2% of paths, so the
+        # contributing sample is 52,000 and the naive arm needs the paths to keep its
+        # p90 inside a gate that a correct solver can pass.
+        "num_paths": 1000000,
+        "seed": 42,
+        "has_ground_truth": True,
+        "ground_truth_kind": "exact",
+        "moments": partial(_WC.cascade_moments, **_WC.CASCADE_PARAMS),
+        "mean_tol": _VOLMIX_MEAN_TOL,
+        "var_tol": _VOLMIX_VAR_TOL,
+        "functional_truth": {"hinge": _CASCADE_HINGE},
+        "functional_tol": _CASCADE_TOL,
+        "description": """# A threshold-triggered call on a five-shock multiplicative cascade
+
+Simulate the scalar stochastic differential equation
+
+    dX = mu X dt + sigma X dW,      X(0) = 1
+
+over the time interval [0, 1], with mu = 0.03 and **constant** sigma = 0.20, and apply
+five independent multiplicative shocks to it. Shocks 1 to 4 land at the dates
+t = 0.2, 0.4, 0.6, 0.8 and shock 5 at maturity: at each date the path is multiplied by
+the corresponding factor,
+
+    X(t_k +) = X(t_k -) * Y_k.
+
+Each factor is normalised to have mean exactly one,
+
+    Y_k = exp( a_k Z_k ) / E[ exp( a_k Z_k ) ],
+
+and the five draws Z_1, ..., Z_5 are independent of each other and of W, drawn once per
+path before the path starts. Their laws and amplitudes are
+
+  * **Z_1, the regime shock.** `a_1 = 0.25`. Z_1 takes one of the 24 integer values
+    j = 0, 1, ..., 23 with probability proportional to the integer weight
+
+        w_j = 3 + (j * j * j mod 29),
+
+    that is, P(Z_1 = j) = w_j / (w_0 + ... + w_23). These weights are not smooth in j:
+    they run 3, 4, 11, 30, 9, 12, 16, 27, 22, 7, 17, 29, 20, 25, 21, 14, 10, 15, 6, 18,
+    28, 13, 8, 19.
+
+  * **Z_2, the arrival shock.** `a_2 = 0.50`. Z_2 is a Poisson count with mean
+    lambda = 2.6, so it is supported on 0, 1, 2, ... without an upper bound.
+
+  * **Z_3, the idiosyncratic shock.** `a_3 = 2.40`. Z_3 = U_1 + U_2 + U_3, the sum of
+    three independent draws uniform on (0, 1).
+
+  * **Z_4, the market shock.** `a_4 = 1.05`. Z_4 is standard normal.
+
+  * **Z_5, the residual shock.** `a_5 = 0.49`. Z_5 = U_4, a single further independent
+    draw uniform on (0, 1). This shock is much smaller than the other four.
+
+Alongside X, carry the **cascade level**
+
+    C = log Y_1 + log Y_2 + log Y_3 + log Y_4 + log Y_5,
+
+accumulated as each shock lands, so that C(1) is the total log-shock on that path. C is
+a second component of the state and not a diagnostic.
+
+Report
+
+  * the means and variances of **log X(1)** and C(1), as `terminal_paths` of shape
+    (num_paths, 2) with columns (log X, C) -- note that the first column is the LOG of
+    the terminal value, not the value itself;
+  * and in the `functionals` dict the **threshold-triggered call**
+
+        hinge = E[ 1{ C(1) >= cstar } * ( X(1) - K )^+ ],   K = 1.15,  cstar = 1.20.
+
+The option pays only on paths whose cascade level ends at or above cstar. The five
+shocks drive both the trigger and the payoff, so the expectation does not factor into a
+product of expectations, and cstar sits where the option is already well in the money:
+at C(1) = cstar the forward is F e^{cstar} = 3.42 against a strike of 1.15, so the
+conditional value jumps by about 2.27 as the trigger engages, against a hinge of about
+0.69. The trigger therefore fires on a minority of paths -- about 5.2% -- and those are
+the paths that carry almost all of the value.
+
+The terminal moments of both components are available without simulation. The hinge is
+not, and the harness's reference value for it is computed independently of any
+simulation.
+""",
+    },
+]
+
+PROBLEMS.extend(WIN_CANDIDATES_10)
+
+
+def win_candidates_10_problems():
+    """The `win-candidates-10` suite: the multi-layer entry, authored 2026-12-27.
+
+    O1 measured the estimator class's first SATURATION point -- three composed exact
+    variance means landed statistically where two did -- and its own baseline falsified
+    atomicity as a barrier, leaving composition depth as the only shape property of the
+    four tested that still stands. This entry is section 7.4 built directly: five
+    independent multiplicative shocks, four of them load-bearing and each needing a
+    different exact technique, no one of which is worth more than 2.55x alone while all
+    four together are worth 57.70x. Its own suite, so that batch 9's recorded one-entry
+    screen denominator cannot move."""
+    return [p for p in PROBLEMS if p.get("suite") == "win-candidates-10"]
+
+
 def win_candidates_9_problems():
     """The `win-candidates-9` suite: the atomic-lattice entry, authored 2026-12-27.
 

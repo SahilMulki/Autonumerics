@@ -1383,7 +1383,19 @@ def test_the_milstein_cap_stays_off_every_live_spec():
     The count is replaced by the property the count was standing in for: the two
     reasons partition on ``noise_structure``, additive against multiplicative, which
     is *why* one is cap-free and the other is not. That survives a re-run, and it
-    fails if a spec ever declares a reason its own noise does not support."""
+    fails if a spec ever declares a reason its own noise does not support.
+
+    **[wc10]** The partition was *also* too strong, and `sde_shock_cascade_call`
+    falsified it with both of its labels correct. That entry is GBM --
+    ``dX = mu X dt + sigma X dW``, genuinely ``multiplicative`` -- but it is graded in
+    **log coordinates**, where ``d(log X) = (mu - sigma^2/2) dt + sigma dW`` has
+    *constant* diffusion and hence a zero diffusion derivative. So
+    ``zero_diffusion_derivative`` with ``multiplicative`` noise is a legal pair for any
+    Lamperti- or log-graded entry, and the eleven prior specs read as additive only
+    because none of them was transformed. What is *not* legal is the other direction:
+    ``levy_area`` requires more than one multiplicative channel, so it can never be
+    additive. The invariant the test is named for -- the cap fires **iff** the reason is
+    ``levy_area`` -- is asserted per spec above and holds on the new entry unchanged."""
     import glob
 
     from verifylib.kernel.sde.driver import _milstein_claim
@@ -1399,8 +1411,13 @@ def test_the_milstein_cap_stays_off_every_live_spec():
             claim = _milstein_claim(spec, {"scheme_family": "milstein"})
             assert (claim is not None) == (reason == "levy_area"), path
     assert set(seen) == {"zero_diffusion_derivative", "levy_area"}, seen
-    assert structures == {"zero_diffusion_derivative": {"additive"},
-                          "levy_area": {"multiplicative"}}, structures
+    # `levy_area` needs two or more multiplicative channels, so it is additive-free in
+    # both directions. `zero_diffusion_derivative` admits multiplicative too, via a
+    # log/Lamperti grading whose transformed diffusion is constant -- see [wc10].
+    assert structures["levy_area"] == {"multiplicative"}, structures
+    assert structures["zero_diffusion_derivative"] <= {"additive", "multiplicative"}, \
+        structures
+    assert "additive" in structures["zero_diffusion_derivative"], structures
     assert {"sde_gbm_2d_high_corr", "sde_multichannel_stiff_m13"} <= set(
         seen["levy_area"]), seen
 

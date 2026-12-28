@@ -16,10 +16,10 @@ PROB={p["slug"]:p for p in P.PROBLEMS if (p.get("suite") or "").startswith("win-
 BYID={p["id"]:p for p in PROB.values()}
 SN={"win-candidates":1,"win-candidates-2":2,"win-candidates-3":3,
     "win-candidates-4":4,"win-candidates-5":5,"win-candidates-6":6,
-    "win-candidates-7":7,"win-candidates-8":8,
-    # O1 is screened but not pipeline-run, so its head-to-head cells are
+    "win-candidates-7":7,"win-candidates-8":8,"win-candidates-9":9,
+    # P1 is authored but neither column is run, so its head-to-head cells are
     # structurally empty. Listed so the census cannot drop an authored entry.
-    "win-candidates-9":9}
+    "win-candidates-10":10}
 WINNER={"W08":"1-exact-endpoint-bridge","W10":"2-exact-chi2-bessel-bridge-cv",
         "W15":"2-heun-tau-leap-cv"}
 
@@ -104,6 +104,24 @@ if os.path.exists(WC9_PIPE):
             if d:   # split across two lines, unlike its siblings, for the same reason
                 pipe.setdefault(r["id"],[]).append((r["plan"]+" (shipped)", d))
 
+# wc10 (P1): same two-study shape. The shipped plan is the one this table reports, and
+# on P1 that is load-bearing in a way it has not been before: the ranker shipped
+# `3-euler-maruyama-pathwise-cv`, the LEAST accurate of three certified plans, because
+# the accuracy component saturates two decades below the gate (`FUNCTIONAL_DECADES = 2.0`)
+# and P1's gate is 0.12, so all three read exactly 1.000. Paired regret is 2753.151x,
+# 16/16, p = 0.00003 -- the largest in the programme. The two plans the ranker passed over
+# BEAT `manual-best3` by 66.408x and 4.844x; the one it shipped LOSES to it by 41.5x.
+# See win-candidates-10/BUILD.md section 13.
+WC10_PIPE="docs/win-candidates-10/fnl_seed_study_pipeline.json"
+if os.path.exists(WC10_PIPE):
+    with open(WC10_PIPE) as _fh:
+        _prows = json.load(_fh)["rows"]
+    for r in _prows:
+        if r.get("is_winner"):
+            d=ps({"status":"ok","per_seed":r["per_seed"]})
+            if d:
+                pipe.setdefault(r["id"],[]).append((r["plan"]+" (shipped)", d))
+
 # ---------- baseline per-seed ----------
 base={}   # id -> model -> {rep: {seed: v}}
 def put(i,model,rep,d):
@@ -178,6 +196,22 @@ WC9_BASE="docs/win-candidates-9/fnl_seed_study.json"
 if os.path.exists(WC9_BASE):
     with open(WC9_BASE) as _fh:   # a context manager, unlike its eight siblings above,
         _rows = json.load(_fh)["rows"]   # only so this block adds no new lint finding
+    for r in _rows:
+        if r.get("manuals") == "naked":
+            put(r["id"], "opus", f"rep{r['rep']}", ps({"status":"ok","per_seed":r["per_seed"]}))
+
+# wc10 (P1): both columns run 2026-12-27. The naked convention
+# understates the one-shot here by MORE than on O1: all three naked reps stopped at plain
+# conditional MC, and `c0-manual/rep3` removed three of the four layers and then regressed
+# out an EXPONENTIAL control variate with exactly-known moments, beating the author's
+# deepest published rung by 11.1x (15/16, p = 0.00052). Three rungs were written after the
+# screen to measure it (win-candidates-10/BUILD.md section 4.3). The naked arm leaves
+# 69.23x of headroom to `r8-four` and `manual-best3` leaves 0.09x of it -- but 54.84x
+# remains to `r11-four-cv`, the post-screen rung. See win-candidates-10/README.md.
+WC10_BASE="docs/win-candidates-10/fnl_seed_study.json"
+if os.path.exists(WC10_BASE):
+    with open(WC10_BASE) as _fh:
+        _rows = json.load(_fh)["rows"]
     for r in _rows:
         if r.get("manuals") == "naked":
             put(r["id"], "opus", f"rep{r['rep']}", ps({"status":"ok","per_seed":r["per_seed"]}))

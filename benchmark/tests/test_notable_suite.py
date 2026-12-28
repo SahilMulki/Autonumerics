@@ -45,7 +45,8 @@ def test_the_manifest_counts_the_suites_apart(tmp_path):
                                       "win-candidates-6": 1,
                                       "win-candidates-7": 1,
                                       "win-candidates-8": 1,
-                                      "win-candidates-9": 1}
+                                      "win-candidates-9": 1,
+                                      "win-candidates-10": 1}
     # 103: the `notable-hardened` suite restated the nine (§19) and authored a tenth
     # entry of its own (§21), and `win-candidates` (docs/sde-win-candidates.md) added
     # nine on 2026-12-03. Every earlier count is unmoved, which is the point of
@@ -85,7 +86,14 @@ def test_the_manifest_counts_the_suites_apart(tmp_path):
     # that way unprompted; here the regime component of the volatility is ATOMIC, so no
     # quadrature rule applies to it at all. Its own suite again, so batch 8's recorded
     # 1-entry screen denominator is fixed.
-    assert manifest["n_total"] == 119
+    # 120: `win-candidates-10` added the multi-layer entry on 2026-12-27, the last of
+    # `docs/why-the-pipeline-wins.md` SS7's five construction families never proposed in
+    # an earlier batch -- four shape properties had been tested (rarity, continuity,
+    # dimension, atomicity) and three proved one-shot reachable, leaving composition
+    # DEPTH as the only one standing. Five independent mean-one shocks, four exact
+    # reductions worth 0.90x-1.35x each and 65.8x composed. Its own suite again, so
+    # batch 9's recorded 1-entry screen denominator is fixed.
+    assert manifest["n_total"] == 120
 
 
 def test_the_gate_constants_problems_mirrors_are_the_verifiers():

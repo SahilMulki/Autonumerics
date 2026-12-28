@@ -1,6 +1,6 @@
-# The authoring programme, all 25 entries, seed-resolved (2026-12-27)
+# The authoring programme, all 26 entries, seed-resolved (2026-12-27)
 
-Every entry authored across the nine `win-candidates` batches, in one table. Built by
+Every entry authored across the ten `win-candidates` batches, in one table. Built by
 `paired_all.py` from the recorded seed studies only — it computes nothing new and
 reproduces each batch's own published headline exactly (D04 = 2.409x 13/16, D01 =
 1.358x, D02 = 0.809x, C2 rep1 = 96.4x / 48.2x, C2 rep2 = 126.4x / 63.2x).
@@ -55,6 +55,8 @@ entries, and the strong error over `pathwise_tol` on the four pathwise entries.
 | **L1** | `sde_vol_mixture_quarters` | 0.0000 | 0.0056 | 0.0019 | — | — | **841.892x 16/16 ✔** | **205.993x 16/16 ✔** |
 | **M1** | `sde_variance_damped_call` | 0.0006 | 0.0056 | 0.0056 | — | — | **10.102x 16/16 ✔** | **10.101x 16/16 ✔** |
 | **N1** | `sde_jump_damped_call` | 0.0001 | 0.0457 | 0.0151 | — | — | **870.861x 16/16 ✔** | **280.848x 16/16 ✔** |
+| **O1** | `sde_lattice_vol_call` | 0.0001 | 0.0120 | 0.0120 | — | — | **142.314x 16/16 ✔** | **142.241x 16/16 ✔** |
+| **P1** | `sde_shock_cascade_call` | 0.0025 | 0.0477 | 0.0191 | — | — | **19.555x 16/16 ✔** | **7.510x 15/16 ✔** |
 
 Sonnet ratios, same reduction, for the entries that have them:
 
@@ -74,20 +76,27 @@ Sonnet ratios, same reduction, for the entries that have them:
 
 ## What the table says
 
-**Eight resolved wins against Opus: C2, D04, V1, V5, L1, M1, N1 and O1.** Of the 23 entries
-with an Opus comparison (23 rows, C2 counted twice; 22 distinct entries), eight clear
+**Nine resolved wins against Opus: C2, D04, V1, V5, L1, M1, N1, O1 and P1.** Of the
+**19 comparison rows** (C2 counted twice; **18 distinct entries**), nine entries clear
 the sign test in the pipeline's favour. N1 does it at **870.861x** on 16/16 seeds — the
 largest in the programme, just past L1's 841.892x; O1 at 142.314x on 16/16; C2 at 96–126x
-on 16/16; V1 at 65.5x and V5 at 32.7x, both 16/16, p=0.00003; M1 at 10.102x on 16/16;
-D04 at 2.409x on 13/16.
+on 16/16; V1 at 65.5x and V5 at 32.7x, both 16/16, p=0.00003; P1 at 19.555x on 16/16;
+M1 at 10.102x on 16/16; D04 at 2.409x on 13/16.
 
-**Seven of the eight also beat Opus's best of three** — N1 (**280.848x**, 16/16, the
+> **Count corrected 2026-12-27.** This paragraph said "23 entries … 23 rows … 22 distinct
+> entries". `paired_all.py` produces **19 comparison rows over 18 distinct entries** in the
+> main table — its other 12 comparison rows are the Sonnet table below, and 8 of the 27 main
+> rows (W02–W05, W09, W16, D03, U2) carry no Opus comparison. No margin or win count was
+> affected; the denominator was simply too large.
+
+**Eight of the nine also beat Opus's best of three** — N1 (**280.848x**, 16/16, the
 largest on this axis too), L1 (205.993x, 16/16), O1 (142.241x, 16/16), C2 (48–63x),
-V1 (21.053x, 15/16, p=0.00052), V5 (8.260x, 16/16) and M1 (10.101x, 16/16). D04 does not
-(1.255x, 8/16, p=1.00). Until batch 5, C2 was the only entry in 21 to clear that bar.
+V1 (21.053x, 15/16, p=0.00052), M1 (10.101x, 16/16), V5 (8.260x, 16/16) and P1 (7.510x,
+15/16, p=0.00052). D04 does not (1.255x, 8/16, p=1.00). Until batch 5, C2 was the only
+entry in 21 to clear that bar.
 
 **M1's win carries a qualification the table cannot show, and it is the important one.**
-Every cell here reduces over the *naked* arm, for comparability across the 23 entries.
+Every cell here reduces over the *naked* arm, for comparability across the 18 compared entries.
 On M1 that is the weaker arm, and against the **manual** arm's best-of-three the
 pipeline is **0.545x at 6/16, p = 0.45 — not a win**. The cause is a single one-shot
 draw that reached the same two-latent lever the pipeline shipped and implemented it
@@ -113,6 +122,21 @@ both of them *and* at that draw. So **M1 and O1 are the two wins whose margins d
 the strongest baseline**, and in O1's case the entry's own `BUILD.md` §10 named that
 outcome before the pipeline ran. All four reductions are in
 `win-candidates-9/headroom.json`.
+
+**P1 fails against `manual-best3` too, and it is the first to fail *resolvedly* — but for a
+different reason from M1's and O1's.** Its naked cells read 19.555x / 7.510x and
+`manual-med3` 9.184x, all 16/16; against **`manual-best3` it is 0.024x, 0/16, p = 0.00003**,
+a resolved loss where M1 and O1 were ties. The cause is **not** that the baseline matched the
+pipeline's estimator. Two of P1's three plans beat `manual-best3` outright — by **66.408x**
+and **4.844x**, both 16/16, p = 0.00003 — and the **ranker shipped the third**, which is the
+only one that loses. Paired ranker regret **2753.151x, 16/16**, against a previous corpus
+record of 185x (G03). The mechanism is the accuracy component saturating at `gate / 100`:
+P1's gate of 0.12 put that at 1.200e-03, all three plans were inside it, all three scored
+exactly 1.000, and a 3,215x spread on the graded hinge was invisible to the index. So the
+honest reading of P1's row is that **the pipeline's solvers cleared the hardest baseline and
+its selector could not tell which plan had done it.** All four reductions are in
+`win-candidates-10/headroom.json`; the mechanism is in `win-candidates-10/BUILD.md` §12 and
+`why-the-pipeline-wins.md` §8.7.
 
 **Seven of the eight wins are estimator-variance entries on an exactly-samplable law,
 and they are exactly the seven that beat best-of-3.** C2, V1, V5, L1, M1, N1 and O1 are
@@ -184,6 +208,40 @@ Both C1 and L1 went into their columns carrying large measured headroom (783x an
 C1 returned 1.000x and L1 returned 841.892x, so headroom alone predicts nothing and the
 distinguishing property is whether the residual is analytically removable. See
 [win-candidates-6/README.md](../win-candidates-6/README.md).
+
+**P1's comparison cells are empty because its pipeline column is unrun; its baseline cells
+are filled.** `P1` (`sde_shock_cascade_call`, `win-candidates-10`, authored 2026-12-27 at $0,
+baseline column run the same day for $2.0535) is the §7.4 multi-layer entry: five
+independent mean-one shocks, four exact reductions worth 0.90x–1.35x *each* and **65.773x
+composed at 16/16**. It is listed so the census cannot quietly drop an authored entry, which
+it did once — **O1's row was missing from this table between its batch and this one**, even
+though its prose caveat was written. Its numbers were always in `paired_all.py`'s output;
+only the transcription was absent.
+
+**P1's naked cells understate the one-shot by more than any other row.** All three naked
+draws stopped at plain conditional Monte Carlo (median 0.0477 of gate) while
+`c0-manual/rep3` reached 0.0000485 — the naked median is **983x** worse than
+`manual-best3`. That draw beat the author's deepest *published* rung by 11.1x (15/16,
+p = 0.00052), the first time in the corpus a one-shot has cleared a ceiling rather than
+merely reached it, and three rungs written after the screen showed the published ladder had
+understated the achievable floor by **642x**.
+
+What P1 contributes to this table is a **cap and its limit**: the removal gain is
+`sqrt(prod(1+v_k)/w)`, bounded by the gate at **~87x for a flat ladder** (the 15x first
+published here was wrong by about 6x). Every large margin above — 870.861x, 841.892x,
+142.314x — therefore comes from an **unequal last layer**, not from depth. But a control
+variate with exactly-known moments is not a layer and is not capped: P1's deepest rung sits
+642x past its deepest removal with a seed spread of 1.02, which is a quadrature floor rather
+than a Monte Carlo error.
+
+P1's second contribution is about the table's *other* axis and arrived with its pipeline
+column: **the gate a row is scored against also sets what its ranker can see.** The accuracy
+component saturates at `gate / 100`, so an entry whose gate is loose enough to spare every
+correct naive solver can be loose enough that every good plan scores an identical 1.000 —
+which is what happened here, at a measured cost of 2753.151x. That is the largest ranker
+regret in this table by more than an order of magnitude, and it is invisible in P1's row,
+because the row reports the shipped plan. See
+[win-candidates-10/README.md](../win-candidates-10/README.md).
 
 ## Caveats a reader should carry
 
